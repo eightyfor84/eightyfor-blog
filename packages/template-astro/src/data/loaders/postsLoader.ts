@@ -22,6 +22,7 @@ import type { Loader } from 'astro/loaders'
 import { classifyPostEntry, hasFrontmatter } from '@chronicle/shared/src/posts'
 import type { PostShape } from '@chronicle/shared/src/posts'
 import { resolveDataDir } from '../dataDir'
+import { toContentFilePath } from './contentFilePath'
 
 /** `---` fence at the very start of the file (BOM handled by the caller). */
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
@@ -146,16 +147,17 @@ export function chroniclePosts(): Loader {
         // A flat file without frontmatter is a stray note (README.md), not a post.
         if (source.shape === 'flat' && !hasFrontmatter(raw)) continue
         const { data, body } = parsePostFile(raw, source.filePath)
+        const filePath = toContentFilePath(source.filePath)
         const validated = await parseData({
           id: source.id,
           data,
-          filePath: source.filePath,
+          filePath,
         })
         store.set({
           id: source.id,
           data: validated,
           body,
-          filePath: source.filePath,
+          filePath,
           digest: generateDigest({ ...validated, body }),
         })
       }

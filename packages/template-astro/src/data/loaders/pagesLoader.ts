@@ -23,6 +23,7 @@ import { buildPageMeta } from '@chronicle/shared/src/pages'
 import type { PageType } from '@chronicle/shared/src/pages'
 import { resolveDataDir } from '../dataDir'
 import { parsePostFile } from './postsLoader'
+import { toContentFilePath } from './contentFilePath'
 
 export interface PageSource {
   id: string
@@ -139,17 +140,18 @@ export function chroniclePages(): Loader {
 
         // Zod validates the raw frontmatter types; the normalised meta wins on
         // the fields it owns (kind/status/title/dates).
+        const filePath = toContentFilePath(source.filePath)
         const validated = await parseData({
           id: source.id,
           data: { ...data, ...meta },
-          filePath: source.filePath,
+          filePath,
         })
         const entry = { ...validated, ...meta }
         store.set({
           id: source.id,
           data: entry,
           body,
-          filePath: source.filePath,
+          filePath,
           digest: generateDigest({ ...entry, body }),
         })
         loaded += 1
