@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-page">
+  <div class="settings-page" :class="{ 'settings-page--wide': isWide }">
     <main class="settings-content">
       <!-- 模块页（T5）：/settings 根 = 模块聚合入口；子路由 = 各模块 schema 详情 -->
       <SettingsHome v-if="isHome" />
@@ -17,6 +17,7 @@ const route = useRoute()
 
 /** /settings 根（仅匹配父路由）→ 模块页；子路由 → 详情 */
 const isHome = computed(() => route.matched.length <= 1)
+const isWide = computed(() => route.path.startsWith('/settings/profiles') || route.path.startsWith('/settings/pages') || route.path.startsWith('/settings/tags'))
 
 /** Group routes by schema: /settings/template-* → same key, no remount. */
 const routeKey = computed(() => {
@@ -33,5 +34,24 @@ const routeKey = computed(() => {
 .settings-nav a { padding:0.6rem 0.8rem; border-radius:6px; color:var(--app-text-pri); background:transparent; text-decoration:none }
 .settings-nav a.router-link-active { background:var(--accent); color:#fff; }
 .settings-content { flex:1; }
+.settings-page--wide {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.settings-page--wide .settings-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.settings-page--wide .settings-content > * {
+  flex: 1;
+  min-height: 0;
+}
 
 </style>

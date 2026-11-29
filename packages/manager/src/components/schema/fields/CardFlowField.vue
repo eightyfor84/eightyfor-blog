@@ -1,5 +1,5 @@
 <template>
-  <div class="form-row hp-root">
+  <div class="form-row hp-root" :class="{ 'is-disabled': disabled }">
     <div class="hp-head">
       <div class="hp-head-text">
         <label v-if="label">{{ label }}</label>

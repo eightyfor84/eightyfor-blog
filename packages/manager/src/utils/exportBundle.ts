@@ -89,7 +89,7 @@ export function rewriteInternalPostLinks(html: string, locale: string): string {
  * fetch from, so the packaging step below can copy them.
  */
 export function resolveSlideImageUrls(html: string, postId: string): string {
-  const base = postId === '__about__' ? '/data/__about__' : `/data/posts/${postId}`
+  const base = postId === '__about__' ? '/data/pages/about' : `/data/posts/${postId}`
   return html.replace(/\bsrc="([^"]+)"/g, (whole: string, src: string) => {
     // asset:// is a scheme too — resolve it before the generic scheme guard.
     if (src.startsWith('asset://')) return `src="/data/assets/${src.slice(8)}"`

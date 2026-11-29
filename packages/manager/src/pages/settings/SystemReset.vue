@@ -29,7 +29,7 @@
       <!-- ── 清空 data/ ── -->
       <div class="settings-card">
         <h3>{{ $t('settings.resetData') || 'Clear data/' }}</h3>
-        <p class="desc">{{ $t('settings.resetDataHint') || 'Delete all posts, comments, media and __about__ — back to a fresh blog. Site/profile/friends/collections settings are kept.' }}</p>
+        <p class="desc">{{ $t('settings.resetDataHint') || 'Delete all posts, comments, media, about and legal pages — back to a fresh blog. Site/profile/friends/collections settings are kept.' }}</p>
         <div class="form-row">
           <button class="danger" :disabled="running" @click="onResetData">
             {{ $t('settings.resetDataAction') || 'Clear data/' }}

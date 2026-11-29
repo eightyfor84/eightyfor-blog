@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { readJson, readDir } from '../data/dataAccess'
+import { readPostIndex } from '../data/postIndex'
 
 // Scan data/ directory via /api/storage
 async function fetchStorage() {
@@ -68,11 +69,11 @@ function editPost(postId: string) {
 onMounted(async () => {
   try {
     const [idx, files, pkg] = await Promise.all([
-      readJson<Record<string, any>>('data/posts/index.json'),
+      readPostIndex(),
       readDir('data/assets'),
       readJson<Record<string, any>>('packages/template-astro/package.json').catch(() => null),
     ])
-    posts.value = Object.entries(idx ?? {}).map(([id, entry]: [string, any]) => ({ id, ...entry }))
+    posts.value = Object.entries(idx).map(([id, entry]: [string, any]) => ({ id, ...entry }))
     totalUploads.value = files.length
     storageData.value = await fetchStorage() as any
     if (pkg) templateInfo.value = { name: pkg.name, version: pkg.version }

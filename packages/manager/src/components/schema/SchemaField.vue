@@ -43,11 +43,14 @@ import NativeFieldset from './fields/NativeFieldset.vue'
 import CardToggle from './fields/CardToggle.vue'
 import ImagePickerField from './fields/ImagePickerField.vue'
 import PostPickerField from './fields/PostPickerField.vue'
+import ProfilePickerField from './fields/ProfilePickerField.vue'
 import LinkListField from './fields/LinkListField.vue'
 import BackgroundEditorField from './fields/BackgroundEditorField.vue'
+import BrandingEditorField from './fields/BrandingEditorField.vue'
+import FontSourcesField from './fields/FontSourcesField.vue'
 import CardListField from './fields/CardListField.vue'
 import { getSchemaField } from '../../data/schemaFields'
-import AboutEditorButton from './fields/AboutEditorButton.vue'
+import FooterSettings from '../../pages/FooterSettings.vue'
 import WalineAdminLink from './fields/WalineAdminLink.vue'
 
 // ── Component registry: x-chronicle-class → generic component ──
@@ -63,10 +66,13 @@ const COMPONENT_MAP: Record<string, any> = {
   'card-toggle':         CardToggle,
   'image-picker':        ImagePickerField,
   'post-picker':         PostPickerField,
+  'profile-picker':      ProfilePickerField,
   'link-list':           LinkListField,
   'background-editor':   BackgroundEditorField,
+  'branding-editor':     BrandingEditorField,
+  'font-sources':        FontSourcesField,
   'card-list':           CardListField,
-  'about-editor':        AboutEditorButton,
+  'footer-links':        FooterSettings,
   'waline-admin-link':   WalineAdminLink,
 }
 
@@ -121,8 +127,11 @@ const resolvedComponent = computed(() => {
     'radio-group':      CardToggle,
     'image-picker':     ImagePickerField,
     'post-picker':      PostPickerField,
+    'profile-picker':   ProfilePickerField,
     'link-list':        LinkListField,
     'background-editor':BackgroundEditorField,
+    'branding-editor':  BrandingEditorField,
+    'font-sources':     FontSourcesField,
     'card-list':        CardListField,
   }
   return fallbackMap[widget] || NativeInput
@@ -130,11 +139,11 @@ const resolvedComponent = computed(() => {
 
 // ── Labels (server-localized or inline locale → plain string) ──
 const resolvedLabel = computed(() => {
-  return resolveLocale(props.fieldSchema.title, props.fieldKey)
+  return resolveLocale(props.fieldSchema['x-title'] ?? props.fieldSchema.title, props.fieldKey)
 })
 
 const resolvedHint = computed(() => {
-  return resolveLocale(props.fieldSchema.description || props.fieldSchema['x-hint'], '')
+  return resolveLocale(props.fieldSchema['x-description'] ?? props.fieldSchema.description ?? props.fieldSchema['x-hint'], '')
 })
 
 // x-disabled-text 是 i18n 对象（{en, zh-CN}）——必须 resolveLocale 成当前语言字符串，

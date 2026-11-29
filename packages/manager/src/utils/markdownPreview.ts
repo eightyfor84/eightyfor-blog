@@ -43,7 +43,7 @@ const md = new MarkdownIt({
 // `[a-zA-Z][a-zA-Z0-9+.-]*:` accepted ANY scheme (javascript:, code:, ...); only
 // the known ones below are allowed now.
 const HAS_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/
-const SAFE_SCHEME = /^(?:https?:|file:|mailto:|tel:|sms:|asset:|post:)/i
+const SAFE_SCHEME = /^(?:https?:|file:|mailto:|tel:|sms:|asset:|post:|page:)/i
 md.validateLink = (url: string) => {
   const u = String(url).trim()
   if (!HAS_SCHEME.test(u)) return true   // relative path, /root, #anchor, ?query
@@ -57,6 +57,7 @@ export function setPreviewPostId(id: string) { _postId = id }
 // Resolve custom protocols
 function resolveAssetUrl(file: string): string { return '/data/assets/' + file }
 function resolvePostUrl(slug: string): string  { return '/editor/article?id=' + slug }
+function resolvePageUrl(slug: string): string  { return '/editor?id=' + encodeURIComponent('__page__:' + slug) }
 
 // Resolve URLs:
 //   asset://file  → /data/assets/file       (public)
@@ -66,9 +67,10 @@ const _mdNormalizeLink = md.normalizeLink.bind(md);
 md.normalizeLink = (url: string) => {
   if (url.startsWith('asset://')) return resolveAssetUrl(url.slice(8));
   if (url.startsWith('post://')) return resolvePostUrl(url.slice(7));
+  if (url.startsWith('page://')) return resolvePageUrl(url.slice(7));
   // Relative path — resolve to post directory, encode non-ASCII filenames
   if (_postId && !url.startsWith('/') && !url.startsWith('#') && !/^[a-zA-Z][\w+.-]*:/.test(url)) {
-    const base = _postId === '__about__' ? '/data/__about__' : `/data/posts/${_postId}`; // manager uses filesystem path
+    const base = _postId === '__about__' ? '/data/pages/about' : `/data/posts/${_postId}`; // manager uses filesystem path
     const encoded = url.split('/').map(seg => { try { decodeURI(seg); return seg } catch { return encodeURI(seg) } }).join('/');
     const resolved = `${base}/${encoded}`;
     console.log('[markdownPreview] relative →', resolved);
@@ -460,7 +462,7 @@ md.inline.ruler.before('link', 'chronicle_file_card', (state, silent) => {
     const cardUrl  = rawUrl.startsWith('asset://') ? resolveAssetUrl(rawUrl.slice(8))
                    : rawUrl.startsWith('post://') ? resolvePostUrl(rawUrl.slice(7))
                    : (_postId && !rawUrl.startsWith('/') && !/^[a-zA-Z][\w+.-]*:/.test(rawUrl)
-                       ? `${_postId === '__about__' ? '/data/__about__' : `/data/posts/${_postId}`}/${rawUrl.split('/').map((seg: string) => { try { decodeURI(seg); return seg } catch { return encodeURI(seg) } }).join('/')}`
+                       ? `${_postId === '__about__' ? '/data/pages/about' : `/data/posts/${_postId}`}/${rawUrl.split('/').map((seg: string) => { try { decodeURI(seg); return seg } catch { return encodeURI(seg) } }).join('/')}`
                        : rawUrl);
     const subtitle = (isMailto || isLink) ? (activePrefix?.actualUrl || href) : undefined;
 

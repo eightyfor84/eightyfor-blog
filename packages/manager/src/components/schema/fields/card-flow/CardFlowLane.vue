@@ -24,7 +24,7 @@
         <input
           class="modern-input hp-metric-input"
           type="number"
-          min="0.1"
+          min="0"
           max="1000"
           step="10"
           :value="column.width ?? ''"

@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "chronicle:post-page",
   "title": {
-    "en": "Post Page",
-    "zh-CN": "文章页"
+    "en": "Posts",
+    "zh-CN": "文章"
   },
   "x-lang": "en",
   "x-version": "3.0.0",
@@ -12,7 +12,7 @@
   "x-nav": {
     "group": "template",
     "icon": "file-text",
-    "order": 2
+    "order": 3
   },
   "x-groups": {
     "postMeta": {
@@ -29,8 +29,8 @@
       "x-widget": "fieldset",
       "x-order": 1,
       "title": {
-        "en": "Post Page",
-        "zh-CN": "文章页"
+        "en": "Posts",
+        "zh-CN": "文章"
       },
       "properties": {
         "meta": {

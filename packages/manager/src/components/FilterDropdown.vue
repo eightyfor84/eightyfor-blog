@@ -105,8 +105,9 @@ onBeforeUnmount(() => { document.removeEventListener('click', onClickOutside) })
   display: inline-flex;
   align-items: center;
   gap: .4rem;
+  min-height: 32px;
   padding: .4rem .7rem;
-  background: var(--comp-bg);
+  background: var(--comp-bg-blur);
   border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--app-text-sec);

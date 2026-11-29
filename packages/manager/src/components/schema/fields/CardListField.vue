@@ -31,56 +31,114 @@
     />
 
     <!-- Edit modal: form fields driven by schema.items.properties -->
-    <div v-if="isModalOpen && draftCard" class="modal-overlay" @click.self="closeModal">
-      <div class="card-modal">
-        <div class="card-modal__header">
-          <h3>{{ modalTitle }}</h3>
-          <button type="button" class="close-btn" @click="closeModal">
-            <span class="icon-svg" v-html="Icons.close"></span>
-          </button>
-        </div>
-
-        <div class="card-modal__body">
-          <!-- Preview: image + key text fields (skipped in compact/string mode) -->
-          <div v-if="!isCompactList && (imageKey || titleKey || subtitleKey)" class="card-modal__preview">
-            <div v-if="imageKey && draftCard[imageKey]" class="card-modal__preview-media">
-              <img :src="resolveUrl(draftCard[imageKey])" :alt="draftCard[titleKey] || ''" />
-            </div>
-            <div class="card-modal__preview-text">
-              <strong v-if="titleKey">{{ draftCard[titleKey] || t('settings.friendCardUnnamed') }}</strong>
-              <p v-if="subtitleKey">{{ draftCard[subtitleKey] || '' }}</p>
-            </div>
+    <ModalShell
+      v-if="isModalOpen && draftCard"
+      :title="modalTitle"
+      @close="closeModal"
+    >
+      <div class="card-modal__body">
+        <!-- Preview: image + key text fields (skipped in compact/string mode) -->
+        <div v-if="!isCompactList && (imageKey || titleKey || subtitleKey)" class="card-modal__preview">
+          <div v-if="sourceAvatar" class="card-modal__preview-media">
+            <img :src="resolveUrl(sourceAvatar)" :alt="sourceName" />
           </div>
-
-          <!-- Dynamic form fields from schema -->
-          <div class="card-modal__fields">
-            <SchemaField
-              v-for="field in cardFields"
-              :key="field.key"
-              :field-key="field.key"
-              :field-schema="field.schema"
-              :model-value="draftCard[field.key]"
-              @update:model-value="(v: any) => { if (draftCard) draftCard[field.key] = v }"
-            />
+          <div class="card-modal__preview-text">
+            <strong v-if="titleKey">{{ sourceName || t('settings.friendCardUnnamed') }}</strong>
+            <p v-if="subtitleKey">{{ sourceBio || '' }}</p>
           </div>
         </div>
 
-        <div class="card-modal__actions">
-          <button type="button" class="secondary" @click="closeModal">Cancel</button>
-          <button type="button" class="primary" @click="saveDraft">Save</button>
+        <div v-if="!isCompactList" class="card-source">
+          <div class="card-source__switch">            <button
+              type="button"
+              class="card-source__option"
+              :class="{ active: sourceMode === 'profile' }"
+              @click="setSourceMode('profile')"
+            >
+              <strong>{{ t('settings.friendCardExisting') }}</strong>
+              <span>{{ t('settings.friendCardExistingHint') }}</span>
+            </button>
+            <button
+              type="button"
+              class="card-source__option"
+              :class="{ active: sourceMode === 'custom' }"
+              @click="setSourceMode('custom')"
+            >
+              <strong>{{ t('settings.friendCardCustom') }}</strong>
+              <span>{{ t('settings.friendCardCustomHint') }}</span>
+            </button>
+          </div>
+
+          <div v-if="sourceMode === 'profile'" class="card-source__panel">
+            <label class="field">
+              <span>{{ t('settings.friendCardChooseProfile') }}</span>
+              <select v-model="draftCard.profile" class="card-source__select">
+                <option value="">—</option>
+                <option v-for="profile in profileOptions" :key="profile.id" :value="profile.id">
+                  {{ profile.name }} ({{ profile.id }})
+                </option>
+              </select>
+            </label>
+            <p v-if="selectedProfile" class="card-source__hint">
+              {{ selectedProfile.bio || selectedProfile.link || selectedProfile.id }}
+            </p>
+          </div>
+
+          <div v-else class="card-source__panel">
+            <div class="card-modal__fields">
+              <SchemaField
+                v-for="field in customFields"
+                :key="field.key"
+                :field-key="field.key"
+                :field-schema="field.schema"
+                :model-value="draftCard[field.key]"
+                @update:model-value="(v: any) => { if (draftCard) draftCard[field.key] = v }"
+              />
+            </div>
+          </div>
+        </div>
+
+        <p v-if="modalError" class="card-modal__error">{{ modalError }}</p>
+
+        <!-- Shared card fields -->
+        <div v-if="isCompactList" class="card-modal__fields">
+          <SchemaField
+            v-for="field in cardFields"
+            :key="field.key"
+            :field-key="field.key"
+            :field-schema="field.schema"
+            :model-value="draftCard[field.key]"
+            @update:model-value="(v: any) => { if (draftCard) draftCard[field.key] = v }"
+          />
+        </div>
+        <div v-else class="card-modal__fields">
+          <SchemaField
+            v-for="field in commonFields"
+            :key="field.key"
+            :field-key="field.key"
+            :field-schema="field.schema"
+            :model-value="draftCard[field.key]"
+            @update:model-value="(v: any) => { if (draftCard) draftCard[field.key] = v }"
+          />
         </div>
       </div>
-    </div>
+
+      <template #footer>
+        <button type="button" class="chr-fb-btn" @click="closeModal">Cancel</button>
+        <button type="button" class="chr-fb-btn chr-fb-btn--primary" @click="saveDraft">Save</button>
+      </template>
+    </ModalShell>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Icons } from '../../../utils/icons'
 import CardListEditor from '../../ui/CardListEditor.vue'
 import SchemaField from '../SchemaField.vue'
+import ModalShell from '../../modals/ModalShell.vue'
 import { resolveLocale } from '../../../utils/resolveLocale'
+import { readYaml } from '../../../data/dataAccess'
 
 const props = defineProps<{
   modelValue: any
@@ -199,17 +257,83 @@ const editingIndex = ref<number | null>(null)
 const draftCard = ref<Record<string, any> | null>(null)
 
 const modalTitle = ref(t('settings.friendCardAdd'))
+const sourceMode = ref<'profile' | 'custom'>('profile')
+const modalError = ref('')
 
-// Build display cards for CardListEditor
-const displayCards = computed(() => cards.value.map(c => ({
-  ...c,
-  _localId: c._localId || '',
-  name: c[titleKey.value] || c.name || '',
-  avatar: c[imageKey.value] || c.avatar || '',
-  intro: c[subtitleKey.value] || c.intro || '',
-  homeUrl: c.homeUrl || '',
-  storyPostId: c.storyPostId || '',
-})))
+const identityKeys = new Set(['profile', 'name', 'avatar', 'link'])
+const commonFields = computed(() => cardFields.value
+  .filter(field => !identityKeys.has(field.key))
+  .map(field => field.key === 'intro' && sourceMode.value === 'custom'
+    ? { ...field, schema: { ...field.schema, title: { en: 'Intro', 'zh-CN': '简介' } } }
+    : field))
+const customFields = computed(() => cardFields.value
+  .filter(field => field.key === 'name' || field.key === 'avatar' || field.key === 'link')
+  .map(field => {
+    const titles: Record<string, any> = {
+      name: { en: 'Name', 'zh-CN': '名称' },
+      avatar: { en: 'Avatar', 'zh-CN': '头像' },
+      link: { en: 'Link', 'zh-CN': '链接' },
+    }
+    return {
+      ...field,
+      schema: { ...field.schema, title: titles[field.key] || field.schema.title },
+    }
+  }))
+
+const profileOptions = computed(() => Object.entries(profiles.value)
+  .map(([id, value]: [string, any]) => ({ id, name: String(value?.name || id) }))
+  .sort((a, b) => a.name.localeCompare(b.name)))
+
+const selectedProfile = computed(() => {
+  const id = draftCard.value?.profile
+  return id ? profiles.value[id] || null : null
+})
+
+const sourceName = computed(() => selectedProfile.value?.name || draftCard.value?.name || '')
+const sourceAvatar = computed(() => selectedProfile.value?.avatar || draftCard.value?.avatar || '')
+const sourceBio = computed(() => selectedProfile.value?.bio || draftCard.value?.intro || '')
+
+function setSourceMode(mode: 'profile' | 'custom') {
+  sourceMode.value = mode
+  modalError.value = ''
+  if (!draftCard.value) return
+  if (mode === 'custom') {
+    const profile = selectedProfile.value
+    draftCard.value.profile = ''
+    draftCard.value.name = profile?.name || draftCard.value.name || ''
+    draftCard.value.avatar = profile?.avatar || draftCard.value.avatar || ''
+    draftCard.value.link = profile?.link || draftCard.value.link || ''
+  } else {
+    draftCard.value.name = ''
+    draftCard.value.avatar = ''
+    draftCard.value.link = ''
+  }
+}
+
+// Build display cards for CardListEditor. Profile references resolve their
+// identity fields without duplicating them into the friends file.
+const profiles = ref<Record<string, any>>({})
+onMounted(async () => {
+  try {
+    const raw = (await readYaml<Record<string, any>>('data/profile.yml')) || {}
+    profiles.value = raw.profiles && typeof raw.profiles === 'object' && !Array.isArray(raw.profiles)
+      ? raw.profiles
+      : raw.name ? { site: raw } : {}
+  } catch { /* no profiles yet */ }
+})
+
+const displayCards = computed(() => cards.value.map(c => {
+  const profile = c.profile ? profiles.value[c.profile] : null
+  return {
+    ...c,
+    _localId: c._localId || '',
+    name: c[titleKey.value] || profile?.name || c.name || c.profile || '',
+    avatar: c[imageKey.value] || profile?.avatar || c.avatar || '',
+    intro: c[subtitleKey.value] || profile?.bio || c.intro || '',
+    link: c.link || profile?.link || '',
+    storyPostId: c.storyPostId || '',
+  }
+}))
 
 // ── Data binding ──
 watch(() => props.modelValue, (v) => {
@@ -237,6 +361,16 @@ function emitUpdate() {
     const out: Record<string, any> = { _localId: c._localId }
     for (const key of Object.keys(cardPropSchemas.value)) {
       out[key] = c[key]
+    }
+    // Profile references own identity; do not persist empty legacy copies.
+    if (out.profile) {
+      for (const [key, value] of Object.entries(out)) {
+        if (key === '_localId' || key === 'profile') continue
+        if (value === '') delete out[key]
+      }
+      for (const key of ['name', 'avatar', 'link']) {
+        if (!out[key]) delete out[key]
+      }
     }
     return out
   })
@@ -279,7 +413,12 @@ function openCreate(typeValue?: string) {
   editingIndex.value = null
   draftCard.value = isCompactList.value ? { value: '' } : makeCard()
   if (typeValue && !isCompactList.value) draftCard.value[typeField.value] = typeValue
+  if (!isCompactList.value) {
+    sourceMode.value = profileOptions.value.length ? 'profile' : 'custom'
+    if (sourceMode.value === 'profile') draftCard.value.profile = ''
+  }
   modalTitle.value = t('settings.friendCardDialogTitleNew')
+  modalError.value = ''
   isModalOpen.value = true
 }
 
@@ -297,11 +436,13 @@ function openEdit(index: number) {
   if (!target) return
   editingIndex.value = index
   draftCard.value = { ...target }
+  sourceMode.value = target.profile ? 'profile' : 'custom'
   modalTitle.value = t('settings.friendCardDialogTitleEdit')
+  modalError.value = ''
   isModalOpen.value = true
 }
 
-function closeModal() { isModalOpen.value = false; draftCard.value = null }
+function closeModal() { isModalOpen.value = false; draftCard.value = null; modalError.value = '' }
 
 function saveDraft() {
   if (!draftCard.value) return
@@ -319,6 +460,23 @@ function saveDraft() {
     emitUpdate()
     return
   }
+
+  if (sourceMode.value === 'profile') {
+    if (!draftCard.value.profile) {
+      modalError.value = t('settings.friendCardProfileRequired')
+      return
+    }
+    draftCard.value.name = ''
+    draftCard.value.avatar = ''
+    draftCard.value.link = ''
+  } else {
+    if (!String(draftCard.value.name || '').trim()) {
+      modalError.value = t('settings.friendCardNameRequired')
+      return
+    }
+    draftCard.value.profile = ''
+  }
+
   const saved = { ...draftCard.value }
   if (editingIndex.value === null) {
     cards.value.push(saved)
@@ -372,7 +530,25 @@ function moveCard(from: number, to: number) {
 
 /* (Simple/string mode uses CardListEditor's compact variant — see CardListEditor.vue) */
 .card-modal__fields { display: flex; flex-direction: column; gap: .75rem; }
+.card-source { display: grid; gap: .6rem; }
+.card-source__switch { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.card-source__option { display: grid; gap: .15rem; text-align: left; padding: .65rem .75rem; border: 1px solid transparent; border-radius: 12px; background: color-mix(var(--comp-bg-glass) 28%, transparent); color: var(--comp-text-pri); cursor: pointer; font: inherit; }
+.card-source__option strong { font-size: .88rem; font-weight: 600; }
+.card-source__option span { font-size: .76rem; color: var(--comp-text-sec); }
+.card-source__option:hover { background: color-mix(var(--comp-bg-glass) 45%, transparent); }
+.card-source__option.active { border-color: color-mix(var(--accent) 45%, transparent); background: color-mix(var(--accent) 10%, transparent); }
+.card-source__panel { display: grid; gap: .6rem; padding: .75rem; border-radius: 12px; background: color-mix(var(--comp-bg-glass) 24%, transparent); }
+.card-source__panel .field { display: grid; gap: .4rem; }
+.card-source__panel .field > span { color: var(--comp-text-sec); font-size: .8rem; }
+.card-source__select { width: 100%; box-sizing: border-box; padding: .5rem 2rem .5rem .7rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--comp-bg-inset); color: var(--comp-text-pri); font: inherit; font-size: .88rem; cursor: pointer; }
+.card-source__select:focus { border-color: var(--accent); outline: none; }
+.card-source__hint { margin: 0; color: var(--comp-text-sec); font-size: .8rem; }
+.card-modal__error { margin: 0; color: var(--status-error); font-size: .82rem; }
+@media (max-width: 620px) {
+  .card-source__switch { grid-template-columns: 1fr; }
+}
 .card-modal__actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .close-btn { background: none; border: none; color: var(--comp-text-sec); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
 .close-btn :deep(svg) { width: 24px; height: 24px; }
 </style>
+

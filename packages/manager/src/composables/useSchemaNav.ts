@@ -37,8 +37,9 @@ const SCHEMA_ROUTE_PREFIX: Record<string, string> = {
   'chronicle:homepage': '/settings/homepage',
   'chronicle:appearance': '/settings/appearance',
   'chronicle:system-settings': '/settings/',
-  'chronicle:profile': '/settings/profile',
+  'chronicle:profile': '/settings/profiles',
   'chronicle:post-page': '/settings/post-page',
+  'chronicle:pages': '/settings/pages',
   // 插件 schema（chronicle:search/comments/collections/friends/slideshow）不入左侧导航，
   // 由 /settings/plugins 总览页统一管理（子页导航不可直达）
 }
@@ -100,7 +101,8 @@ function buildNavTree(schemas: Record<string, any>): NavGroup[] {
   // 插件统一管理页（非 schema 驱动）：并入 template 组——侧栏 Homepage/Appearance/Plugins
   const templateGroup = result.find((g) => g.group === 'template')
   if (templateGroup) {
-    templateGroup.items.push({ route: '/settings/plugins', label: 'Plugins', icon: 'puzzle', order: 99 })
+    templateGroup.items.push({ route: '/settings/plugins', label: resolveLocale({ en: 'Plugins', 'zh-CN': '插件' }, 'Plugins'), icon: 'puzzle', order: 99 })
+    templateGroup.items.push({ route: '/settings/tags', label: resolveLocale({ en: 'Preset tags', 'zh-CN': '预设标签' }, 'Preset tags'), icon: 'hash', order: 98 })
     templateGroup.items.sort((a, b) => a.order - b.order)
   }
   return result

@@ -6,11 +6,6 @@
  * 注册点：src/data/index.ts（渲染层只 import 那里）。
  */
 
-// Emit data-source info at build time (dev only)
-if (import.meta.env.DEV) {
-  console.info('[Chronicle] 📦 数据源: 本地文件系统 (localFs adapter)');
-}
-
 /**
  * Usage:
  *   DATA_SOURCE=local npm run build
@@ -25,10 +20,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import crypto from 'node:crypto';
-import { renderChronicleMarkdown, setRenderPostId } from '../../utils/chronicleMarkdown';
+import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase } from '../../utils/chronicleMarkdown';
+import { resolveDataDir } from '../dataDir';
+import { discoverPageSources, type PageSource } from '../loaders/pagesLoader';
+import { parsePostFile } from '../loaders/postsLoader';
 import { normalizeAuthors } from '@chronicle/shared/src/utils';
+import { classifyPostEntry, hasFrontmatter } from '@chronicle/shared/src/posts';
+import { buildPageMeta } from '@chronicle/shared/src/pages';
+import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
+import { localizedPostFields, normalizePostIndex } from '@chronicle/shared/src/postIndex';
+import type { FooterLinkConfig } from '../../utils/siteFooter';
+import {
+  POST_LOCALES,
+  hashTranslationSource,
+  normalizePostLocale,
+  parseTranslationFilename,
+} from '@chronicle/shared/src/translations';
+import { extractBodySummary } from '@chronicle/shared/src/utils/summary';
+import {
+  isLegacyFeaturedTag,
+  stripLegacyFeaturedTag,
+} from '@chronicle/shared/src/tags';
+import { getTagMetadata, loadTagResolver } from '../tagMeta';
 import { setDataContext, applyPostExtensions, applySettingsExtensions, getDataHook } from '../pluginHooks';
-import type { DataSource, PostMeta, LocalPost, LocalSettings, ChronicleComment, CommentTreeNode, PostPageConfig } from '../types';
+import type { DataSource, PostMeta, LocalPost, LocalSettings, ChronicleComment, CommentTreeNode, PostPageConfig, PageMeta, LocalPage } from '../types';
 
 /** Resolve asset:// protocol to /assets/ (public URL) */
 function resolveAssetUrl(url: string): string {
@@ -254,21 +269,6 @@ function parseFrontmatterYaml(content: string): Record<string, unknown> {
 
 // ── Path Resolution ─────────────────────────────────────
 
-function resolveDataDir(): string {
-    if (process.env.CHRONICLE_DATA_DIR) {
-        return path.resolve(process.env.CHRONICLE_DATA_DIR);
-    }
-    // Monorepo: CWD is packages/template-astro/ during build
-    const repoRoot = path.resolve(process.cwd(), '..', '..');
-    const monorepoData = path.join(repoRoot, 'data');
-    if (fs.existsSync(monorepoData)) return monorepoData;
-    // Standalone lite checkout: CWD/data/
-    const cwd = path.resolve(process.cwd(), 'data');
-    if (fs.existsSync(cwd)) return cwd;
-    // Direct env or fallback
-    return path.resolve(process.cwd(), '..', '..', 'data');
-}
-
 const DATA_DIR = resolveDataDir();
 setDataContext({ dataDir: DATA_DIR });
 const POSTS_DIR = path.join(DATA_DIR, 'posts');
@@ -349,7 +349,7 @@ function normalizeDate(raw: unknown): string {
     return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
-/** Scan posts/ directory and build PostMeta array from index.md files (fallback when index.json is missing) */
+/** Scan posts/ directory and build PostMeta array from index.md / <id>.md files (fallback when index.json is missing) */
 function scanPostsFromDisk(): PostMeta[] {
     const posts: PostMeta[] = [];
 
@@ -357,14 +357,14 @@ function scanPostsFromDisk(): PostMeta[] {
 
     const entries = fs.readdirSync(POSTS_DIR, { withFileTypes: true });
     for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        const dir = entry.name;
-        const dirPath = path.join(POSTS_DIR, dir);
+        // 两种文章形态：posts/<id>/index.md（可带附件）与 posts/<id>.md（扁平，无附件）
+        const ref = classifyPostEntry(entry.name, entry.isDirectory());
+        if (!ref) continue;
 
-        // Read the post body (data/posts/<id>/index.md)
-        const contentFile = 'index.md';
-        const id = dir;
-        const mdPath = path.join(dirPath, contentFile);
+        const id = ref.id;
+        const mdPath = ref.shape === 'folder'
+            ? path.join(POSTS_DIR, id, ref.filename)
+            : path.join(POSTS_DIR, ref.filename);
         if (!fs.existsSync(mdPath)) continue;
 
         let raw: string;
@@ -373,6 +373,8 @@ function scanPostsFromDisk(): PostMeta[] {
         } catch {
             continue;
         }
+        // 扁平文件只有在带 frontmatter 时才算文章（避免把 README.md 之类当文章）
+        if (ref.shape === 'flat' && !hasFrontmatter(raw)) continue;
 
         // Parse frontmatter
         const attrs = parseFrontmatterYaml(raw);
@@ -386,15 +388,25 @@ function scanPostsFromDisk(): PostMeta[] {
         const profileName = (getProfile() as Record<string, any>)?.name as string | undefined;
         const authorList = normalizeAuthors(rawAuthors, profileName);
 
+        // tags: YAML 列表或逗号分隔；经 tags.yml 归一并去掉旧版 featured 魔法 tag
+        const rawTags = Array.isArray(attrs.tags)
+            ? attrs.tags.map((tag: unknown) => String(tag))
+            : (typeof attrs.tags === 'string' && attrs.tags.trim())
+                ? String(attrs.tags).split(',').map((tag: string) => tag.trim()).filter(Boolean)
+                : [];
+        const tags = loadTagResolver().canonicalize(stripLegacyFeaturedTag(rawTags));
+        const featured = attrs.featured === true || rawTags.some(isLegacyFeaturedTag);
+
         posts.push({
             id,
-            title: String(attrs.title || dir),
+            title: String(attrs.title || id),
             date: normalizeDate(attrs.date),
             updatedAt: attrs.updatedAt ? normalizeDate(attrs.updatedAt) : undefined,
-            filename: contentFile,
+            filename: ref.filename,
             summary: String(attrs.summary || ''),
             image: attrs.image ? String(attrs.image) : undefined,
-            tags: Array.isArray(attrs.tags) ? attrs.tags.map(String) : [],
+            tags,
+            featured,
             status: String(attrs.status || 'published'),
             font: attrs.font ? String(attrs.font) : undefined,
             author: authorList[0] || undefined,
@@ -402,7 +414,8 @@ function scanPostsFromDisk(): PostMeta[] {
             aiGenerated: !!attrs.aiGenerated,
             type: (attrs.type === 'slides' || !!attrs.marp) ? 'slides' : (String(attrs.type || '') || undefined),
             slideshow: attrs.slideshow || undefined,
-            dir,
+            // 扁平文章没有附件目录；dir 只对目录形态有意义。
+            dir: ref.shape === 'folder' ? id : '',
             toc: [],
         });
     }
@@ -422,16 +435,22 @@ function getAllPosts(): PostMeta[] {
         try {
             const raw = fs.readFileSync(INDEX_FILE, 'utf-8');
             const parsed = JSON.parse(raw || '{}');
-            // index.json is object-format keyed by id (P2-4 — array shape retired with convert.mjs).
+            // indexVersion 2 is `{ indexVersion, posts: [...] }`; the legacy
+            // object keyed by id is still accepted (shared/postIndex).
+            const entries = normalizePostIndex(parsed);
             let posts: any[] = [];
-            if (typeof parsed === "object" && Object.keys(parsed).length > 0) {
+            if (entries.length > 0) {
               const profileName = (getProfile() as Record<string, any>)?.name as string | undefined;
+              const tagResolver = loadTagResolver();
               // 作者归一化：$site$ → 网站作者名，撞车去重（如 [$site$, Eightyfor] + name=Eightyfor → [Eightyfor]）
-              posts = Object.entries(parsed).map(([slug, entry]: [string, any]) => {
-                const e = { id: slug, ...entry };
+              posts = entries.map((e) => {
                 const rawAuthors = Array.isArray(e.authors) ? e.authors : (e.author ? [e.author] : []);
                 const authors = normalizeAuthors(rawAuthors, profileName);
-                return { ...e, author: authors[0] || undefined, authors: authors.length ? authors : undefined };
+                const rawTags = Array.isArray(e.tags) ? e.tags.map((tag: unknown) => String(tag)) : [];
+                // 标签经 tags.yml 归一（别名合并）；旧版魔法 featured tag → featured 布尔值
+                const tags = tagResolver.canonicalize(stripLegacyFeaturedTag(rawTags));
+                const featured = e.featured === true || rawTags.some(isLegacyFeaturedTag);
+                return { ...e, tags, featured, author: authors[0] || undefined, authors: authors.length ? authors : undefined };
               });
             }
             if (posts.length > 0) {
@@ -455,9 +474,129 @@ function getAllPosts(): PostMeta[] {
     return _postCache;
 }
 
-/** Get published posts only */
-export function getPublishedPosts(): PostMeta[] {
-    return getAllPosts().filter(p => p.status === 'published');
+/**
+ * Get published posts only.
+ *
+ * With a locale, each post's display fields (title/summary/tags) are replaced by
+ * its translation when one exists, so lists, cards, collection trees, prev/next
+ * and search show the reader's language instead of the source language.
+ */
+export function getPublishedPosts(locale?: string): PostMeta[] {
+    const published = getAllPosts().filter(p => p.status === 'published');
+    const contentLocale = normalizePostLocale(locale);
+    if (!contentLocale) return published;
+    return published.map((post) => {
+        const fields = localizedPostFields(post as any, contentLocale);
+        return Object.keys(fields).length ? { ...post, ...fields } : post;
+    });
+}
+
+interface PostVariant {
+    /** Markdown file that will be rendered. */
+    filePath: string;
+    /** Content locale of the rendered file (translation locale or source lang). */
+    lang?: string;
+    /** The requested locale's translation file is used. */
+    translated: boolean;
+    /** A different-language file is shown because the translation is missing. */
+    untranslated: boolean;
+    /** The translation lags behind the source body (sourceHash mismatch). */
+    stale: boolean;
+    /** Source language declared by the post, when known. */
+    sourceLang?: string;
+    /** Locales that have a real translation file. */
+    translations: string[];
+    /** The translation file says it was produced by AI. */
+    aiTranslated: boolean;
+}
+
+/**
+ * Resolve which file to render for a post in a locale.
+ *
+ * Folder shape: index.md + index.<locale>.md siblings; flat shape: <id>.md +
+ * <id>.<locale>.md siblings. A missing translation falls back to the source
+ * file and is marked untranslated; a translation whose `sourceHash` no longer
+ * matches the source body is marked stale.
+ */
+function resolvePostVariant(id: string, locale?: string): PostVariant | null {
+    const folderFile = path.join(POSTS_DIR, id, 'index.md');
+    const flatFile = path.join(POSTS_DIR, `${id}.md`);
+    const shape: 'folder' | 'flat' | null = fs.existsSync(folderFile)
+        ? 'folder'
+        : fs.existsSync(flatFile) ? 'flat' : null;
+    if (!shape) return null;
+
+    const sourceFile = shape === 'folder' ? folderFile : flatFile;
+    const sourceRaw = fs.readFileSync(sourceFile, 'utf-8');
+    const sourceData = parsePostFile(sourceRaw, sourceFile).data as Record<string, unknown>;
+    const sourceLang = normalizePostLocale(sourceData.lang) || undefined;
+
+    /** locale → absolute file path */
+    const translationFiles = new Map<string, string>();
+    try {
+        if (shape === 'folder') {
+            for (const name of fs.readdirSync(path.join(POSTS_DIR, id))) {
+                const translationLocale = parseTranslationFilename(name, 'folder', id);
+                if (translationLocale) translationFiles.set(translationLocale, path.join(POSTS_DIR, id, name));
+            }
+        } else {
+            for (const name of fs.readdirSync(POSTS_DIR)) {
+                const translationLocale = parseTranslationFilename(name, 'flat', id);
+                if (translationLocale) translationFiles.set(translationLocale, path.join(POSTS_DIR, name));
+            }
+        }
+    } catch { /* unreadable folder: no translations */ }
+
+    const translations = POST_LOCALES.filter((item) => translationFiles.has(item));
+    // A post with translations but no declared `lang` is treated as English (the
+    // default source locale): its source file must still be advertised as the
+    // en variant, not just the translation locales.
+    const effectiveSourceLang = sourceLang || (translations.length ? 'en' : undefined);
+    const requested = normalizePostLocale(locale);
+
+    if (requested && translationFiles.has(requested)) {
+        const filePath = translationFiles.get(requested)!;
+        const translationData = parsePostFile(fs.readFileSync(filePath, 'utf-8'), filePath).data as Record<string, unknown>;
+        const staleHash = String(translationData.sourceHash || '');
+        return {
+            filePath,
+            lang: requested,
+            translated: true,
+            untranslated: false,
+            stale: Boolean(staleHash) && staleHash !== hashTranslationSource(sourceRaw),
+            sourceLang: effectiveSourceLang,
+            translations,
+            aiTranslated: translationData.aiTranslated === true,
+        };
+    }
+
+    // No translation for the requested locale: fall back to the source file.
+    // Mark it untranslated when the post is multilingual (has translations) or
+    // declares a source language that differs from the requested locale.
+    const fallbackLang = effectiveSourceLang;
+    const untranslated = Boolean(requested && fallbackLang && requested !== fallbackLang);
+    return {
+        filePath: sourceFile,
+        lang: sourceLang,
+        translated: false,
+        untranslated,
+        stale: false,
+        sourceLang: effectiveSourceLang,
+        translations,
+        aiTranslated: false,
+    };
+}
+
+/** Frontmatter fields a translation may override on the source metadata. */
+function translationOverrides(data: Record<string, unknown>): Partial<PostMeta> {
+    const overrides: Partial<PostMeta> = {};
+    if (data.title) overrides.title = String(data.title);
+    if (data.summary) overrides.summary = String(data.summary);
+    if (Array.isArray(data.tags)) overrides.tags = data.tags.map(String);
+    if (data.image) overrides.image = String(data.image);
+    if (data.updatedAt) overrides.updatedAt = normalizeDate(data.updatedAt);
+    if (data.featured !== undefined) overrides.featured = data.featured === true;
+    return overrides;
 }
 
 /** Get a single post with content */
@@ -465,10 +604,17 @@ export function getPostById(id: string, locale?: string): LocalPost | null {
     const posts = getAllPosts();
     const meta = posts.find(p => p.id === id);
     if (!meta) return null;
-    const mdPath = path.join(POSTS_DIR, id, "index.md");
-    if (!fs.existsSync(mdPath)) return null;
-    const raw = fs.readFileSync(mdPath, "utf-8");
+    const variant = resolvePostVariant(id, locale);
+    if (!variant) return null;
+    const raw = fs.readFileSync(variant.filePath, "utf-8");
     const content = meta?.type === "slides" ? raw : stripFrontmatter(raw);
+    const overrides = variant.translated
+        ? translationOverrides(parsePostFile(raw, variant.filePath).data as Record<string, unknown>)
+        : {};
+    // A translated page without its own summary describes its own body.
+    if (variant.translated && !overrides.summary) {
+        overrides.summary = extractBodySummary(content);
+    }
 
     // Render markdown to HTML (cached per locale — SSG builds en/zh in parallel)
     const loc = locale || 'en';
@@ -485,7 +631,198 @@ export function getPostById(id: string, locale?: string): LocalPost | null {
     }
 
     // 插件扩展字段（合集归属等）由注册的 data hook 注入。
-    return applyPostExtensions({ ...meta, content, compiledHtml });
+    return applyPostExtensions({
+        ...meta,
+        ...overrides,
+        content,
+        compiledHtml,
+        lang: variant.lang,
+        translated: variant.translated,
+        untranslated: variant.untranslated,
+        staleTranslation: variant.stale,
+        translations: variant.translations,
+        sourceLang: variant.sourceLang,
+        aiTranslated: variant.aiTranslated,
+    });
+}
+
+// ── Pages（about / legal）─────────────────────────────────
+
+interface PageEntry {
+    meta: PageMeta;
+    filePath: string;
+    /** Served from data/__about__/index.md until the v4 migration runs. */
+    legacy: boolean;
+    /** Relative asset base for markdown inside the page. */
+    assetBase: string;
+    /** shape decides where translations live. */
+    shape: 'folder' | 'flat';
+    /** locale → absolute translation file. */
+    translationFiles: Map<string, string>;
+    /** Source language, defaulting to English when translations exist. */
+    sourceLang?: string;
+}
+
+/** Find `index.<locale>.md` / `<id>.<locale>.md` files beside a page source. */
+function pageTranslationFiles(source: PageSource): Map<string, string> {
+    const files = new Map<string, string>();
+    if (source.format !== 'article') return files;
+    const dir = path.dirname(source.filePath);
+    try {
+        for (const name of fs.readdirSync(dir)) {
+            const locale = parseTranslationFilename(name, source.shape, source.id);
+            if (locale) files.set(locale, path.join(dir, name));
+        }
+    } catch {
+        // Unreadable folder: no translations.
+    }
+    return files;
+}
+
+/** Overlay a translation's own page metadata on the source metadata. */
+function localizedPageMeta(meta: PageMeta, data: Record<string, unknown>): PageMeta {
+    return {
+        ...meta,
+        title: data.title ? String(data.title).trim() || meta.title : meta.title,
+        ...(data.summary ? { summary: String(data.summary) } : {}),
+        ...(data.updatedAt ? { updatedAt: String(data.updatedAt) } : {}),
+    };
+}
+
+/**
+ * Read every page (data/pages/ plus the legacy about fallback) with its
+ * normalised metadata. Rules (ids, kind, status, dates) come from
+ * @chronicle/shared/src/pages so the content loader agrees.
+ */
+function readPageEntries(): PageEntry[] {
+    const entries: PageEntry[] = [];
+    for (const source of discoverPageSources(DATA_DIR)) {
+        const raw = fs.readFileSync(source.filePath, 'utf-8');
+        const { data } = parsePostFile(raw, source.filePath);
+        let meta: PageMeta;
+        try {
+            meta = buildPageMeta(source.id, data, source.format)
+        } catch (e) {
+            throw new Error(`${e instanceof Error ? e.message : e} (${source.filePath})`);
+        }
+        const translationFiles = pageTranslationFiles(source);
+        const translations = POST_LOCALES.filter((locale) => translationFiles.has(locale));
+        const sourceLang = normalizePostLocale(data.lang) || (translations.length ? 'en' : undefined);
+        meta = {
+            ...meta,
+            ...(sourceLang ? { lang: sourceLang } : {}),
+            ...(translations.length ? { translations } : {}),
+        };
+        entries.push({
+            meta,
+            filePath: source.filePath,
+            legacy: source.legacy === true,
+            assetBase: source.legacy
+                ? '/about'
+                : source.shape === 'folder'
+                    ? `/data/pages/${source.id}`
+                    : '/data/pages',
+            shape: source.shape,
+            translationFiles,
+            sourceLang,
+        });
+    }
+    return entries;
+}
+
+/** Site footer links from data/site.yml `footer.links` (legacy: data/footer.yml). */
+export function getFooterLinks(): FooterLinkConfig[] | null {
+    const normalize = (links: unknown[]): FooterLinkConfig[] => links
+        .filter((link): link is Record<string, unknown> => !!link && typeof link === 'object')
+        .map((link) => ({
+            label: String(link.label ?? '').trim(),
+            target: (link.target === 'page' || link.target === 'post' ? link.target : 'external') as FooterLinkConfig['target'],
+            value: String(link.value ?? '').trim(),
+            ...(link.newTab === false ? { newTab: false } : {}),
+        }))
+        .filter((link) => link.label && link.value);
+
+    try {
+        const siteFile = path.join(DATA_DIR, 'site.yml');
+        if (fs.existsSync(siteFile)) {
+            const site = YAML.parse(fs.readFileSync(siteFile, 'utf-8')) as Record<string, any> | null;
+        if (site && typeof site === 'object') {
+            if (Array.isArray((site as any).homepage?.footer?.links)) return normalize((site as any).homepage.footer.links);
+            // Early 4.0 builds stored the footer at the top level.
+            if (Array.isArray((site as any).footer?.links)) return normalize((site as any).footer.links);
+        }
+        }
+        // Pre-4.0/early-4.0 fallback.
+        const legacyFile = path.join(DATA_DIR, 'footer.yml');
+        if (fs.existsSync(legacyFile)) {
+            const legacy = YAML.parse(fs.readFileSync(legacyFile, 'utf-8')) as Record<string, unknown> | null;
+            return Array.isArray(legacy?.links) ? normalize(legacy.links) : null;
+        }
+        return null;
+    } catch (e) {
+        console.warn('[localFs] Failed to parse footer links:', e);
+        return null;
+    }
+}
+
+/** Page metadata (about / legal), without the body; optional localized titles. */
+export function getPages(locale?: string): PageMeta[] {
+    const entries = readPageEntries();
+    const requested = normalizePostLocale(locale);
+    if (!requested) return entries.map((entry) => entry.meta);
+    return entries.map((entry) => {
+        const file = entry.translationFiles.get(requested);
+        if (!file) return { ...entry.meta, lang: entry.sourceLang };
+        try {
+            const { data } = parsePostFile(fs.readFileSync(file, 'utf-8'), file);
+            return { ...localizedPageMeta(entry.meta, data), lang: requested };
+        } catch {
+            return entry.meta;
+        }
+    });
+}
+
+/** A single page with its rendered markdown; `about` falls back to __about__. */
+export function getPage(id: string, locale?: string): LocalPage | null {
+    const entry = readPageEntries().find((candidate) => candidate.meta.id === id);
+    if (!entry) return null;
+
+    const requested = normalizePostLocale(locale);
+    const translationFile = requested ? entry.translationFiles.get(requested) : undefined;
+    const selectedFile = translationFile || entry.filePath;
+    const raw = fs.readFileSync(selectedFile, 'utf-8');
+    const { data, body } = parsePostFile(raw, selectedFile);
+    const meta = translationFile ? localizedPageMeta(entry.meta, data) : entry.meta;
+    const selectedLang = translationFile ? requested : entry.sourceLang;
+
+    // Render markdown to HTML (cached per locale — SSG builds en/zh in parallel).
+    // Custom HTML pages are emitted verbatim and never parsed as markdown.
+    const loc = locale || 'en';
+    const cacheKey = `page:${id}:${selectedFile}:${loc}`;
+    let compiledHtml = meta.type === 'html' ? body : (_htmlCache.get(cacheKey) || '');
+    if (meta.type !== 'html' && !compiledHtml && body) {
+        try {
+            // No post context: relative assets resolve inside the page directory.
+            setRenderPostId('');
+            setRelativeAssetBase(entry.assetBase);
+            compiledHtml = renderChronicleMarkdown(body, loc);
+            _htmlCache.set(cacheKey, compiledHtml);
+        } catch (e) {
+            console.warn('[localDataSource] Failed to render markdown for page', id, e);
+        }
+    }
+
+    return {
+        ...meta,
+        ...(selectedLang ? { lang: selectedLang } : {}),
+        translations: entry.meta.translations || [],
+        sourceLang: entry.sourceLang,
+        translated: Boolean(translationFile),
+        untranslated: Boolean(requested && entry.sourceLang && requested !== entry.sourceLang && !translationFile),
+        content: body,
+        compiledHtml,
+        sourcePath: selectedFile,
+    };
 }
 
 // ── Settings ─────────────────────────────────────────────
@@ -528,23 +865,27 @@ function deriveLegacyHomeColumns(raw: Record<string, any>): Array<{
   ].filter((column) => column.cards.length > 0);
 }
 
-function normalizeHomeColumns(value: unknown): Array<{ width?: number; maxWidth?: number; cards: string[] }> | undefined {
+interface HomeColumnCard {
+  type: string;
+  [key: string]: unknown;
+}
+
+function normalizeHomeColumns(value: unknown): Array<{ width?: number; maxWidth?: number; cards: HomeColumnCard[] }> | undefined {
   if (!Array.isArray(value)) return undefined;
   const columns = value
     .slice(0, 3)
     .map((entry) => {
-      const source = (entry ?? {}) as { cards?: unknown; width?: unknown };
+      const source = (entry ?? {}) as { cards?: unknown; width?: unknown; maxWidth?: unknown };
       // Cards are ordered child objects (`{ type: intro }`) so the same card
       // may repeat.
       const rawCards = source.cards;
-      const cards = (Array.isArray(rawCards) ? rawCards : [])
-        .map((entry) =>
-          entry && typeof entry === 'object' && typeof (entry as any).type === 'string'
-            ? { ...(entry as Record<string, unknown>), type: String((entry as any).type) }
-            : null,
-        )
-        .filter(Boolean)
-        .filter((entry) => (HOME_CARD_IDS as readonly string[]).includes(entry!.type));
+      const cards: HomeColumnCard[] = (Array.isArray(rawCards) ? rawCards : [])
+        .flatMap((card) => {
+          if (!card || typeof card !== 'object') return [];
+          const type = (card as Record<string, unknown>).type;
+          if (typeof type !== 'string' || !(HOME_CARD_IDS as readonly string[]).includes(type)) return [];
+          return [{ ...(card as Record<string, unknown>), type }];
+        });
       const width = Number(source.width);
       const maxWidth = Number(source.maxWidth);
       return {
@@ -558,9 +899,7 @@ function normalizeHomeColumns(value: unknown): Array<{ width?: number; maxWidth?
 }
 
 export function getPublicSettings(): LocalSettings {
-    // Aurora: read from data/site.yml (single source of truth)
-    const siteYml = path.join(DATA_DIR, 'site.yml');
-    let raw = readDataFile(siteYml) || {}
+    let raw = loadMergedSiteConfig(DATA_DIR) as Record<string, any>;
     // 树结构兼容：homepage/appearance/search 顶层块（对应 template-settings 的 x-tab 分块）
     // 摊平到顶层，顶层显式键优先；features 相关（comments/pages/rss/analytics）本就留顶层
     const BLOCKS = ['homepage', 'appearance', 'search']
@@ -588,17 +927,16 @@ export function getPublicSettings(): LocalSettings {
         baseColorDark: raw.baseColorDark ?? raw.backgroundColorDark ?? raw.frontendBackgroundColorDark
           ?? parseBackgroundColor('baseColorDark') ?? parseBackgroundColor('backgroundColorDark') ?? '',
         font: raw.font ?? raw.frontendFont,
+        fontSources: raw.fontSources || {},
         locale: raw.locale ?? raw.frontendLocale,
         // ── 开关按插件分组读取（site.yml 每插件一段，组内开关键 = featureFlag 名）──
         // 单功能插件（friends/collections/slides）site.yml 只存 enabled——页面开关 = 总开关，
         // 顶层镜像键作为派生值回退到组内 enabled（兼容旧消费方）
-        aboutPage: raw.aboutPage ?? true,
         friendsPage: raw.friends?.friendsPage ?? raw.friends?.enabled ?? raw.friendsPage ?? true,
         rss: raw.rss ?? true,
         searchSuggestions: raw.search?.searchSuggestions ?? true,
         globalSearch: raw.search?.globalSearch ?? raw.globalSearch ?? true,
         fullTextSearch: raw.search?.fullTextSearch ?? true,
-        traffic: raw.traffic ?? raw.analytics?.enabled ?? false,
         // comments：enabled 总开关优先折叠；comments 子开关（评论区显隐）在其上叠加
         comments: raw.comments?.enabled === false ? false : (raw.comments?.comments ?? raw.comments ?? true),
         // 单功能插件（reading-experience）：组内只存 enabled——readingExperience 派生键回退到 enabled
@@ -615,9 +953,7 @@ export function getPublicSettings(): LocalSettings {
             readingExperience: raw['reading-experience']?.enabled ?? raw.featureFlags?.readingExperience ?? true,
             friendsPage: raw.friends?.friendsPage ?? raw.friends?.enabled ?? raw.featureFlags?.friendsPage ?? true,
             slides: raw.slides?.slides ?? raw.slides?.enabled ?? raw.featureFlags?.slides ?? true,
-            aboutPage: raw.aboutPage ?? raw.featureFlags?.aboutPage ?? true,
             rss: raw.rss ?? raw.featureFlags?.rss ?? true,
-            traffic: raw.traffic ?? raw.featureFlags?.traffic ?? raw.analytics?.enabled ?? false,
             ...Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'boolean')),
         },
         homepageMode: raw.homepageMode,
@@ -639,26 +975,73 @@ export function getPublicSettings(): LocalSettings {
     return result as LocalSettings;
 }
 
-/** Get author profile — avatar auto-discovered from data/avatar/ */
-export function getProfile(): Record<string, unknown> {
-    const data = readDataFile(PROFILE_FILE) || { name: '', bio: '', location: '', links: [] }
-    // Auto-discover avatar from directory (like background)
+/** Get author profile — avatar auto-discovered from data/avatar/<id>.* */
+function discoverAvatar(id: string): string {
     const avatarDir = path.join(DATA_DIR, 'avatar')
+    const exts = /\.(jpg|jpeg|png|gif|webp|avif|svg)$/i
     try {
-      if (fs.existsSync(avatarDir)) {
-        const imgs = fs.readdirSync(avatarDir).filter(f => /\.(jpg|jpeg|png|gif|webp|avif|svg)$/i.test(f) && !f.startsWith('.'))
-        if (imgs.length > 0) data.avatar = `/data/avatar/${imgs[0]}`
-      }
+        if (!fs.existsSync(avatarDir)) return ''
+        const entries = fs.readdirSync(avatarDir, { withFileTypes: true })
+        // data/avatar/<id>.<ext>
+        const direct = entries
+            .filter(entry => entry.isFile() && exts.test(entry.name) && !entry.name.startsWith('.'))
+            .map(entry => entry.name)
+            .find(name => path.parse(name).name === id)
+        if (direct) return `/data/avatar/${direct}`
+        // data/avatar/<id>/<first image>
+        const folder = entries.find(entry => entry.isDirectory() && entry.name === id)
+        if (folder) {
+            const nested = fs.readdirSync(path.join(avatarDir, id), { withFileTypes: true })
+                .filter(entry => entry.isFile() && exts.test(entry.name) && !entry.name.startsWith('.'))
+                .map(entry => entry.name)
+            if (nested.length > 0) return `/data/avatar/${id}/${nested[0]}`
+        }
     } catch {}
-    // Resolve any asset:// URLs
-    if (data.avatar) data.avatar = resolveAssetUrl(data.avatar as string)
-    return data
+    return ''
+}
+
+function readProfileFile(): Record<string, any> {
+    const raw = readDataFile(PROFILE_FILE) || {}
+    // New shape: profiles: { site: {...}, alice: {...} }
+    if (raw.profiles && typeof raw.profiles === 'object' && !Array.isArray(raw.profiles)) return raw
+    // Legacy shape: one site profile at the top level.
+    return {
+        profiles: {
+            site: {
+                ...raw,
+                kind: raw.kind || 'person',
+                id: 'site',
+                loc: raw.loc ?? raw.location ?? '',
+            },
+        },
+    }
+}
+
+/** All profiles keyed by id. */
+export function getProfiles(): Record<string, Record<string, unknown>> {
+    const raw = readProfileFile()
+    const out: Record<string, Record<string, unknown>> = {}
+    for (const [id, value] of Object.entries(raw.profiles as Record<string, any>)) {
+        if (!value || typeof value !== 'object') continue
+        const profile: Record<string, any> = { ...value, id }
+        if (!profile.avatar) {
+            const discovered = discoverAvatar(id)
+            if (discovered) profile.avatar = discovered
+        }
+        if (profile.avatar) profile.avatar = resolveAssetUrl(profile.avatar)
+        out[id] = profile
+    }
+    return out
+}
+
+export function getProfile(id = 'site'): Record<string, unknown> {
+    return getProfiles()[id] || {}
 }
 
 /** Data-source capabilities contributed by plugins (e.g. collections). */
-export function getCollections(): Record<string, unknown> {
+export function getCollections(locale?: string): Record<string, unknown> {
     const hook = getDataHook('getCollections');
-    return hook ? hook() : { collections: [] };
+    return hook ? hook(locale) : { collections: [] };
 }
 
 export function getCollectionPostIds(collectionName: string): string[] {
@@ -705,7 +1088,6 @@ export function buildCommentTree(flat: ChronicleComment[]): CommentTreeNode[] {
 // ── Debug ────────────────────────────────────────────────
 
 if (import.meta.env.DEV) {
-  console.log('[localFs] DATA_DIR:', DATA_DIR);
   console.log('[localFs] Posts:', getAllPosts().length, '| Published:', getPublishedPosts().length);
 }
 
@@ -715,8 +1097,13 @@ export const localFsAdapter: DataSource = {
   getPublishedPosts,
   getPostById,
   getProfile,
+  getProfiles,
   getPublicSettings,
   getComments,
   getCollections,
   getCollectionPostIds,
+  getPages,
+  getPage,
+  getFooterLinks,
+  getTags: getTagMetadata,
 };

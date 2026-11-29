@@ -1,3 +1,20 @@
+/* Icon wrapper: always square so inline SVGs cannot drift off-center. */
+.icon-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  line-height: 0;
+  vertical-align: middle;
+  flex: 0 0 auto;
+}
+.icon-svg > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 @keyframes spin {
   from {
     transform: rotate(0deg)
@@ -25,6 +42,8 @@
 :root {
   /* 可用视口高度：浏览器 = 100dvh，Electron = 100dvh - 40px（避让 TitleBar） */
   --app-height: 100dvh;
+  --app-bg-light: #f9f9f9;
+  --app-bg-dark: #121212;
 
   /*系统字体*/
   --app-font-stack-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
@@ -1237,6 +1256,194 @@ html {
   overflow: hidden;
 }
 
+/* Manager control density. Global rem stays 16px; these values are relative
+   (.9rem / em) and cover typography plus the major margin / padding / gap
+   surfaces. They live on the original selectors so narrow layouts and
+   teleported UI cannot lose them with a shell class. */
+
+button,
+input,
+select,
+textarea {
+  font-size: 0.9rem;
+}
+.backend-sidebar {
+  gap: 0.9rem;
+}
+.backend-sidebar-header {
+  padding: 0.5rem 0.65rem 0.8rem;
+}
+.backend-brand .app-title {
+  font-size: 1.2rem;
+}
+.backend-brand-subtitle {
+  font-size: 0.75rem;
+}
+.backend-nav-link,
+.sidebar-footer-link {
+  padding: 0.35rem 0.7rem;
+}
+.backend-tree-children {
+  gap: 0.3rem;
+  padding-left: 1.8rem;
+}
+.backend-tree-child {
+  padding: 0.5rem 0.65rem;
+  font-size: 0.85rem;
+}
+.nav-label {
+  font-size: 0.9rem;
+}
+.backend-sidebar-footer {
+  gap: 0.4rem;
+  padding: 0.55rem;
+}
+.settings-page {
+  gap: 0.9rem;
+  padding: 1.35rem;
+}
+.settings-grid {
+  gap: 1.35rem;
+}
+.schema-settings-page[class] {
+  padding: 0.9rem 0;
+}
+.schema-settings-page[class] .group-card {
+  padding: 1.35rem;
+  margin-bottom: 0.9rem;
+}
+.schema-settings-page[class] .group-title {
+  margin-bottom: 0.9rem;
+  font-size: 0.85rem;
+}
+.settings-card {
+  padding: 0.9rem 1.35rem;
+}
+.settings-card .actions,
+.settings-page .actions,
+.build-page .actions {
+  padding: 0.75rem 0.9rem;
+  gap: 0.7rem;
+}
+.actions-wrapper {
+  padding-bottom: 0.9rem;
+  margin-top: 0.9rem;
+}
+.sticky-tabs-wrapper {
+  padding-top: 0.9rem;
+}
+.feature-card {
+  gap: 0.65rem;
+  padding: 0.9rem 1.125rem;
+  margin-bottom: 0.65rem;
+}
+.feature-row {
+  gap: 0.9rem;
+  padding: 0.55rem 0.7rem;
+}
+.form-row {
+  margin-bottom: 0.55rem;
+  gap: 0.35rem;
+}
+.modern-input,
+.modern-textarea {
+  padding: 0.55rem 0.7rem;
+  font-size: 0.9rem;
+}
+h2.settings-title {
+  font-size: 1.35rem;
+  margin-bottom: 0.9rem;
+}
+.settings-card h3 {
+  font-size: 1.2rem;
+}
+.form-row label,
+.field > span {
+  font-size: 0.85rem;
+}
+.form-hint,
+.hint {
+  font-size: 0.75rem;
+}
+.form-row.is-disabled {
+  opacity: 0.55;
+}
+/* Native focus rings default to the browser's black/white ring, which reads
+   as a black frame on the dark console. Use the input's own text color
+   (`currentColor`) for the focus border instead. */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: currentColor !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent);
+}
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid currentColor !important;
+  outline-offset: 2px;
+}
+
+.pages-manager[class] .pages-layout {
+  gap: 0.9rem;
+  grid-template-columns: minmax(200px, 250px) 1fr;
+}
+.pages-manager[class] .page-item {
+  padding: 0.6rem 0.75rem;
+}
+.pages-manager[class] .pages-editor,
+.footer-settings[class] .link-card {
+  padding: 0.9rem;
+  gap: 0.7rem;
+}
+.pages-manager[class] .fields {
+  gap: 0.65rem;
+}
+.pages-manager[class] .page-behavior {
+  gap: 0.9rem;
+  padding: 0.65rem 0.8rem;
+}
+.footer-settings[class] .footer-head {
+  gap: 0.75rem;
+}
+.footer-settings[class] .links {
+  gap: 0.7rem;
+}
+
+/* Inline icons use rem equivalents of the closest integer to 90%:
+   18→16 = 1rem, 20→18 = 1.125rem, 16→14 = .875rem, 14→13 = .8125rem. */
+.nav-icon,
+.nav-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+.footer-icon svg {
+  width: 1.125rem !important;
+  height: 1.125rem !important;
+}
+.backend-tree-caret svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+.quick-chevron,
+.quick-popover .icon-svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.settings-home .settings-home__icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.settings-body .check-row svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 /* Responsive images for frontend content and previews */
 .markdown-body img,
 .parsed-html-content img,
@@ -1355,9 +1562,9 @@ html {
 .segment-control-bar {
   display: inline-flex;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--comp-bg-blur);
-  padding: 4px;
+  padding: 2px;
 }
 
 .segment-control-item {
@@ -1518,6 +1725,78 @@ html {
   }
 }
 
+/* Shared batch selection bar (posts, entity managers) */
+.batch-bar { display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; border-radius: 10px; background: var(--comp-bg-glass); border: 1px solid var(--border-color-blur); box-shadow: var(--shadow-elev-2); backdrop-filter: blur(14px); }
+.batch-count { font-weight: 600; font-size: .9rem; color: var(--comp-text-pri); }
+.batch-check-all { display: flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--comp-text-sec); cursor: pointer; }
+.batch-check-all input { width: 14px; height: 14px; accent-color: var(--accent); }
+.batch-actions { display: flex; gap: .4rem; flex: 1; }
+.batch-actions .chr-fb-btn { font-size: .82rem; padding: .35rem .65rem; }
+.batch-delete-btn { color: var(--status-error) !important; border-color: var(--status-error) !important; }
+.batch-delete-btn:disabled { opacity: .35; cursor: not-allowed; }
+.batch-clear-btn { width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--comp-text-sec); flex-shrink: 0; }
+.batch-clear-btn svg { width: 16px; height: 16px; }
+
+/* Shared settings entity/detail layout (Pages, Tags) */
+.pages-manager { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 0; overflow: hidden; box-sizing: border-box; background: transparent; }
+.pages-editor { display: grid; gap: 1rem; align-content: start; padding: .75rem .25rem 1rem; border: none; border-radius: 0; background: transparent; min-width: 0; }
+.empty-editor { color: var(--comp-text-sec); place-content: center; min-height: 240px; }
+.editor-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.editor-head h2 { margin: 0; font-size: 1.15rem; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .85rem; }
+.field { display: grid; gap: .4rem; min-width: 0; }
+.field span { font-size: .8rem; color: var(--comp-text-sec); }
+.field input, .field select, .field textarea { font-size: .9rem; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .4rem .6rem; }
+.editor-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.error { margin: 0; color: var(--status-error); font-size: .85rem; }
+
+/* Shared modal / picker action buttons */
+.modal-actions button,
+.modal-footer button,
+.picker-actions button {
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--comp-text-pri);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.modal-actions .primary-btn,
+.modal-footer .primary-btn,
+.picker-actions .primary {
+  background: var(--accent);
+  color: #fff;
+}
+.modal-actions .primary-btn:hover,
+.modal-footer .primary-btn:hover,
+.picker-actions .primary:hover {
+  background: var(--accent-hvr);
+}
+.modal-actions .secondary-btn,
+.modal-footer .secondary-btn,
+.picker-actions .secondary {
+  background: transparent;
+  color: var(--comp-text-pri);
+  border-color: transparent;
+}
+.modal-actions .secondary-btn:hover,
+.modal-footer .secondary-btn:hover,
+.picker-actions .secondary:hover {
+  background: var(--hover);
+}
+.modal-actions .danger-action,
+.modal-footer .danger-action {
+  background: var(--status-error);
+  color: #fff;
+}
+
 /* ══════════════════════════════════════════════════════
    CodeMirror 行闪烁高亮（useEditorFlash）
    瞬间亮 → 渐隐：.cm-line-flash（instant ON）→ .cm-line-flash-removing（fade out）
@@ -1532,3 +1811,4 @@ html {
   border-radius: 4px;
   transition: background 1.6s ease-out;
 }
+

@@ -1,5 +1,5 @@
 <template>
-  <div class="form-row">
+  <div class="form-row" :class="{ 'is-disabled': disabled }">
     <label v-if="label">{{ label }}</label>
     <input
       class="modern-input"
@@ -9,6 +9,7 @@
       :min="schema.minimum"
       :max="schema.maximum"
       :step="schema.multipleOf || 1"
+      :disabled="disabled"
       @input="onInput"
     />
     <p v-if="hint" class="small muted">{{ hint }}</p>
@@ -22,6 +23,7 @@ const props = defineProps<{
   label?: string
   hint?: string
   placeholder?: string
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{

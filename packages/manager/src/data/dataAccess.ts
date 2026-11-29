@@ -174,7 +174,19 @@ function applyPayload(doc: any, payload: Record<string, any>, prefix: string[] =
   for (const [k, v] of Object.entries(payload || {})) {
     const path = [...prefix, k]
     if (v && typeof v === 'object' && !Array.isArray(v)) {
-      if (doc.getIn(path) === undefined || doc.getIn(path) === null) doc.setIn(path, {})
+      // Footer is one owned subtree; replace it as a whole map so a stale
+      // scalar/null node in a hand-edited site.yml cannot block setIn.
+      if (path[path.length - 1] === 'footer' || path[path.length - 1] === 'profiles') {
+        doc.setIn(path, doc.createNode(v))
+        continue
+      }
+      const existing = doc.getIn(path)
+      // A hand-edited file may have a scalar/array at an intermediate path.
+      // Replace it with a mapping before descending instead of letting
+      // `YAML.setIn` throw "Expected YAML collection".
+      if (existing === undefined || existing === null || typeof existing !== 'object' || Array.isArray(existing)) {
+        doc.setIn(path, doc.createNode({}))
+      }
       applyPayload(doc, v, path)
     } else {
       doc.setIn(path, v)

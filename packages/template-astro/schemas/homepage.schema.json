@@ -2,45 +2,64 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "chronicle:homepage",
   "title": {
-    "en": "Homepage",
-    "zh-CN": "主页"
+    "en": "Site",
+    "zh-CN": "站点"
   },
   "type": "object",
   "x-nav": {
     "group": "template",
-    "icon": "home",
+    "icon": "globe",
     "order": 1
   },
   "x-groups": {
     "general": {
       "label": {
-        "en": "General",
-        "zh": "通用"
-      }
+        "en": "Site Identity",
+        "zh-CN": "站点信息"
+      },
+      "order": 1
     },
     "layout": {
       "label": {
-        "en": "Layout",
-        "zh": "布局"
-      }
+        "en": "Homepage Layout",
+        "zh-CN": "首页布局"
+      },
+      "order": 2
     },
     "cards": {
       "label": {
-        "en": "Cards",
-        "zh": "主页卡片"
-      }
+        "en": "Homepage Cards",
+        "zh-CN": "首页卡片"
+      },
+      "order": 3
+    },
+    "activity": {
+      "label": {
+        "en": "Recent Updates",
+        "zh-CN": "最近更新"
+      },
+      "order": 4
     },
     "syndication": {
       "label": {
         "en": "Syndication",
         "zh-CN": "订阅"
-      }
+      },
+      "order": 5
     },
     "analytics": {
       "label": {
         "en": "Analytics",
         "zh-CN": "统计"
-      }
+      },
+      "order": 6
+    },
+    "footer": {
+      "label": {
+        "en": "Footer",
+        "zh-CN": "底栏"
+      },
+      "order": 7
     }
   },
   "properties": {
@@ -48,13 +67,13 @@
       "type": "object",
       "x-widget": "fieldset",
       "title": {
-        "en": "Homepage",
-        "zh-CN": "首页"
+        "en": "Site",
+        "zh-CN": "站点"
       },
       "properties": {
         "siteName": {
           "type": "string",
-          "default": "Chronicle Aurora",
+          "default": "Chronicle",
           "minLength": 1,
           "maxLength": 100,
           "x-widget": "input",
@@ -69,7 +88,7 @@
         },
         "siteDescription": {
           "type": "string",
-          "default": "Chronicle Aurora — a local-first, git-backed Jamstack blog.",
+          "default": "Chronicle — a local-first, git-backed Jamstack blog.",
           "x-widget": "textarea",
           "x-tab": "template-homepage",
           "x-group": "general",
@@ -147,6 +166,14 @@
           "x-tab": "template-homepage",
           "x-group": "cards",
           "x-order": 8,
+          "x-disabled-when": {
+            "field": "homepage.homepageMode",
+            "equals": "cover"
+          },
+          "x-disabled-text": {
+            "en": "Cover mode does not use the homepage card layout.",
+            "zh-CN": "封面模式不使用首页卡片布局。"
+          },
           "title": {
             "en": "Overall Max Width (px)",
             "zh-CN": "整体最大宽度（px）"
@@ -162,6 +189,14 @@
           "x-tab": "template-homepage",
           "x-group": "cards",
           "x-order": 9,
+          "x-disabled-when": {
+            "field": "homepage.homepageMode",
+            "equals": "cover"
+          },
+          "x-disabled-text": {
+            "en": "Cover mode does not use the homepage card layout.",
+            "zh-CN": "封面模式不使用首页卡片布局。"
+          },
           "title": {
             "en": "Homepage Columns",
             "zh-CN": "主页分列"
@@ -361,9 +396,17 @@
           "x-tab": "template-homepage",
           "x-group": "cards",
           "x-order": 12,
+          "x-disabled-when": {
+            "field": "homepage.homepageMode",
+            "equals": "cover"
+          },
+          "x-disabled-text": {
+            "en": "Cover mode does not use the homepage card layout.",
+            "zh-CN": "封面模式不使用首页卡片布局。"
+          },
           "title": {
-            "en": "Recently Updated Card",
-            "zh-CN": "最近更新卡片"
+            "en": "Recent Updates",
+            "zh-CN": "最近更新"
           },
           "properties": {
             "staleDays": {
@@ -371,6 +414,16 @@
               "default": 30,
               "minimum": 0,
               "x-widget": "number",
+              "x-group": "activity",
+              "x-order": 1,
+              "x-disabled-when": {
+                "field": "homepage.homepageMode",
+                "equals": "cover"
+              },
+              "x-disabled-text": {
+                "en": "Cover mode does not use the homepage card layout.",
+                "zh-CN": "封面模式不使用首页卡片布局。"
+              },
               "title": {
                 "en": "Stale threshold (days)",
                 "zh-CN": "久未更新阈值（天）"
@@ -385,6 +438,16 @@
               "default": 7,
               "minimum": 1,
               "x-widget": "number",
+              "x-group": "activity",
+              "x-order": 2,
+              "x-disabled-when": {
+                "field": "homepage.homepageMode",
+                "equals": "cover"
+              },
+              "x-disabled-text": {
+                "en": "Cover mode does not use the homepage card layout.",
+                "zh-CN": "封面模式不使用首页卡片布局。"
+              },
               "title": {
                 "en": "Aggregation window (days)",
                 "zh-CN": "连更聚合阈值（天）"
@@ -393,6 +456,30 @@
                 "en": "Commits within this many days are aggregated into the “recently updated” content list.",
                 "zh-CN": "该天数窗口内的提交会被聚合成「更新内容」列表。"
               }
+            }
+          }
+        },
+        "footer": {
+          "type": "object",
+          "x-widget": "fieldset",
+          "x-group": "footer",
+          "x-order": 1,
+          "properties": {
+            "links": {
+              "type": "array",
+              "x-widget": "footer-links",
+              "x-chronicle-class": "footer-links",
+              "x-group": "footer",
+              "x-order": 1,
+              "title": {
+                "en": "Footer Links",
+                "zh-CN": "底栏链接"
+              },
+              "description": {
+                "en": "Links shown at the bottom of every page. Each can target an external URL, a static page or a post.",
+                "zh-CN": "显示在每个页面底部的链接，可指向外部 URL、静态页面或文章。"
+              },
+              "default": []
             }
           }
         }
@@ -419,19 +506,17 @@
       "x-widget": "fieldset",
       "x-group": "analytics",
       "x-order": 1,
-      "title": {
-        "en": "Traffic Analytics",
-        "zh-CN": "流量统计"
-      },
       "description": {
-        "en": "Traffic analytics backend (3.1.x). Custom events are only used by Google Analytics; other backends auto-track.",
-        "zh-CN": "流量统计渠道（3.1.x 结构化）。自定义事件仅 Google Analytics 使用，其余渠道自动追踪。"
+        "en": "Optional external analytics script (GA, Cloudflare, Umami, Plausible or Baidu). Chronicle has no built-in traffic dashboard.",
+        "zh-CN": "可选的外部统计脚本（GA、Cloudflare、Umami、Plausible 或百度）。Chronicle 不内置流量面板。"
       },
       "properties": {
         "enabled": {
           "type": "boolean",
           "default": false,
           "x-widget": "toggle",
+
+          "x-group": "analytics",
           "x-order": 1,
           "title": {
             "en": "Enable Analytics",
@@ -442,9 +527,11 @@
           "type": "string",
           "default": "",
           "x-widget": "select",
+
+          "x-group": "analytics",
           "x-order": 2,
           "x-visible-when": {
-            "field": "enabled",
+            "field": "analytics.enabled",
             "equals": true
           },
           "x-options": [
@@ -501,9 +588,11 @@
           "default": "",
           "pattern": "^(G-[A-Z0-9]+)?$",
           "x-widget": "input",
+
+          "x-group": "analytics",
           "x-order": 3,
           "x-visible-when": {
-            "field": "backend",
+            "field": "analytics.backend",
             "equals": "ga"
           },
           "title": {
@@ -515,9 +604,11 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
+
+          "x-group": "analytics",
           "x-order": 4,
           "x-visible-when": {
-            "field": "backend",
+            "field": "analytics.backend",
             "equals": "cloudflare"
           },
           "title": {
@@ -529,9 +620,11 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
+
+          "x-group": "analytics",
           "x-order": 5,
           "x-visible-when": {
-            "field": "backend",
+            "field": "analytics.backend",
             "equals": "umami"
           },
           "title": {
@@ -543,9 +636,11 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
+
+          "x-group": "analytics",
           "x-order": 6,
           "x-visible-when": {
-            "field": "backend",
+            "field": "analytics.backend",
             "equals": "umami"
           },
           "title": {
@@ -557,9 +652,11 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
+
+          "x-group": "analytics",
           "x-order": 7,
           "x-visible-when": {
-            "field": "backend",
+            "field": "analytics.backend",
             "equals": "plausible"
           },
           "title": {
@@ -571,9 +668,11 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
+
+          "x-group": "analytics",
           "x-order": 8,
           "x-visible-when": {
-            "field": "backend",
+            "field": "analytics.backend",
             "equals": "plausible"
           },
           "title": {
@@ -585,9 +684,11 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
+
+          "x-group": "analytics",
           "x-order": 9,
           "x-visible-when": {
-            "field": "backend",
+            "field": "analytics.backend",
             "equals": "baidu"
           },
           "title": {

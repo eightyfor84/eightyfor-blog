@@ -61,6 +61,7 @@ function onChange(event: Event) {
 	border-radius: 10px;
 	background: var(--comp-bg-blur);
 	border: 1px solid var(--border-color-blur);
+	font-size: 0.9rem;
 }
 
 .check-row input {
@@ -77,7 +78,7 @@ function onChange(event: Event) {
 }
 
 .check-row__copy strong {
-	font-size: 0.98rem;
+	font-size: 0.9rem;
 }
 
 .check-row__copy small {

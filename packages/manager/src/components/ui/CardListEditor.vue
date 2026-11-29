@@ -66,7 +66,7 @@
                 <strong>{{ row.card.name || t('settings.friendCardUnnamed') }}</strong>
               </div>
               <p v-if="props.secondaryOptional" class="card-list__intro">
-                <a v-if="row.card.homeUrl" :href="row.card.homeUrl" target="_blank" rel="noopener noreferrer">{{ row.card.homeUrl
+                <a v-if="row.card.link" :href="row.card.link" target="_blank" rel="noopener noreferrer">{{ row.card.link
                   }}</a>
                 <span v-else>{{ row.card.intro || t('settings.friendCardNoIntro') }}</span>
               </p>
@@ -105,7 +105,7 @@ type CardListItem = {
   name?: string
   avatar?: string
   intro?: string
-  homeUrl?: string
+  link?: string
   storyPostId?: string
   [key: string]: any
 }
@@ -131,6 +131,8 @@ const props = withDefaults(defineProps<{
   addTypes?: { value: string; label: string }[]
   /** Which card property holds the type value (default "style"). */
   typeField?: string
+  /** Allow multiple cards of the same type (footer links may repeat). */
+  allowRepeatedTypes?: boolean
   /** Whether rows can be edited (edit button). Share-link lists have no edit. */
   editable?: boolean
 }>(), {
@@ -147,6 +149,7 @@ const props = withDefaults(defineProps<{
   removeTitle: undefined,
   addTypes: () => [],
   typeField: 'style',
+  allowRepeatedTypes: false,
   editable: true,
 })
 
@@ -167,6 +170,7 @@ const showTypeMenu = ref(false)
 const addWrapEl = ref<HTMLElement | null>(null)
 
 function isTypeUsed(value: string): boolean {
+  if (props.allowRepeatedTypes) return false
   return props.cards.some(c => String(c[props.typeField] || '') === value)
 }
 
@@ -623,7 +627,7 @@ onBeforeUnmount(() => {
 }
 
 .danger-btn:hover {
-  background: color-mix(in srgb, var(--status-error) 10%, transparent);
+  background: var(--status-error-bg);
 }
 
 .icon-btn {

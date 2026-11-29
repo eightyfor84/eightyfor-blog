@@ -140,12 +140,21 @@ async function load(schemaIdOverride?: string) {
       loading.value = false
       return
     }
+    const contentFile = mapping.contentFile
+      ?? (mapping.filePath.includes('/friends/') ? 'data/plugins/friends/content.yml'
+        : mapping.filePath.includes('/collections/') ? 'data/plugins/collections/content.yml'
+          : undefined)
+    const contentKeys = mapping.contentKeys
+      ?? (contentFile?.includes('/friends/') ? ['cards'] : contentFile?.includes('/collections/') ? ['collections'] : [])
 
-    // Load the page's master switch from site.yml (defaults to enabled).
+    // Load the page's master switch (defaults to enabled). Plugin pages read
+    // `enabled` from their own config file; core pages read site.yml.
     headerFlagName.value = mapping.headerFlag ?? null
     if (mapping.headerFlag) {
-      const site = await readYaml<Record<string, any>>('data/site.yml')
-      headerFlagEnabled.value = site?.[mapping.headerFlag] !== false
+      const flagSource = mapping.filePath === 'data/site.yml'
+        ? await readYaml<Record<string, any>>('data/site.yml')
+        : await readYaml<Record<string, any>>(mapping.filePath)
+      headerFlagEnabled.value = (flagSource?.[mapping.headerFlag] ?? true) !== false
     } else {
       headerFlagEnabled.value = true
     }
@@ -167,11 +176,11 @@ async function load(schemaIdOverride?: string) {
         }
       } else {
         fileData = await readJson(mapping.filePath)
-        // Auto-discover backend background from directory (workspace.json doesn't store URL)
+        // Auto-discover UI background from directory (workspace.json doesn't store URL)
         if (id === 'chronicle:system-settings') {
           fileData = fileData ?? {}
-          if (!fileData.backendBackground) {
-            fileData.backendBackground = await discoverBackendBgUrlAsync()
+          if (!fileData.uiBackground) {
+            fileData.uiBackground = await discoverBackendBgUrlAsync()
           }
         }
       }
@@ -183,6 +192,15 @@ async function load(schemaIdOverride?: string) {
         if (fileData && typeof fileData === 'object' && !Array.isArray(fileData)) {
           for (const [key, val] of Object.entries(fileData as Record<string, any>)) {
             if (val !== undefined && val !== null) merged[key] = val
+          }
+        }
+        // Plugin content lives in content.yml, separate from config.yml.
+        if (contentFile && contentKeys.length) {
+          const content = await readYaml<Record<string, any>>(contentFile)
+          if (content && typeof content === 'object') {
+            for (const key of contentKeys) {
+              if (content[key] !== undefined) merged[key] = content[key]
+            }
           }
         }
         // Fields marked x-site-flag live in site.yml, not this schema's file.
@@ -421,11 +439,35 @@ function stripVirtualKeys(value: any): any {
       }
       console.log('[save] payload Meta keys:', Object.keys(payload).filter((k) => k.endsWith('Meta')))
 
+      // Plugin config files own behavior; content lives in content.yml.
+      // Split before writing so config.yml never accumulates cards/tree data.
+      const contentFile = mapping.contentFile
+        ?? (mapping.filePath.includes('/friends/') ? 'data/plugins/friends/content.yml'
+          : mapping.filePath.includes('/collections/') ? 'data/plugins/collections/content.yml'
+            : undefined)
+      const contentKeys = mapping.contentKeys
+        ?? (contentFile?.includes('/friends/') ? ['cards'] : contentFile?.includes('/collections/') ? ['collections'] : [])
+      let contentPayload: Record<string, any> = {}
+      if (contentFile && contentKeys.length) {
+        for (const key of contentKeys) {
+          if (payload[key] !== undefined) {
+            contentPayload[key] = payload[key]
+            delete payload[key]
+          }
+        }
+      }
+      if (headerFlagName.value && mapping.filePath !== 'data/site.yml') {
+        payload[headerFlagName.value] = headerFlagEnabled.value
+      }
+
       let ok = false
       if (mapping.format === 'yaml') {
         ok = await writeYaml(mapping.filePath, payload)
       } else {
         ok = await writeJson(mapping.filePath, payload)
+      }
+      if (ok && contentFile && Object.keys(contentPayload).length > 0) {
+        ok = await writeYaml(contentFile, JSON.parse(JSON.stringify(contentPayload)))
       }
 
       // Write cross-file fields (x-file) — Document API preserves hand-written comments.
@@ -440,16 +482,7 @@ function stripVirtualKeys(value: any): any {
       }
       console.log('[save] final ok =', ok)
 
-      // Persist the master-switch flag to site.yml when it lives outside this
-      // page's data file (friends → friends.yml, collections → collections.yml).
-      // When the flag is in site.yml already (comments), it was written above.
-      if (ok && headerFlagName.value && mapping.filePath !== 'data/site.yml') {
-        const site = (await readYaml<Record<string, any>>('data/site.yml')) ?? {}
-        site[headerFlagName.value] = headerFlagEnabled.value
-        ok = await writeYaml('data/site.yml', site)
-      }
-
-      // Persist x-site-flag fields to site.yml (e.g. profile's aboutPage).
+      // Persist x-site-flag fields to site.yml (e.g. core site switches).
       if (ok && siteFlags.length > 0) {
         const site = (await readYaml<Record<string, any>>('data/site.yml')) ?? {}
         for (const key of siteFlags) {

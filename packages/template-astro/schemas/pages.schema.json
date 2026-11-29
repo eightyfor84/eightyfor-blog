@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:pages",
+  "title": {
+    "en": "Static Pages",
+    "zh-CN": "静态页面"
+  },
+  "x-lang": "en",
+  "x-version": "4.0.0",
+  "type": "object",
+  "x-nav": {
+    "group": "template",
+    "icon": "document",
+    "order": 5
+  },
+  "properties": {}
+}

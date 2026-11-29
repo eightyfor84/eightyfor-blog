@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { writeJson } from '../data/dataAccess'
+import { readJson, writeJson } from '../data/dataAccess'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ShellIcons } from '../utils/shellIcons'
@@ -33,7 +33,7 @@ const __VERSION__ = APP_VERSION // Replace with actual version
 const __YEAR__ = APP_YEAR // Replace with actual year
 let selectObserver: MutationObserver | null = null
 let themeAttrObserver: MutationObserver | null = null
-let backendThemeAttrObserver: MutationObserver | null = null
+let uiThemeAttrObserver: MutationObserver | null = null
 let colorSchemeMQL: MediaQueryList | null = null
 let bgLcpObserver: PerformanceObserver | null = null
 let bgLcpFallbackTimer: number | null = null
@@ -534,17 +534,14 @@ function applySettingsFromStore(s: Record<string, any>) {
     try {
       ; (window as any).__CHRONICLE_SETTINGS__ = {
         ...(window as any).__CHRONICLE_SETTINGS__,
-        ...s,
-        gaMeasurementId: s?.gaMeasurementId || ''
+        ...s
       }
     } catch (e) { }
 
-    // Note: do not inject gtag in the Vue management UI; traffic is only
-    // collected for the public Astro site when the feature flag is enabled.
-    // Apply Languages — manager always uses backend locale
-    if (s.backendLocale && s.backendLocale !== 'follow') {
-      locale.value = s.backendLocale
-      localStorage.setItem('locale', s.backendLocale)
+    // Apply Languages — manager always uses UI locale
+    if (s.uiLocale && s.uiLocale !== 'follow') {
+      locale.value = s.uiLocale
+      localStorage.setItem('locale', s.uiLocale)
     } else {
       const userPref = localStorage.getItem('locale')
       if (!userPref) {
@@ -571,7 +568,7 @@ function applySettingsFromStore(s: Record<string, any>) {
         document.documentElement.style.setProperty('--app-font-stack', 'var(--app-font-stack-inter)')
       }
 
-      if (s.backendFont === 'serif') {
+      if (s.uiFont === 'serif') {
         ensureNotoLoaded()
         document.documentElement.style.setProperty('--backend-font-stack', 'var(--app-font-stack-serif)')
       } else {
@@ -582,33 +579,34 @@ function applySettingsFromStore(s: Record<string, any>) {
 
     // Apply Theme & Accent from server settings only
     try {
-      const uiTheme = s.theme || s.frontendTheme
-      if (uiTheme) {
-        if (uiTheme === 'follow' || uiTheme === 'system') {
+      // Site theme from server settings.
+      const siteTheme = s.theme || s.frontendTheme
+      if (siteTheme) {
+        if (siteTheme === 'follow' || siteTheme === 'system') {
           document.documentElement.removeAttribute('data-theme')
-        } else if (uiTheme === 'light') {
+        } else if (siteTheme === 'light') {
           document.documentElement.setAttribute('data-theme', 'light')
-        } else if (uiTheme === 'dark') {
+        } else if (siteTheme === 'dark') {
           document.documentElement.setAttribute('data-theme', 'dark')
         }
       }
 
-      // Backend theme from server settings.
-      if (s.backendTheme) {
+      // UI theme from server settings.
+      if (s.uiTheme) {
           // Sync reactive ref so quick-popover shows correct state on login
-          if (!localStorage.getItem('backendTheme')) theme.value = s.backendTheme
+          if (!localStorage.getItem('uiTheme')) theme.value = s.uiTheme
 
-          if (s.backendTheme === 'follow' || s.backendTheme === 'system') {
+          if (s.uiTheme === 'follow' || s.uiTheme === 'system') {
             document.body.removeAttribute('data-backend-theme')
-          } else if (s.backendTheme === 'light') {
+          } else if (s.uiTheme === 'light') {
             document.body.setAttribute('data-backend-theme', 'light')
-          } else if (s.backendTheme === 'dark') {
+          } else if (s.uiTheme === 'dark') {
             document.body.setAttribute('data-backend-theme', 'dark')
           }
       }
 
-      if (s.backendAccent || s.frontendAccent) {
-        const accent = String(s.backendAccent || s.frontendAccent)
+      if (s.uiAccent || s.frontendAccent) {
+        const accent = String(s.uiAccent || s.frontendAccent)
         document.documentElement.style.setProperty('--accent', accent)
         // darker variant for hover/active states — shared darkenHex
         try {
@@ -619,11 +617,11 @@ function applySettingsFromStore(s: Record<string, any>) {
 
 
       // Apply background with staged reveal: overlay/blur first, media source after load.
-      // Only the backend (CMS) background is managed here — the frontend (Astro site)
+      // Only the UI (CMS) background is managed here — the frontend (Astro site)
       // background is handled separately by the template-astro build and the
       // schema-driven settings page (SystemAppearance) when the user edits it.
       try {
-        const bb = s.backendBackground
+        const bb = s.uiBackground
         const backendBgUrl = resolveBackgroundUrl(bb, 'backend')
 
         // Preload in advance so reveal can happen immediately once LCP is also ready.
@@ -644,7 +642,7 @@ function applySettingsFromStore(s: Record<string, any>) {
         } else {
           try { ensureBackgroundLayer() } catch (e) { }
 
-          const bm = parseBackgroundMeta(s.backendBackgroundMeta)
+          const bm = parseBackgroundMeta(s.uiBackgroundMeta)
 
           try { writeBackgroundMetaVars('backend', bm) } catch (e) { }
 
@@ -685,10 +683,6 @@ function applyFrontendLocaleFromSelection() {
   }
 }
 
-function applyBackendLocaleIfNeeded() {
-  applySettings()
-}
-
 onMounted(async () => {
   // Aurora: no auth — always apply settings on mount
   try { document.body.classList.remove('auth-page') } catch (e) {}
@@ -706,8 +700,8 @@ onMounted(async () => {
     if (typeof MutationObserver !== 'undefined') {
       themeAttrObserver = new MutationObserver(() => { try { updateResolvedOverlays() } catch (e) { } })
       themeAttrObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-      backendThemeAttrObserver = new MutationObserver(() => { try { updateResolvedOverlays() } catch (e) { } })
-      backendThemeAttrObserver.observe(document.body, { attributes: true, attributeFilter: ['data-backend-theme'] })
+      uiThemeAttrObserver = new MutationObserver(() => { try { updateResolvedOverlays() } catch (e) { } })
+      uiThemeAttrObserver.observe(document.body, { attributes: true, attributeFilter: ['data-backend-theme'] })
     }
   } catch (e) { }
 
@@ -832,7 +826,7 @@ onBeforeUnmount(() => {
   try { if (selectObserver) selectObserver.disconnect() } catch (e) { }
   try { if (titleObserver) titleObserver.disconnect() } catch (e) { }
   try { if (themeAttrObserver) themeAttrObserver.disconnect() } catch (e) { }
-  try { if (backendThemeAttrObserver) backendThemeAttrObserver.disconnect() } catch (e) { }
+  try { if (uiThemeAttrObserver) uiThemeAttrObserver.disconnect() } catch (e) { }
   try {
     if (colorSchemeMQL) {
       if (typeof colorSchemeMQL.removeEventListener === 'function') colorSchemeMQL.removeEventListener('change', updateResolvedOverlays as any)
@@ -921,7 +915,12 @@ const { show: showToast } = useToast()
 const { theme, cycleTheme } = usePreferences()
 async function cycleAndSaveTheme() {
   cycleTheme()
-  writeJson('.chronicle/workspace.json', { backendTheme: theme.value }).catch(() => {})
+  try {
+    // Merge: workspace.json also holds accent, locale, git and preview settings.
+    // Users may track this file in git, so never overwrite it with just the theme.
+    const current = (await readJson<Record<string, any>>('.chronicle/workspace.json')) ?? {}
+    await writeJson('.chronicle/workspace.json', { ...current, uiTheme: theme.value })
+  } catch { /* theme still applies for this session */ }
 }
 const isRebuilding = ref(false)
 const isAvailable = ref(true)
@@ -1058,7 +1057,7 @@ async function syncNow() {
                 class="sidebar-items nav-link backend-nav-link backend-tree-child"
                 @click="isMenuOpen = false"
               >
-                {{ item.label }}
+                {{ item.route === '/settings/plugins' ? $t('nav.plugins') : item.label }}
               </RouterLink>
             </div>
           </div>
@@ -1402,9 +1401,9 @@ body.is-electron .main-content.print-preview {
   /* open = up */
 }
 
-.backend-tree-caret svg {
-  width: 14px;
-  height: 14px;
+.backend-tree-caret :deep(svg) {
+  width: 1rem;
+  height: 1rem;
 }
 
 .backend-tree-children-wrap {
@@ -1420,13 +1419,13 @@ body.is-electron .main-content.print-preview {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.25rem;
   padding-left: 2rem;
 }
 
 .backend-tree-child {
-  padding: 0.65rem 0.85rem;
-  font-size: 0.92rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.875rem;
   opacity: 0.96;
 }
 
@@ -1520,7 +1519,7 @@ body.is-electron .main-content.print-preview {
 }
 
 .footer-label {
-  font-size: 1rem;
+  font-size: .9rem;
 }
 .quick-menu { position: relative; width: 100%; display: flex; justify-content: flex-end; }
 .quick-btn {
@@ -1539,19 +1538,19 @@ body.is-electron .main-content.print-preview {
   border-radius: 12px; padding: 6px;
   box-shadow: 0 8px 24px rgba(0,0,0,.3);
   display: flex; flex-direction: column; gap: 2px;
-  min-width: 170px;
+  min-width: 160px;
 }
 .quick-popover button {
   display: flex; align-items: center; gap: 10px;
-  width: 100%; padding: 8px 12px; border: none; background: none;
-  color: var(--app-text-pri); cursor: pointer; border-radius: 8px;
-  font-size: .85rem; text-align: left;
+  width: 100%; padding: .375rem .75rem; border: none; background: none;
+  color: var(--app-text-pri); cursor: pointer; border-radius: 6px;
+  font-size: .8rem; text-align: left;
   transition: all .15s;
 }
 .quick-popover button:hover { background: var(--hover); }
 .quick-popover button:disabled { opacity: .4; cursor: not-allowed; }
-.quick-popover .icon-svg { width: 16px; height: 16px; display: flex; align-items: center; }
-.quick-sep { height: 1px; background: var(--border-color); margin: 4px 0; }
+.quick-popover .icon-svg { width: .95rem; height: .95rem; display: flex; align-items: center; }
+.quick-sep { height: 1px; background: var(--border-color); margin: 3px 0; }
 .quick-logout { color: var(--status-error) !important; }
 .quick-logout:hover { background: color-mix(in srgb, var(--status-error) 15%, transparent) !important; }
 

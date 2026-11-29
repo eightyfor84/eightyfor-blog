@@ -52,6 +52,33 @@
                   <button type="button" class="secondary" @click="activeCollection.cover = ''">Clear</button>
                 </div>
               </label>
+              <div class="collection-flags">
+                <label class="flag">
+                  <input type="checkbox" v-model="activeCollection.primary" @change="onPrimaryChange" />
+                  <span>Primary collection</span>
+                </label>
+                <label class="flag">
+                  <input type="checkbox" v-model="activeCollection.completed" />
+                  <span>Completed</span>
+                </label>
+                <label class="field append-mode">
+                  <span>Append new posts</span>
+                  <select v-model="activeCollection.appendMode">
+                    <option value="end">To the end</option>
+                    <option value="start">To the start</option>
+                  </select>
+                </label>
+              </div>
+              <div class="collection-i18n">
+                <label class="field">
+                  <span>中文名称</span>
+                  <input v-model="activeCollection.i18n['zh-CN'].name" placeholder="Chronicle 指南" />
+                </label>
+                <label class="field">
+                  <span>中文描述</span>
+                  <input v-model="activeCollection.i18n['zh-CN'].description" placeholder="从基础到进阶…" />
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -115,7 +142,7 @@ const collectionCards = computed(() => nodes.value.map((col: any) => ({
   ...col,
   intro: String(col?.description || '').trim() || t('settings.collectionNoDescription'),
   avatar: String(col?.cover || col?.avatar || ''),
-  homeUrl: String(col?.homeUrl || ''),
+  link: String(col?.link || ''),
   storyPostId: String(col?.storyPostId || ''),
 })))
 
@@ -167,6 +194,14 @@ function openCollectionModal(index: number) {
   activeCollectionIndex.value = index
   // Deep-clone to avoid mutating nodes.value directly via v-model
   activeCollection.value = JSON.parse(JSON.stringify(nodes.value[index]))
+  // Localized display fields (collections.yml `i18n`). Canonical `name` stays
+  // the identity used by memberships and slugs.
+  if (!activeCollection.value.i18n || typeof activeCollection.value.i18n !== 'object') {
+    activeCollection.value.i18n = {}
+  }
+  if (!activeCollection.value.i18n['zh-CN']) {
+    activeCollection.value.i18n['zh-CN'] = { name: '', description: '' }
+  }
   isCollectionModalOpen.value = true
 }
 
@@ -188,6 +223,14 @@ function addRootNode() {
 }
 
 function openFilePicker() { isFilePickerOpen.value = true }
+
+/** Only one collection can be primary: checking one clears the others. */
+function onPrimaryChange() {
+  if (!activeCollection.value?.primary) return
+  for (const collection of nodes.value) {
+    if (collection !== activeCollection.value) collection.primary = false
+  }
+}
 
 function resolveUrl(url: string): string {
   if (!url) return ''
@@ -237,7 +280,13 @@ function handlePostPicked(targetNode: any, pickedId: string) {
 .collection-modal__inputs { display: grid; gap: .9rem; min-width: 0; }
 .collection-modal__toolbar { display: flex; justify-content: flex-end; margin-bottom: .75rem; }
 .field { display: grid; gap: .45rem; }
-.field input, .field textarea { width: 100%; border: 1px solid var(--border-color); border-radius: 12px; background: var(--comp-bg); color: var(--comp-text-pri); padding: .75rem .85rem; box-sizing: border-box; }
+.field input, .field textarea { font-size: .9rem; width: 100%; border: 1px solid var(--border-color); border-radius: 12px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .4rem .6rem; box-sizing: border-box; }
+.field select { width: 100%; border: 1px solid var(--border-color); border-radius: 12px; background: var(--comp-bg); color: var(--comp-text-pri); padding: .4rem .8rem; box-sizing: border-box; }
+.collection-flags { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; }
+.collection-i18n { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; padding-top: .25rem; border-top: 1px dashed var(--border-color); }
+.collection-flags .flag { display: inline-flex; gap: .45rem; align-items: center; color: var(--comp-text-pri); }
+.collection-flags .flag input { width: auto; }
+.collection-flags .append-mode { min-width: 190px; }
 .close-btn { background: none; border: none; color: var(--comp-text-sec); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
 .close-btn :deep(svg) { width: 24px; height: 24px; }
 .file-picker-overlay { position: fixed; inset: 0; z-index: 10050; display: grid; place-items: center; background: rgba(0,0,0,.45); padding: 1rem; }

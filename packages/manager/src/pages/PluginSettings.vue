@@ -63,41 +63,39 @@ interface Row {
   featureFlag?: string
   builtin?: boolean
   contentEditor?: boolean
+  filePath: string
   on: boolean
 }
 
 const rows = ref<Row[]>([])
 
 async function load() {
-  const site = (await readYaml<Record<string, any>>('data/site.yml')) || {}
-  rows.value = Object.values(TEMPLATE_MANIFEST.plugins).map((p) => ({
-    key: p.key,
-    name: p.name,
-    description: p.description,
-    featureFlag: p.featureFlag,
-    builtin: p.builtin,
-    contentEditor: p.contentEditor,
-    on: p.featureFlag ? (site[p.key]?.[p.featureFlag!] ?? site[p.featureFlag!]) !== false : true,
+  const entries = await Promise.all(Object.values(TEMPLATE_MANIFEST.plugins).map(async (p) => {
+    const config = (await readYaml<Record<string, any>>(p.filePath)) || {}
+    return {
+      key: p.key,
+      name: p.name,
+      description: p.description,
+      featureFlag: p.featureFlag,
+      builtin: p.builtin,
+      contentEditor: p.contentEditor,
+      filePath: p.filePath,
+      on: p.featureFlag ? config[p.featureFlag] !== false : true,
+    }
   }))
+  rows.value = entries
 }
 
-async function mutate(fn: (site: Record<string, any>) => void) {
-  const site = (await readYaml<Record<string, any>>('data/site.yml')) || {}
-  fn(site)
-  const ok = await writeYaml('data/site.yml', site)
+/** Toggle the plugin master switch in its own config.yml. */
+async function toggleFlag(p: Row, on: boolean) {
+  if (!p.featureFlag) return
+  const config = (await readYaml<Record<string, any>>(p.filePath)) || {}
+  config[p.featureFlag] = on
+  const ok = await writeYaml(p.filePath, config)
   if (ok) {
     toast.show(t('settings.saveSuccess'))
     await load()
   }
-}
-
-/** 开关写组内（site.yml 按插件分组：组名 = 插件 key，键 = featureFlag 名） */
-async function toggleFlag(p: Row, on: boolean) {
-  if (!p.featureFlag) return
-  await mutate((site) => {
-    const group = site[p.key] && typeof site[p.key] === 'object' ? site[p.key] : (site[p.key] = {})
-    group[p.featureFlag!] = on
-  })
 }
 
 /** 删除插件：专用接口 deletePlugin（物理删除源码目录，key 白名单校验）；内置不可删；confirm 防误点 */

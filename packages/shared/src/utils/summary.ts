@@ -6,6 +6,13 @@
  */
 
 /**
+ * Default character budget for a card/search summary. The home card clamps to
+ * two lines visually; keeping the data near this length avoids overlong
+ * excerpts on every surface that reuses the summary.
+ */
+export const SUMMARY_MAX_LEN = 140;
+
+/**
  * Extract a text-only summary from the first paragraph of markdown body.
  * Stops at the first blank line after content (paragraph boundary).
  *
@@ -23,10 +30,10 @@
  *  - Inline code     → stripped, text kept
  *
  * @param {string} raw — full markdown text (including frontmatter block)
- * @param {number} [maxLen=160]
+ * @param {number} [maxLen=SUMMARY_MAX_LEN]
  * @returns {string} plain-text summary, or '' if no content found
  */
-export function extractBodySummary(raw: string, maxLen = 160): string {
+export function extractBodySummary(raw: string, maxLen = SUMMARY_MAX_LEN): string {
   // Remove frontmatter block
   let body = raw
   if (body.startsWith('---')) {

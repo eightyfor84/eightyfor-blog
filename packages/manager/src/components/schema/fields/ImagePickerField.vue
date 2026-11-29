@@ -64,6 +64,7 @@ const props = defineProps<{
 
 const isPickerOnly = computed(() => !!(props.schema?.['x-picker-only']))
 const targetDir = computed(() => (props.schema as any)?.['x-target-dir'] || '')
+const avatarId = computed(() => String((props.schema as any)?.['x-avatar-id'] || ''))
 // Resolve asset:// for browser display
 const displayUrl = computed(() => {
   const url = props.modelValue
@@ -86,8 +87,11 @@ onMounted(async () => {
     const { readDir } = await import('../../../data/dataAccess')
     const files = await readDir(dir)
     const imgs = files.filter((f: string) => /\.(jpg|jpeg|png|gif|webp|avif|svg)$/i.test(f) && !f.startsWith('.') && !f.endsWith('.yml'))
-    if (imgs.length > 0 && !props.modelValue) {
-      emit('update:modelValue', `/${dir}/${imgs[0]}`)
+    const preferred = avatarId.value
+      ? imgs.find((f: string) => f.replace(/\.[^.]+$/, '') === avatarId.value)
+      : imgs[0]
+    if (preferred && !props.modelValue) {
+      emit('update:modelValue', `/${dir}/${preferred}`)
     }
   } catch {}
 })
@@ -129,9 +133,9 @@ async function handleFilePickerSelect(entry: any) {
   const dir = targetDir.value
   if (dir && !url.startsWith(`/${dir}/`)) {
     const ext = (url.match(/\.\w+$/)?.[0]) || '.jpg'
-    // 用带时间戳的文件名，避免沿用 avatar.png 时 URL 不变：
-    // 预览不刷新、站点侧也会继续命中旧缓存，看起来就像“选了没反应”。
-    const dest = `${dir}/avatar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}${ext}`
+    const dest = avatarId.value
+      ? `${dir}/${avatarId.value}${ext}`
+      : `${dir}/avatar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}${ext}`
     try {
       const isElec = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
       if (isElec) {

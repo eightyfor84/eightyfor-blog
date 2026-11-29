@@ -12,7 +12,9 @@ import { extractBodySummary } from '../shared/src/utils/summary.ts'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const repoRoot = resolve(__dirname, '..', '..')
-const dataDir = join(repoRoot, 'data')
+const dataDir = process.env.CHRONICLE_DATA_DIR
+  ? resolve(process.env.CHRONICLE_DATA_DIR)
+  : join(repoRoot, 'data')
 
 // Lazy-load the CJS ffmpeg module at request time. Statically importing a .cjs
 // that `require()`s node builtins breaks Vite's config bundler ("Dynamic require
@@ -29,6 +31,28 @@ const loadVideoConverter = () => requireCjs(join(__dirname, 'electron', 'video-c
 /** Parse simple YAML frontmatter from markdown text */
 // Use the canonical indexer from gen — the single source of truth for
 // index.json generation (gen/src/builder/indexer.mjs).
+import { buildPostIndexFile, normalizePostIndex, postIndexById } from '../shared/src/postIndex.ts'
+
+/**
+ * Index compat layer: indexVersion 2 is `{ indexVersion, posts: [...] }`, the
+ * 3.x file was an object keyed by id. The dev server keeps an id→entry view and
+ * always writes the versioned shape.
+ */
+function readIndexMap() {
+  const idxFile = join(dataDir, 'posts', 'index.json')
+  if (!existsSync(idxFile)) return {}
+  try {
+    return postIndexById(normalizePostIndex(JSON.parse(readFileSync(idxFile, 'utf-8'))))
+  } catch { return {} }
+}
+
+function writeIndexMap(map) {
+  const idxFile = join(dataDir, 'posts', 'index.json')
+  ensureDir(join(dataDir, 'posts'))
+  const entries = Object.entries(map).map(([id, entry]) => ({ ...entry, id }))
+  writeFileSync(idxFile, JSON.stringify(buildPostIndexFile(entries), null, 2) + '\n')
+}
+
 let rebuildPostIndex
 try {
   const mod = await import('../gen/src/builder/indexer.mjs')
@@ -58,7 +82,7 @@ const PORT_BLACKLIST = new Set([22, 80, 443, 3000, 3306, 5173, 5432, 6379, 8080,
 /** Run `astro build` in template-astro. Throws on failure. */
 async function runAstroBuild() {
   const { exec } = await import('node:child_process')
-  const dataSrc = join(repoRoot, 'data')
+  const dataSrc = dataDir
   await new Promise((resolve, reject) => {
     exec('npm run build', {
       cwd: codeDir, timeout: 180000, encoding: 'utf-8',
@@ -293,8 +317,7 @@ export default function chronicleData() {
             }
 
             console.log('[vite-data] → full-save branch: id=', body.id, 'slug=', body.slug)
-            const idxFile = join(dataDir, 'posts', 'index.json')
-            const idx = existsSync(idxFile) ? JSON.parse(readFileSync(idxFile, 'utf-8')) : {}
+            const idx = readIndexMap()
             console.log('[vite-data] index.json has', Object.keys(idx).length, 'entries')
             let id = body.id, slug = body.slug
             if (!slug && id) slug = idx[id]?.slug
@@ -307,8 +330,8 @@ export default function chronicleData() {
             const mdPath = join(postDir, 'index.md')
             writeFileSync(mdPath, body.content, 'utf-8')
             console.log('[vite-data] index.md written to', mdPath, 'size:', Buffer.byteLength(body.content, 'utf-8'))
-            writeFileSync(idxFile, JSON.stringify(idx, null, 2) + '\n')
-            console.log('[vite-data] index.json written to', idxFile)
+            writeIndexMap(idx)
+            console.log('[vite-data] index.json written in version 2 shape')
             console.log('[vite-data] full-save DONE: id=', id, 'slug=', slug, 'status=', idx[id].status)
             maybeAutoGitCommit(idx[id]?.title, slug)
             return ok(res, { id, slug, status: idx[id].status })
@@ -322,8 +345,7 @@ export default function chronicleData() {
             const newTitle = body.title?.trim()
             const newSlug = body.slug?.trim()
 
-            const idxFile = join(dataDir, 'posts', 'index.json')
-            const idx = existsSync(idxFile) ? JSON.parse(readFileSync(idxFile, 'utf-8')) : {}
+            const idx = readIndexMap()
             const entry = idx[oldSlug]
             if (!entry) return notFound(res, `Post not found: ${oldSlug}`)
 
@@ -350,7 +372,7 @@ export default function chronicleData() {
               delete idx[oldSlug]
             }
 
-            writeFileSync(idxFile, JSON.stringify(idx, null, 2) + '\n')
+            writeIndexMap(idx)
             console.log('[vite-data] RENAMED post:', oldSlug, '→', newSlug || oldSlug)
             return ok(res, { id: newSlug || oldSlug, title: entry.title })
           }
@@ -358,13 +380,12 @@ export default function chronicleData() {
           // ── DELETE /api/post?id=xxx ─────────────────────
           if (method === 'DELETE' && urlPath === '/api/post') {
             const q = new URL(req.url || '', 'http://localhost').searchParams; const slug = q.get('id'); if (!slug) return notFound(res, 'Missing id')
-            const idxFile = join(dataDir, 'posts', 'index.json'); const idx = existsSync(idxFile) ? JSON.parse(readFileSync(idxFile, 'utf-8')) : {}
+            const idx = readIndexMap()
             // slug is the directory name AND the index key
             const postDir = join(dataDir, 'posts', slug)
             if (existsSync(postDir)) rmSync(postDir, { recursive: true, force: true })
             delete idx[slug]
-            ensureDir(join(dataDir, 'posts'))
-            writeFileSync(idxFile, JSON.stringify(idx, null, 2) + '\n')
+            writeIndexMap(idx)
             console.log('[vite-data] DELETED post:', slug)
             return json(res, null, 204)
           }
@@ -426,16 +447,13 @@ export default function chronicleData() {
 
           // ── GET /api/posts ─────────────────────────────
           if (method === 'GET' && urlPath === '/api/posts') {
-            const idxFile = join(dataDir, 'posts', 'index.json')
-            const idx = existsSync(idxFile) ? JSON.parse(readFileSync(idxFile, 'utf-8')) : {}
-            const posts = Array.isArray(idx) ? idx : Object.entries(idx).map(([id, e]) => ({ id, ...e }))
-            return ok(res, posts)
+            return ok(res, Object.values(readIndexMap()))
           }
 
           // ── GET /api/post?id=xxx ───────────────────────
           if (method === 'GET' && urlPath === '/api/post') {
             const q = new URL(req.url || '', 'http://localhost').searchParams; const slug = q.get('id'); if (!slug) return notFound(res)
-            const idxFile = join(dataDir, 'posts', 'index.json'); const idx = existsSync(idxFile) ? JSON.parse(readFileSync(idxFile, 'utf-8')) : {}; const e = idx[slug]
+            const e = readIndexMap()[slug]
             if (!e) return notFound(res)
             let content = ''; try { content = readFileSync(join(dataDir, 'posts', slug, 'index.md'), 'utf-8') } catch (_) {}
             return ok(res, { id: slug, slug, content, ...e })
@@ -489,7 +507,7 @@ export default function chronicleData() {
           // Called by publish/save triggers (useAstroBuild.ts).
           if (method === 'POST' && urlPath === '/api/build') {
             try {
-              const dataSrc = join(repoRoot, 'data')
+              const dataSrc = dataDir
               const idxCount = rebuildPostIndex(dataSrc)
               console.log('[vite-data] Post index rebuilt:', idxCount, 'posts')
               await runAstroBuild()
@@ -522,7 +540,7 @@ export default function chronicleData() {
           // Build then start preview. Kept for backward compatibility.
           if (method === 'POST' && urlPath === '/api/build/preview') {
             try {
-              const dataSrc = join(repoRoot, 'data')
+              const dataSrc = dataDir
               const idxCount = rebuildPostIndex(dataSrc)
               console.log('[vite-data] Post index rebuilt:', idxCount, 'posts')
               await runAstroBuild()

@@ -42,7 +42,7 @@ const ROUTE_PREFIX: Record<string, string> = {
   'chronicle:homepage': '/settings/homepage',
   'chronicle:appearance': '/settings/appearance',
   'chronicle:system-settings': '/settings/system-appearance',
-  'chronicle:profile': '/settings/profile',
+  'chronicle:profile': '/settings/profiles',
   'chronicle:post-page': '/settings/post-page',
 }
 
@@ -80,6 +80,13 @@ const modules = computed<ModuleItem[]>(() => {
     route: '/settings/plugins',
     label: t('settings.plugins'),
     description: t('settings.pluginsHint'),
+    icon: FALLBACK_ICON,
+  })
+
+  out.push({
+    route: '/settings/tags',
+    label: t('settings.tags'),
+    description: t('tagsSettings.hint'),
     icon: FALLBACK_ICON,
   })
 

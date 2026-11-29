@@ -1,5 +1,5 @@
 /**
- * Chronicle Aurora — Settings API (local fs backend)
+ * Chronicle — Settings API (local fs backend)
  *
  * Replaces the old HTTP-based settings API with direct filesystem reads.
  * Reads settings from data/site.yml + .chronicle/workspace.json via the
@@ -18,7 +18,7 @@ export const settingsStore = reactive<Record<string, any>>({})
  */
 export async function syncSettings(): Promise<Record<string, any>> {
   try {
-    const [site, ws, backendBgUrl, frontendBgUrl, frontendBgVideoUrl, frontendBgMeta] = await Promise.all([
+    const [site, ws, uiBgUrl, frontendBgUrl, frontendBgVideoUrl, frontendBgMeta] = await Promise.all([
       readYaml<Record<string, any>>('data/site.yml'),
       readJson<Record<string, any>>('.chronicle/workspace.json'),
       discoverBackendBgUrlAsync(),
@@ -28,7 +28,7 @@ export async function syncSettings(): Promise<Record<string, any>> {
     ])
 
     const merged = { ...(site ?? {}), ...(ws ?? {}) }
-    if (backendBgUrl) merged.backendBackground = backendBgUrl
+    if (uiBgUrl) merged.uiBackground = uiBgUrl
     if (frontendBgUrl) merged.background = frontendBgUrl
     if (frontendBgVideoUrl) merged.backgroundVideo = frontendBgVideoUrl
     if (frontendBgMeta) merged.backgroundMeta = typeof frontendBgMeta === 'string' ? frontendBgMeta : JSON.stringify(frontendBgMeta)
@@ -53,17 +53,17 @@ export async function syncSettings(): Promise<Record<string, any>> {
  * backward compatibility with existing code paths.
  */
 export function applyLocalSettings(payload: Record<string, any>): void {
-  // Apply backend theme to document
-  if (payload.backendTheme) {
-    const theme = payload.backendTheme === 'follow'
+  // Apply UI theme to document
+  if (payload.uiTheme) {
+    const theme = payload.uiTheme === 'follow'
       ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-      : payload.backendTheme
+      : payload.uiTheme
     document.documentElement.setAttribute('data-chronicle-theme', theme)
-    localStorage.setItem('backendTheme', theme)
+    localStorage.setItem('uiTheme', theme)
   }
-  // Apply backend locale
-  if (payload.backendLocale) {
-    localStorage.setItem('locale', payload.backendLocale)
+  // Apply UI locale
+  if (payload.uiLocale) {
+    localStorage.setItem('locale', payload.uiLocale)
   }
   // Cache merged settings
   if (typeof window !== 'undefined') {

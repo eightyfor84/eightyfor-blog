@@ -93,24 +93,28 @@
 .chr-fb-sort-group {
     display: inline-flex;
     align-items: stretch;
-    border: 1px solid var(--border-color);
+    box-sizing: border-box;
+    border: none;
     border-radius: 8px;
     overflow: hidden;
+    min-height: 32px;
     height: 32px;
+    background: var(--comp-bg-blur);
+    border: 1px solid var(--border-color);
 }
 
 .chr-fb-sort-select {
     appearance: none;
     -webkit-appearance: none;
     border: none !important;
-    border-right: 1px solid var(--border-color) !important;
+    border-right: none !important;
     border-radius: 0 !important;
     padding: 0 0.6rem;
     height: 100%;
     background: transparent;
     transition: background 0.2s ease, color 0.2s ease;
     font-size: 0.85rem;
-    color: var(--comp-text-pri);
+    color: var(--comp-text-sec);
     cursor: pointer;
     outline: none;
     box-shadow: none;
@@ -126,7 +130,8 @@
 
 .chr-fb-sort-select:hover,
 .chr-fb-sort-select:focus {
-    background: color-mix(in srgb, var(--comp-text-pri-hvr) 20%, transparent);
+    background: var(--hover);
+    color: var(--comp-text-pri);
 }
 
 .chr-fb-sort-toggle {
@@ -159,12 +164,86 @@
     display: block;
 }
 
+.chr-fb-sort-toggle .icon-svg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    line-height: 0;
+}
+
+.chr-fb-sort-toggle .icon-svg svg {
+    width: 100%;
+    height: 100%;
+}
+
 .chr-fb-sort-toggle.desc svg {
     transform: scaleY(-1);
 }
 
 .chr-fb-sort-toggle.asc svg {
     transform: none;
+}
+
+/* ── Search box: borderless glass field ───────────────────────────── */
+
+.chr-fb-search {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--comp-bg-blur);
+    transition: background 0.2s ease;
+}
+
+.chr-fb-search:hover {
+    background:  var(--comp-bg-blur-hvr);
+}
+
+.chr-fb-search:focus-within {
+    background: var(--comp-bg-glass-hvr);
+}
+
+.chr-fb-search > .icon-svg,
+.chr-fb-search > svg {
+    position: absolute;
+    left: 0.55rem;
+    width: 15px;
+    height: 15px;
+    color: var(--comp-text-sec);
+    pointer-events: none;
+}
+
+.chr-fb-search > .icon-svg > svg {
+    width: 100%;
+    height: 100%;
+}
+
+.chr-fb-search input {
+    height: 100%;
+    width: 180px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--comp-text-pri);
+    
+    font-size: 0.85rem;
+    padding: 0 0.65rem 0 1.85rem;
+}
+
+.chr-fb-search input::placeholder {
+    color: var(--comp-text-sec);
+}
+
+/* The console's native input focus ring would draw a second box around the
+   borderless search field; the wrapper's focus-within tint is the indicator. */
+.chr-fb-search input:focus,
+.chr-fb-search input:focus-visible {
+    outline: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
 }
 
 /* ── Toolbar: Generic icon button ──────────────────────────────────── */
@@ -201,6 +280,19 @@
 
 .chr-fb-btn.narrow {
     padding: 0.4rem;
+}
+
+.chr-fb-btn--primary {
+    background: var(--accent);
+    color: #fff;
+    border-radius: 10px;
+    padding: 0.5rem 0.7rem;
+}
+
+.chr-fb-btn--primary:hover:not(:disabled) {
+    background: var(--accent);
+    color: #fff;
+    filter: brightness(1.06);
 }
 
 /* ── Scrollable file list area ─────────────────────────────────────── */
@@ -509,4 +601,12 @@
 .batch-clear-btn :deep(svg) {
     width: 18px;
     height: 18px;
+}
+
+.chr-fb-btn--danger {
+    color: var(--status-error);
+}
+.chr-fb-btn--danger:hover:not(:disabled) {
+    color: var(--status-error);
+    background: color-mix(in srgb, var(--status-error) 12%, transparent);
 }

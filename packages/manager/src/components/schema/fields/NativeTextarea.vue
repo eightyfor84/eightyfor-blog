@@ -1,5 +1,5 @@
 <template>
-  <div class="form-row">
+  <div class="form-row" :class="{ 'is-disabled': disabled }">
     <label v-if="label">{{ label }}</label>
     <textarea
       class="modern-textarea"
@@ -7,6 +7,7 @@
       :placeholder="placeholder"
       :maxlength="schema.maxLength"
       :rows="rows"
+      :disabled="disabled"
       @input="onInput"
     ></textarea>
     <p v-if="hint" class="small muted">{{ hint }}</p>
@@ -22,6 +23,7 @@ const props = defineProps<{
   label?: string
   hint?: string
   placeholder?: string
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{

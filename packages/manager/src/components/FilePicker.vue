@@ -99,7 +99,7 @@
 
                     <div class="cloud-list" :class="view">
                         <div v-if="visibleFiles.length === 0" class="cloud-empty">{{ t('file.noFiles') }}</div>
-                        <div v-if="view === 'card'" class="grid">
+                        <div v-if="view === 'card' && visibleFiles.length > 0" class="grid">
                             <div v-for="(f, idx) in visibleFiles" :key="f.key"
                                 :class="['grid-item', 'file', f._justUploaded ? 'just-uploaded' : '', isSelected(f) ? 'selected' : '']"
                                 draggable="true" @click="selectFile(f)" @dragstart="onDragStart($event, idx)"
@@ -124,7 +124,7 @@
                             </div>
                         </div>
 
-                        <table v-else class="list" style="width: 100%;">
+                        <table v-else-if="visibleFiles.length > 0" class="list" style="width: 100%;">
                             <thead>
                                 <tr>
                                     <th class="select-col"></th>
@@ -922,16 +922,15 @@ watch(() => props.selectionMode, () => {
 
 .view-toggle {
     height: 26px;
-    border-radius: 12px;
 }
 
 .view-toggle .segment-control-item {
     padding: 0 .8rem;
-    font-size: .85rem;
+    font-size: .8rem;
 }
 
 .view-btn {
-    font-size: .85rem;
+    font-size: .8rem;
     gap: 6px;
 }
 

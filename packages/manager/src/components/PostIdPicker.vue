@@ -75,7 +75,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { readJson } from '../data/dataAccess'
+import { readPostIndex } from '../data/postIndex'
 
 type PostRecord = {
   id: string
@@ -181,8 +181,7 @@ async function loadPublishedPosts() {
   if (loaded.value || loading.value) return
   loading.value = true
   try {
-    const idx = await readJson<Record<string, any>>('data/posts/index.json')
-    if (!idx) return
+    const idx = await readPostIndex()
     const all = Object.entries(idx).map(([id, entry]: [string, any]) => ({ id, ...entry }))
     posts.value = props.publishedOnly ? all.filter((item) => String(item?.status || '') === 'published') : all
     loaded.value = true
@@ -361,6 +360,7 @@ onBeforeUnmount(() => {
   padding: 0 10px;
   background: var(--comp-bg);
   color: var(--app-text-pri);
+  font-size: .85rem;
 }
 
 .input-shell.selected .picker-input {
@@ -466,6 +466,7 @@ onBeforeUnmount(() => {
 
 .picker-empty {
   padding: 14px;
+  font-size: .85rem;
   color: var(--app-text-sec);
 }
 

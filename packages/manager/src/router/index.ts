@@ -37,9 +37,10 @@ const Welcome = () => import(/* webpackChunkName: "welcome" */ '../pages/Welcome
 // Backend pages are lazy-loaded
 const PostManager = () => import(/* webpackChunkName: "post-manager" */ '../pages/PostManager.vue')
 const FileManager = () => import(/* webpackChunkName: "file-manager" */ '../pages/FileManager.vue')
+const StaticPages = () => import(/* webpackChunkName: "static-pages" */ '../pages/PagesManager.vue')
+const ProfilesSettings = () => import(/* webpackChunkName: "profiles-settings" */ '../pages/ProfilesSettings.vue')
+const TagsSettings = () => import(/* webpackChunkName: "tags-settings" */ '../pages/TagsSettings.vue')
 const Dashboard = () => import(/* webpackChunkName: "dashboard" */ '../pages/Dashboard.vue')
-// Traffic page hidden — self-hosted analytics not meaningful for static Astro sites
-// const Traffic = () => import(/* webpackChunkName: "traffic" */ '../pages/Traffic.vue')
 const Settings = () => import(/* webpackChunkName: "settings" */ '../pages/Settings.vue')
 
 /** 插件子页 props：pluginKey → schemaId（TEMPLATE_MANIFEST.plugins 映射） */
@@ -68,7 +69,6 @@ const routes = [
     component: Dashboard,
     meta: { layout: 'manager', title: 'nav.dashboard' }
   },
-  // /traffic route hidden — server-side analytics not meaningful for static Astro blogs
   {
     path: '/settings',
     name: 'Settings',
@@ -102,10 +102,13 @@ const routes = [
       // Standalone schemas (no tabs)
       { path: 'collections', name: 'SettingsCollections', component: SchemaSettingsPage, props: { schemaId: 'chronicle:collections' }, meta: { title: 'settings.collections' } },
       { path: 'friends',     name: 'SettingsFriends',     component: SchemaSettingsPage, props: { schemaId: 'chronicle:friends' },     meta: { title: 'settings.friends' } },
-      { path: 'profile',     name: 'SettingsProfile',     component: SchemaSettingsPage, props: { schemaId: 'chronicle:profile' },     meta: { title: 'settings.profile' } },
+      { path: 'profiles',    name: 'SettingsProfiles',    component: ProfilesSettings,                         meta: { title: 'nav.profiles' } },
+      { path: 'tags',        name: 'SettingsTags',        component: TagsSettings,                             meta: { title: 'settings.tags' } },
+      { path: 'profile',     redirect: '/settings/profiles' },
+      { path: 'pages',       name: 'StaticPages',         component: StaticPages,                                              meta: { title: 'nav.staticPages' } },
       { path: 'post-page',  name: 'SettingsPostPage',   component: SchemaSettingsPage, props: { schemaId: 'chronicle:post-page' }, meta: { title: 'settings.postPage' } },
       // Backward-compat redirects (old paths → new direct routes)
-      { path: 'about',      redirect: '/settings/profile' },
+      { path: 'about',      redirect: '/settings/profiles' },
       { path: 'collection', redirect: '/settings/collections' },
       { path: 'i18n',       redirect: '/settings/appearance' },
     ]
@@ -116,6 +119,14 @@ const routes = [
     name: 'PostManager',
     component: PostManager,
     meta: { layout: 'manager', title: 'post.manageTitle' }
+  },
+  {
+    path: '/pages',
+    redirect: '/settings/pages'
+  },
+  {
+    path: '/settings/footer',
+    redirect: '/settings/homepage'
   },
   {
     path: '/playground',
@@ -190,17 +201,6 @@ router.afterEach((to) => {
     document.title = `${titleText} - ${appName}`
   } else {
     document.title = appName
-  }
-
-  // Google Analytics page_view for SPA backend routes
-  try {
-    const settings = (window as any).__CHRONICLE_SETTINGS__ || {};
-    const trafficEnabled = settings?.featureFlags?.traffic !== false;
-    if (trafficEnabled && typeof window !== 'undefined' && (window as any).gtag) {
-      (window as any).gtag('event', 'page_view', { page_path: to.fullPath || to.path, page_title: document.title });
-    }
-  } catch (e) {
-    // fail silently
   }
 })
 

@@ -506,7 +506,7 @@ function autoResize(e: Event) {
   color: var(--app-text-pri);
   border: none;
   outline: none;
-  font: inherit;
+  
   padding: 0;
   resize: none;
   overflow: hidden;

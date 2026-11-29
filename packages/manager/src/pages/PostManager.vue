@@ -6,13 +6,13 @@
         <FilterDropdown v-model="activeFilters" :groups="filterGroups" :label="$t('nav.posts')" />
         <div class="chr-fb-toolbar-right">
           <!-- Search -->
-          <div class="search-box">
-            <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+          <div class="chr-fb-search">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
               fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
-            <input v-model="searchQuery" type="text" :placeholder="$t('search.placeholder')" class="search-input" />
+            <input v-model="searchQuery" type="text" :placeholder="$t('search.placeholder')" />
           </div>
 
           <!-- Sort -->
@@ -56,22 +56,17 @@
       </div>
 
       <!-- Batch action bar -->
-      <div v-if="selectedCount > 0" class="batch-bar">
-        <span class="batch-count">{{ $t('post.selectedCount', { count: selectedCount }) }}</span>
-        <label class="batch-check-all">
-          <input type="checkbox" :checked="allSelected" @change="toggleSelectAll" />
-          {{ $t('post.selectAll') }}
-        </label>
-        <div class="batch-actions">
-          <button class="chr-fb-btn batch-delete-btn" @click="bulkDelete">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            <span class="label">{{ $t('post.deleteSelected') }}</span>
-          </button>
-        </div>
-        <button class="chr-fb-btn batch-clear-btn" @click="clearSelection" :title="$t('post.clearSelection')">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
+      <BatchBar
+        v-if="selectedCount > 0"
+        :count-label="$t('post.selectedCount', { count: selectedCount })"
+        :select-all-label="$t('post.selectAll')"
+        :delete-label="$t('post.deleteSelected')"
+        :clear-label="$t('post.clearSelection')"
+        :checked="allSelected"
+        @select-all="toggleSelectAll"
+        @delete="bulkDelete"
+        @clear="clearSelection"
+      />
 
       <!-- Post list -->
       <div class="chr-fb-list">
@@ -99,10 +94,19 @@
                 <span v-if="post.type === 'slides'" class="slides-icon" title="Slideshow" v-html="Icons.slideshow"></span> {{ post.title }}
               </div>
 
-              <!-- Tags -->
-              <div v-if="post.tags && post.tags.length" class="post-tags">
-                <span v-for="tag in sortTags(post.tags)" :key="tag" class="tag-badge">
-                  {{ tag === 'featured' ? $t('tag.featured') : tag }}
+              <!-- Collections (many-to-many) -->
+              <div v-if="post.extensions?.collections?.length" class="post-collections">
+                <span v-for="membership in post.extensions.collections" :key="membership.slug || membership.name"
+                  class="collection-chip" :class="{ primary: membership.primary }">
+                  {{ membership.path || membership.name }}
+                </span>
+              </div>
+
+              <!-- Tags (featured is a virtual first tag derived from the flag) -->
+              <div v-if="post.featured || (post.tags && post.tags.length)" class="post-tags">
+                <span v-if="post.featured" class="tag-badge featured">{{ $t('tag.featured') }}</span>
+                <span v-for="tag in sortTags(post.tags || [])" :key="tag" class="tag-badge">
+                  {{ tag === 'featured' || tag === '精选' ? $t('tag.featured') : tag }}
                 </span>
               </div>
             </div>
@@ -141,7 +145,8 @@
 </template>
 
 <script setup lang="ts">
-import { readJson, writeJson, deleteDir, reindexPosts } from '../data/dataAccess'
+import { deleteDir, reindexPosts } from '../data/dataAccess'
+import { readPostIndex, writePostIndex } from '../data/postIndex'
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { sortTags } from '../utils/tagUtils'
@@ -151,6 +156,7 @@ import { settingsStore } from '../composables/settingsApi'
 import { triggerBuild } from '../composables/useAstroBuild'
 import { Icons } from '../utils/icons'
 import FilterDropdown from '../components/FilterDropdown.vue'
+import BatchBar from '../components/ui/BatchBar.vue'
 
 const nc = getNotificationCenter()
 const isElectron = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
@@ -318,9 +324,9 @@ async function saveRename(post: Post) {
       post.title = newTitle
     } catch (e) {
       // Fallback: direct index update
-      const idx = await readJson<Record<string, any>>('data/posts/index.json') ?? {}
+      const idx = await readPostIndex()
       const entry = idx[post.id]
-      if (entry) { entry.title = newTitle; await writeJson('data/posts/index.json', idx); post.title = newTitle }
+      if (entry) { entry.title = newTitle; await writePostIndex(idx); post.title = newTitle }
     }
   }
   renamingId.value = null
@@ -357,9 +363,9 @@ async function deletePost(id: string) {
   try {
     // id is the slug (directory name + index key)
     await deleteDir(`data/posts/${id}`)
-    const idx = await readJson<Record<string, any>>('data/posts/index.json') ?? {}
+    const idx = await readPostIndex()
     delete idx[id]
-    await writeJson('data/posts/index.json', idx)
+    await writePostIndex(idx)
     loadPosts()
   } catch (e) { alert(t('post.errorDeleting'))
   }
@@ -373,7 +379,7 @@ async function bulkDelete() {
   if (!confirm(t('post.batchDeleteConfirm', { count: ids.length }))) return
 
   let success = 0, failed = 0
-  const idx = await readJson<Record<string, any>>('data/posts/index.json') ?? {}
+  const idx = await readPostIndex()
 
   for (const id of ids) {
     try {
@@ -382,7 +388,7 @@ async function bulkDelete() {
       success++
     } catch { failed++ }
   }
-  await writeJson('data/posts/index.json', idx)
+  await writePostIndex(idx)
   showToast(t('post.batchDeleteResult', { success, failed: failed ? `, ${failed} failed` : '' }), {
     status: failed ? 'warning' : 'success', position: 'bottom-center', shape: 'capsule', duration: 3000,
   })
@@ -415,7 +421,7 @@ async function loadPosts() {
   try {
     // index.json is kept current by /api/reindex (called on mount and refresh).
     // It already contains both article metadata and collection assignments.
-    const idx = await readJson<Record<string, any>>('data/posts/index.json')
+    const idx = await readPostIndex()
     if (idx) {
       posts.value = Object.entries(idx).map(([id, entry]: [string, any]) => ({ id, ...entry }))
     }
@@ -520,45 +526,6 @@ onUnmounted(() => {
   outline: none;
 }
 
-/* ── Search box ────────────────────────────────────────────────────── */
-
-.search-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  margin-right: 0.5rem;
-}
-
-.search-icon {
-  position: absolute;
-  left: 10px;
-  width: 16px;
-  height: 16px;
-  color: var(--comp-text-sec);
-  pointer-events: none;
-}
-
-.search-input {
-  height: 36px;
-  padding: 0 12px 0 32px;
-  font-size: 0.9rem;
-  color: var(--comp-text-pri);
-  background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  outline: none;
-  width: 180px;
-  transition: border-color 0.2s, width 0.2s;
-}
-
-.search-input:focus {
-  border-color: var(--accent);
-  width: 220px;
-}
-
-.search-input::placeholder {
-  color: var(--comp-text-sec);
-}
 
 /* ── New post button ───────────────────────────────────────────────── */
 
@@ -734,6 +701,24 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
+.post-collections {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.collection-chip {
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--comp-text-sec);
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+.collection-chip.primary {
+  color: var(--accent);
+  border-color: var(--accent);
+}
 .post-tags {
   display: flex;
   gap: 4px;
@@ -746,6 +731,11 @@ onUnmounted(() => {
   padding: 2px 7px;
   border-radius: 4px;
   color: var(--comp-text-sec);
+}
+.tag-badge.featured {
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  background: transparent;
 }
 
 .post-date {
@@ -878,19 +868,6 @@ onUnmounted(() => {
   }
 
   /* Search: full width on its own row */
-  .search-box {
-    width: 100%;
-    order: 1;
-    margin-right: 0;
-  }
-
-  .search-input {
-    width: 100%;
-  }
-
-  .search-input:focus {
-    width: 100%;
-  }
 
   .post-row {
     flex-direction: column;
@@ -928,3 +905,4 @@ onUnmounted(() => {
   height: 18px;
 }
 </style>
+

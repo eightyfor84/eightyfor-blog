@@ -5,23 +5,35 @@
 //
 // 能力边界：接口方法均为必选（消费者无空值负担）；第三方适配器对不支持的能力
 // 返回空集/空对象即可——消费者按 featureFlags 门控渲染（如评论关闭时不渲染 CommentSection）。
+import type { TagMeta } from '@chronicle/shared/src/tags';
+import type { FooterLinkConfig } from '../utils/siteFooter';
 
 export interface DataSource {
   // ── 标准内容能力（主题所需最小集）──
   /** 已发布文章元数据列表 */
-  getPublishedPosts(): PostMeta[]
+  getPublishedPosts(locale?: string): PostMeta[]
   /** 单篇文章（含正文与编译 HTML） */
   getPostById(id: string, locale?: string): LocalPost | null
   /** 作者资料（头像自动发现） */
   getProfile(): Record<string, unknown>
+  /** All profiles keyed by id (site/alice/…), when the adapter supports them. */
+  getProfiles?(): Record<string, Record<string, unknown>>
   /** 站点设置（site.yml 归一化） */
   getPublicSettings(): LocalSettings
   /** 文章评论（数据/comments/{id}.json 快照层） */
   getComments(postId: string): ChronicleComment[]
-  /** 合集定义（collections.yml） */
-  getCollections(): Record<string, unknown>
+  /** 合集定义（collections.yml）；可按 locale 返回本地化显示名/描述 */
+  getCollections(locale?: string): Record<string, unknown>
   /** 合集中按人工顺序展平的帖子 id 列表 */
   getCollectionPostIds(collectionName: string): string[]
+  /** 页面元数据（about / legal），不含正文 */
+  getPages(locale?: string): PageMeta[]
+  /** 单个页面（含正文与编译 HTML）；about 会回退到 data/__about__ */
+  getPage(id: string, locale?: string): LocalPage | null
+  /** 页脚链接配置（data/footer.yml）；无文件时返回 null（使用兼容回退） */
+  getFooterLinks(): FooterLinkConfig[] | null
+  /** 标签元数据（data/tags.yml：别名、描述），无文件时为空数组 */
+  getTags(): TagMeta[]
 }
 
 // ── 共享类型 ──────────────────────────────────────────────
@@ -38,8 +50,30 @@ export interface PostMeta {
     tags: string[];
     status: string;
     font?: string;
-    /** Generic plugin-owned post extensions (e.g. { collections: { name, path } }) */
+    /** Generic plugin-owned post extensions (e.g. { collections: [{ name, slug, path, primary? }] }) */
     extensions?: Record<string, unknown>;
+    /** Featured flag (`featured: true`; the legacy featured/精选 tag is folded in at build time). */
+    featured?: boolean;
+    /** Content locale of the rendered file (source language or translation). */
+    lang?: string;
+    /** Source language declared by the post's source file. */
+    sourceLang?: string;
+    /** Locales with a real translation file (sibling `index.<lang>.md`). */
+    translations?: string[];
+    /** Rendered from the requested locale's translation file. */
+    translated?: boolean;
+    /** Fallback to the source language because the translation is missing. */
+    untranslated?: boolean;
+    /** The translation lags behind the source body (sourceHash mismatch). */
+    staleTranslation?: boolean;
+    /** The rendered translation file declares `aiTranslated: true`. */
+    aiTranslated?: boolean;
+    /** Translated display titles keyed by content locale (index metadata). */
+    translationTitles?: Record<string, string>;
+    /** Translated summaries keyed by content locale. */
+    translationSummaries?: Record<string, string>;
+    /** Translated tags keyed by content locale. */
+    translationTags?: Record<string, string[]>;
     author?: string;
     authors?: string[];
     aiGenerated?: boolean;
@@ -53,6 +87,46 @@ export interface PostMeta {
 export interface LocalPost extends PostMeta {
     content: string;
     compiledHtml: string;
+}
+
+// ── Pages（about / custom pages）────────────────────────────
+
+export type { PageType, PageVisibility, PageKind } from '@chronicle/shared/src/pages'
+import type { PageType, PageVisibility, PageKind } from '@chronicle/shared/src/pages'
+
+export interface PageMeta {
+  /** URL id: `about` or `/p/<id>/`. */
+  id: string
+  title: string
+  /** Route family: about singleton, legal page, or generic /p/ page. */
+  kind?: PageKind
+  type: PageType
+  visibility: PageVisibility
+  /** Show this page as a top-level header link. */
+  nav?: boolean
+  /** Header order; lower numbers come first. */
+  navOrder?: number
+  /** Icon id from the shared nav icon catalog. */
+  navIcon?: string
+  updatedAt?: string
+  summary?: string
+  /** Content locale of the rendered/source page. */
+  lang?: string
+  /** Content locales that have a real translation file. */
+  translations?: string[]
+}
+
+export interface LocalPage extends PageMeta {
+  content: string
+  compiledHtml: string
+  /** Absolute path of the markdown file. */
+  sourcePath: string
+  /** The requested locale's translation file was used. */
+  translated?: boolean
+  /** A different-language file is shown because the translation is missing. */
+  untranslated?: boolean
+  /** Source language declared by the page, when known. */
+  sourceLang?: string
 }
 
 export interface CommentConfig {
@@ -90,6 +164,7 @@ export interface LocalSettings {
     backgroundColorLight?: string;
     backgroundColorDark?: string;
     font?: string;
+    fontSources?: Record<string, { family?: string; url?: string }>;
     locale?: string;
     featureFlags?: Record<string, boolean>;
     friendsCards?: unknown;
@@ -121,13 +196,11 @@ export interface LocalSettings {
     /** 3.1.x — nested post-page config (data/site.yml post: block). */
     post?: PostPageConfig;
     // Feature toggles
-    aboutPage?: boolean;
     friendsPage?: boolean;
     rss?: boolean;
     searchSuggestions?: boolean;
     globalSearch?: boolean;
     fullTextSearch?: boolean;
-    traffic?: boolean;
     comments?: boolean;
 }
 

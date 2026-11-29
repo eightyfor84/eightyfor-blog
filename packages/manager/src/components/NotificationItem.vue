@@ -286,7 +286,7 @@ const timeLabel = computed(() => {
   color: var(--app-text-pri, #e0e0e0);
   cursor: pointer;
   text-align: left;
-  font: inherit;
+  
 }
 .nc-item:hover {
   background: var(--hover);

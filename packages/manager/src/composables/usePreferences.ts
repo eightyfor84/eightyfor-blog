@@ -7,7 +7,7 @@
 import { ref, watch } from 'vue'
 
 const LOCALE_KEY = 'locale'
-const THEME_KEY = 'backendTheme'
+const THEME_KEY = 'uiTheme'
 
 // ── Helpers ────────────────────────────────────────────
 

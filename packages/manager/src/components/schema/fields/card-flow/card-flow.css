@@ -104,7 +104,9 @@
   font-size: 0.68rem;
   opacity: 0.8;
 }
-.hp-metric-input {
+/* `.modern-input` is declared later in the global bundle and previously won
+   the equal-specificity cascade, so the metric input kept width:100%. */
+.modern-input.hp-metric-input {
   width: 54px;
   padding: 3px 5px;
   font-size: 0.72rem;

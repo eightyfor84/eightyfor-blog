@@ -7,8 +7,7 @@
       <div class="settings-card">
         <h3>{{ $t('settings.language') }}</h3>
         <div class="form-row">
-          <label>{{ $t('settings.backendLanguage') }}</label>
-          <select v-model="uiBackendLocale" class="inline-select">
+          <select v-model="uiLocale" class="inline-select">
             <option value="follow">{{ $t('settings.followBrowser') }}</option>
             <option value="zh-CN">中文 (简体)</option>
             <option value="en">English</option>
@@ -19,8 +18,7 @@
       <div class="settings-card">
         <h3>{{ $t('settings.typography') }}</h3>
         <div class="form-row">
-          <label>{{ $t('settings.backendFont') }}</label>
-          <select v-model="uiBackendFont" class="inline-select">
+          <select v-model="uiFont" class="inline-select">
             <option value="sans">{{ $t('settings.sansSerif') }}</option>
             <option value="serif">{{ $t('settings.serif') }}</option>
           </select>
@@ -30,8 +28,8 @@
       <div class="settings-card">
         <h3>{{ $t('settings.theme') }}</h3>
         <div class="form-row">
-          <label>{{ $t('settings.backendMode') }}</label>
-          <select v-model="uiBackendTheme" class="inline-select">
+          <label>{{ $t('settings.uiMode') }}</label>
+          <select v-model="uiTheme" class="inline-select">
             <option value="follow">{{ $t('settings.followSystem') }}</option>
             <option value="light">{{ $t('theme.light') }}</option>
             <option value="dark">{{ $t('theme.dark') }}</option>
@@ -41,19 +39,19 @@
         <div class="form-row">
           <label>{{ $t('settings.accentColor') }}</label>
           <div class="color-row">
-            <input type="color" v-model="uiAccentColor" class="color-picker" />
-            <span class="color-text">{{ uiAccentColor }}</span>
+            <input type="color" v-model="uiAccent" class="color-picker" />
+            <span class="color-text">{{ uiAccent }}</span>
           </div>
         </div>
 
         <div class="form-row">
-          <label>{{ $t('settings.backendBackground') }}</label>
+          <label>{{ $t('settings.uiBackground') }}</label>
           <div style="display:flex; gap:8px; align-items:center;">
-            <div v-if="uiBackendBackground" class="bg-preview"
+            <div v-if="uiBackground" class="bg-preview"
               :style="{ backgroundImage: `url(${getBackgroundPreviewUrl()})` }"></div>
-            <button class="secondary" @click.prevent="handleEditBackground">{{ uiBackendBackground ? $t('settings.edit')
+            <button class="secondary" @click.prevent="handleEditBackground">{{ uiBackground ? $t('settings.edit')
               : $t('settings.add') }}</button>
-            <button v-if="uiBackendBackground" class="secondary" @click.prevent="clearBackground">{{
+            <button v-if="uiBackground" class="secondary" @click.prevent="clearBackground">{{
               $t('settings.clear') }}</button>
           </div>
         </div>
@@ -67,13 +65,13 @@
     </section>
   </div>
   <!-- Background editor modal -->
-  <BackgroundEditorModal v-if="bgEditorOpen" :url="uiBackendBackground" :initial="uiBackendBackgroundMeta"
-    :sourcePath="uiBackendBackgroundSourcePath" :sourceName="uiBackendBackgroundSourceName" @save="(m) => {
-      uiBackendBackground = m.url
-      uiBackendBackgroundMeta = m
+  <BackgroundEditorModal v-if="bgEditorOpen" :url="uiBackground" :initial="uiBackgroundMeta"
+    :sourcePath="uiBackgroundSourcePath" :sourceName="uiBackgroundSourceName" @save="(m) => {
+      uiBackground = m.url
+      uiBackgroundMeta = m
       if (m.sourcePath !== undefined) {
-        uiBackendBackgroundSourcePath = m.sourcePath
-        uiBackendBackgroundSourceName = m.sourceName || ''
+        uiBackgroundSourcePath = m.sourcePath
+        uiBackgroundSourceName = m.sourceName || ''
       }
       bgEditorOpen = false
     }" @close="bgEditorOpen = false" />
@@ -89,14 +87,14 @@ import { hexToRgbString } from '@chronicle/shared/src/utils'
 import { resolveMediaUrl, discoverBackendBgUrlAsync } from '../../utils/backgroundSettings.ts'
 
 const { locale } = useI18n()
-const uiBackendLocale = ref('follow')
-const uiBackendFont = ref('sans')
-const uiBackendTheme = ref('follow')
-const uiAccentColor = ref('#2ea35f')
-const uiBackendBackground = ref('')
-const uiBackendBackgroundSourcePath = ref('')
-const uiBackendBackgroundSourceName = ref('')
-const uiBackendBackgroundMeta = ref<any>(null)
+const uiLocale = ref('follow')
+const uiFont = ref('sans')
+const uiTheme = ref('follow')
+const uiAccent = ref('#2ea35f')
+const uiBackground = ref('')
+const uiBackgroundSourcePath = ref('')
+const uiBackgroundSourceName = ref('')
+const uiBackgroundMeta = ref<any>(null)
 
 const bgEditorOpen = ref(false)
 
@@ -104,8 +102,8 @@ const { show } = useToast()
 const { t } = useI18n()
 
 const previewVars = computed(() => ({
-  '--preview-accent': uiAccentColor.value,
-  '--preview-accent-dark': buildDarkerColor(uiAccentColor.value)
+  '--preview-accent': uiAccent.value,
+  '--preview-accent-dark': buildDarkerColor(uiAccent.value)
 }))
 
 function buildDarkerColor(accent: string) {
@@ -133,32 +131,32 @@ async function loadSettingsFromServer() {
       discoverBackendBgUrlAsync(),
     ])
     const s = { ...site, ...ws }
-    if (bgUrl) s.backendBackground = bgUrl
-    if (s.backendLocale) uiBackendLocale.value = s.backendLocale
-    if (s.backendFont) uiBackendFont.value = s.backendFont
-    if (s.backendTheme) uiBackendTheme.value = s.backendTheme
-    uiAccentColor.value = s.backendAccent || s.accent || s.frontendAccent || '#2ea35f'
-    if (s.backendBackground) {
-      uiBackendBackground.value = typeof s.backendBackground === 'string'
-        ? s.backendBackground
-        : (s.backendBackground.url || '')
+    if (bgUrl) s.uiBackground = bgUrl
+    if (s.uiLocale) uiLocale.value = s.uiLocale
+    if (s.uiFont) uiFont.value = s.uiFont
+    if (s.uiTheme) uiTheme.value = s.uiTheme
+    uiAccent.value = s.uiAccent || s.accent || s.frontendAccent || '#2ea35f'
+    if (s.uiBackground) {
+      uiBackground.value = typeof s.uiBackground === 'string'
+        ? s.uiBackground
+        : (s.uiBackground.url || '')
     }
     try {
-      uiBackendBackgroundMeta.value = typeof s.backendBackgroundMeta === 'string'
-        ? JSON.parse(s.backendBackgroundMeta) : (s.backendBackgroundMeta || null)
-    } catch (_) { uiBackendBackgroundMeta.value = null }
+      uiBackgroundMeta.value = typeof s.uiBackgroundMeta === 'string'
+        ? JSON.parse(s.uiBackgroundMeta) : (s.uiBackgroundMeta || null)
+    } catch (_) { uiBackgroundMeta.value = null }
   } catch (_) { }
 }
 
 onMounted(() => { loadSettingsFromServer() })
 
-// Apply backend background CSS vars on mount
+// Apply UI background CSS vars on mount
 try {
-  if (uiBackendBackground.value) document.documentElement.style.setProperty('--backend-bg-image', `url(${resolveMediaUrl(uiBackendBackground.value)})`)
+  if (uiBackground.value) document.documentElement.style.setProperty('--backend-bg-image', `url(${resolveMediaUrl(uiBackground.value)})`)
   else document.documentElement.style.setProperty('--backend-bg-image', 'none')
   try {
-    if (uiBackendBackgroundMeta.value) {
-      const m = uiBackendBackgroundMeta.value
+    if (uiBackgroundMeta.value) {
+      const m = uiBackgroundMeta.value
       document.documentElement.style.setProperty('--backend-bg-pos', `${m.posX || 50}% ${m.posY || 50}%`)
       document.documentElement.style.setProperty('--backend-bg-size', `${m.size || 100}%`)
       document.documentElement.style.setProperty('--backend-bg-blur', `${m.blur || 0}px`)
@@ -177,7 +175,7 @@ try {
         if (layer) {
           const imgEl = layer.querySelector('.bg-image') as HTMLElement | null
           const overlayEl = layer.querySelector('.bg-overlay') as HTMLElement | null
-          if (imgEl) imgEl.style.backgroundImage = uiBackendBackground.value ? `url(${resolveMediaUrl(uiBackendBackground.value)})` : 'none'
+          if (imgEl) imgEl.style.backgroundImage = uiBackground.value ? `url(${resolveMediaUrl(uiBackground.value)})` : 'none'
           if (overlayEl) overlayEl.style.background = (overlay === 'transparent') ? 'transparent' : `rgba(${hexToRgbString(overlay)}, ${opa})`
         }
       } catch (e) { }
@@ -187,7 +185,7 @@ try {
 
 function getBackgroundPreviewUrl() {
   // Aurora: no thumbnails, no server paths — use the URL directly
-  return resolveMediaUrl(uiBackendBackground.value)
+  return resolveMediaUrl(uiBackground.value)
 }
 
 function handleEditBackground() {
@@ -196,28 +194,28 @@ function handleEditBackground() {
 }
 
 function ensureMeta() {
-  if (!uiBackendBackgroundMeta.value) {
-    uiBackendBackgroundMeta.value = { posX: 50, posY: 50, size: 100, blur: 0, overlayColor: '#000000', overlayOpacity: 0 }
+  if (!uiBackgroundMeta.value) {
+    uiBackgroundMeta.value = { posX: 50, posY: 50, size: 100, blur: 0, overlayColor: '#000000', overlayOpacity: 0 }
   }
 }
 
 async function clearBackground() {
   // Delete the background image file from .chronicle/
-  if (uiBackendBackground.value) {
-    const filePath = uiBackendBackground.value.replace(/^\//, '')
+  if (uiBackground.value) {
+    const filePath = uiBackground.value.replace(/^\//, '')
     try { await deleteFile(filePath) } catch {}
   }
-  uiBackendBackground.value = ''
-  uiBackendBackgroundSourcePath.value = ''
-  uiBackendBackgroundSourceName.value = ''
+  uiBackground.value = ''
+  uiBackgroundSourcePath.value = ''
+  uiBackgroundSourceName.value = ''
   applyBackgroundToDom()
 }
 
-// Aurora: no background compression — CI/CD handles it for frontend, backend is local
+// Aurora: no background compression — CI/CD handles it for frontend; the UI is local
 
 function applyBackgroundToDom() {
-  const backgroundUrl = uiBackendBackground.value
-  const backgroundMeta = uiBackendBackgroundMeta.value
+  const backgroundUrl = uiBackground.value
+  const backgroundMeta = uiBackgroundMeta.value
 
   try {
     if (backgroundUrl) document.documentElement.style.setProperty('--backend-bg-image', `url(${resolveMediaUrl(backgroundUrl)})`)
@@ -249,7 +247,7 @@ function applyBackgroundToDom() {
       document.documentElement.style.setProperty('--backend-bg-overlay-dark', `rgba(${rgbDark}, ${overlayDarkOpa})`)
     }
 
-    const isDarkPreferred = uiBackendTheme.value === 'dark' || (uiBackendTheme.value === 'follow' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    const isDarkPreferred = uiTheme.value === 'dark' || (uiTheme.value === 'follow' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
     const activeOverlay = isDarkPreferred
       ? (overlayDark === 'transparent' ? 'transparent' : `rgba(${hexToRgbString(overlayDark)}, ${overlayDarkOpa})`)
       : (overlayLight === 'transparent' ? 'transparent' : `rgba(${hexToRgbString(overlayLight)}, ${overlayLightOpa})`)
@@ -276,12 +274,12 @@ function applyBackgroundToDom() {
 }
 
 async function save() {
-  const backgroundMeta = uiBackendBackgroundMeta.value ? { ...uiBackendBackgroundMeta.value } : undefined
+  const backgroundMeta = uiBackgroundMeta.value ? { ...uiBackgroundMeta.value } : undefined
 
   // Auto-copy image to .chronicle/ directory
-  if (uiBackendBackground.value && !uiBackendBackground.value.startsWith('/.chronicle/')) {
-    const ext = (uiBackendBackground.value.match(/\.\w+$/)?.[0]) || '.jpg'
-    const source = uiBackendBackground.value
+  if (uiBackground.value && !uiBackground.value.startsWith('/.chronicle/')) {
+    const ext = (uiBackground.value.match(/\.\w+$/)?.[0]) || '.jpg'
+    const source = uiBackground.value
     const dest = '.chronicle/background' + ext
     let copied = false
     try {
@@ -295,7 +293,7 @@ async function save() {
       }
     } catch (e) { console.error('[SystemAppearance] copyFile failed:', e) }
     if (copied) {
-      uiBackendBackground.value = '/' + dest
+      uiBackground.value = '/' + dest
     } else {
       console.warn('[SystemAppearance] copyFile returned false — image NOT copied to .chronicle/')
     }
@@ -303,53 +301,55 @@ async function save() {
 
   // Only save meta and UI settings — background image is directory-based
   const cfg = {
-    backendLocale: uiBackendLocale.value,
-    backendFont: uiBackendFont.value,
-    backendAccent: uiAccentColor.value,
-    backendTheme: uiBackendTheme.value,
-    backendBackgroundMeta: backgroundMeta || undefined,
+    uiLocale: uiLocale.value,
+    uiFont: uiFont.value,
+    uiAccent: uiAccent.value,
+    uiTheme: uiTheme.value,
+    uiBackgroundMeta: backgroundMeta || undefined,
   }
 
   applyBackgroundToDom()
 
   try {
-    await writeJson('.chronicle/workspace.json', cfg)
+    // Merge into the existing workspace file: it also holds Git/preview settings.
+    const ws = (await readJson<Record<string, any>>('.chronicle/workspace.json')) ?? {}
+    await writeJson('.chronicle/workspace.json', { ...ws, ...cfg })
     loadSettingsFromServer()
   } catch (e) { }
 
-  // Apply backend font immediately
+  // Apply UI font immediately
   try {
-    if (uiBackendFont.value === 'sans') {
+    if (uiFont.value === 'sans') {
       document.documentElement.style.setProperty('--backend-font-stack', 'var(--app-font-stack-inter)')
-    } else if (uiBackendFont.value === 'serif') {
+    } else if (uiFont.value === 'serif') {
       try { (await import('../../utils/fontLoader.ts')).ensureNotoLoaded() } catch (e) { }
       document.documentElement.style.setProperty('--backend-font-stack', 'var(--app-font-stack-serif)')
     }
 
-    // Apply backend theme immediately
+    // Apply UI theme immediately
     try {
-      if (uiBackendTheme.value === 'follow') {
+      if (uiTheme.value === 'follow') {
         document.body.removeAttribute('data-backend-theme')
-      } else if (uiBackendTheme.value === 'light') {
+      } else if (uiTheme.value === 'light') {
         document.body.setAttribute('data-backend-theme', 'light')
-      } else if (uiBackendTheme.value === 'dark') {
+      } else if (uiTheme.value === 'dark') {
         document.body.setAttribute('data-backend-theme', 'dark')
       }
     } catch (e) { }
 
     // Apply accent color immediately
     try {
-      const accent = uiAccentColor.value || '#2ea35f'
+      const accent = uiAccent.value || '#2ea35f'
       document.documentElement.style.setProperty('--accent', accent)
       document.documentElement.style.setProperty('--accent-dark', buildDarkerColor(accent))
     } catch (e) { }
   } catch (e) { }
 
-  // Apply backend language immediately for current session
+  // Apply UI language immediately for current session
   try {
-    if (uiBackendLocale.value && uiBackendLocale.value !== 'follow') {
-      locale.value = uiBackendLocale.value as any
-      localStorage.setItem('locale', uiBackendLocale.value)
+    if (uiLocale.value && uiLocale.value !== 'follow') {
+      locale.value = uiLocale.value as any
+      localStorage.setItem('locale', uiLocale.value)
     } else {
       const nav = navigator.language || 'en'
       const resolved = nav.startsWith('zh') ? 'zh-CN' : 'en'
@@ -363,10 +363,10 @@ async function save() {
 
 function reset() {
   if (!window.confirm(t('settings.resetConfirm') as string)) return
-  uiBackendLocale.value = 'follow'
-  uiBackendFont.value = 'sans'
-  uiBackendTheme.value = 'follow'
-  uiAccentColor.value = '#2ea35f'
+  uiLocale.value = 'follow'
+  uiFont.value = 'sans'
+  uiTheme.value = 'follow'
+  uiAccent.value = '#2ea35f'
 }
 </script>
 

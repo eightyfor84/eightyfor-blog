@@ -1,11 +1,12 @@
 <template>
-  <div class="form-row">
+  <div class="form-row" :class="{ 'is-disabled': disabled }">
     <label v-if="label">{{ label }}</label>
     <div class="color-row">
       <input
         type="color"
         class="color-picker"
         :value="modelValue || '#000000'"
+        :disabled="disabled"
         @input="onInput"
       />
       <span class="color-text">{{ modelValue || unsetLabel }}</span>
@@ -31,6 +32,7 @@ const props = defineProps<{
   schema: Record<string, any>
   label?: string
   hint?: string
+  disabled?: boolean
 }>()
 
 const { t } = useI18n()

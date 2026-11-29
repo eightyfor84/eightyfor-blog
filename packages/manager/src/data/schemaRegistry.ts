@@ -8,6 +8,7 @@
  * 全部路径相对仓库根。
  */
 import { collectionsMeta } from '../../../template-astro/src/plugins/collections/meta'
+import { magazineMeta } from '../../../template-astro/src/plugins/magazine/meta'
 import { friendsMeta } from '../../../template-astro/src/plugins/friends/meta'
 import { commentsMeta } from '../../../template-astro/src/plugins/comments/meta'
 import { slidesMeta } from '../../../template-astro/src/plugins/slides/meta'
@@ -31,6 +32,10 @@ export interface SchemaMapping {
   headerFlag?: string
   /** schema 内 x-nav 的 tab（template-settings 的多 tab schema 用） */
   tab?: string
+  /** Optional plugin-owned content file (friends/collections). */
+  contentFile?: string
+  /** Top-level schema keys stored in contentFile. */
+  contentKeys?: string[]
 }
 
 /** 内容类型与文件约定（manager 读写内容的基础契约） */
@@ -68,7 +73,10 @@ export interface PluginMapping {
   contentEditor?: boolean
   /** 跳转入口：在 target schema 的设置页顶部注入「相关插件」链接（→ plugins/<key> 详情） */
   entries?: { target: string; label?: string }[]
-
+  /** Plugin-owned content file (friends/collections), separate from config. */
+  contentFile?: string
+  /** Top-level schema keys stored in contentFile. */
+  contentKeys?: string[]
 }
 
 /**
@@ -130,6 +138,11 @@ const settings: Record<string, SchemaMapping> = {
     format: collectionsMeta.format,
     // 单功能插件：页面开关 = 插件总开关（组内 enabled，PluginSettings 管理）
   },
+  [magazineMeta.schemaId]: {
+    schemaId: magazineMeta.schemaId,
+    filePath: magazineMeta.filePath,
+    format: magazineMeta.format,
+  },
   [friendsMeta.schemaId]: {
     schemaId: friendsMeta.schemaId,
     filePath: friendsMeta.filePath,
@@ -177,6 +190,8 @@ const plugins: Record<string, PluginMapping> = {
     builtin: friendsMeta.builtin,
     storage: friendsMeta.storage,
     contentEditor: friendsMeta.contentEditor,
+    contentFile: 'data/plugins/friends/content.yml',
+    contentKeys: ['cards'],
   },
   comments: {
     key: commentsMeta.key,
@@ -212,6 +227,19 @@ const plugins: Record<string, PluginMapping> = {
     builtin: collectionsMeta.builtin,
     storage: collectionsMeta.storage,
     contentEditor: collectionsMeta.contentEditor,
+    contentFile: 'data/plugins/collections/content.yml',
+    contentKeys: ['collections'],
+  },
+  magazine: {
+    key: magazineMeta.key,
+    schemaId: magazineMeta.schemaId,
+    filePath: magazineMeta.filePath,
+    format: magazineMeta.format,
+    name: magazineMeta.name,
+    description: magazineMeta.description,
+    featureFlag: magazineMeta.featureFlag,
+    builtin: magazineMeta.builtin,
+    storage: magazineMeta.storage,
   },
   readingExperience: {
     key: readingExperienceMeta.key,
@@ -260,7 +288,14 @@ export function getMapping(schemaId: string): SchemaMapping | undefined {
   // 插件 schema（chronicle:search/comments/…）的 mapping 在 plugins 映射里——合并查找，
   // 否则插件详情页（/settings/plugins/<key>）useSchemaForm 拿不到 filePath
   const plugin = Object.values(plugins).find((p) => p.schemaId === schemaId)
-  if (plugin) return { schemaId, filePath: plugin.filePath, format: plugin.format }
+  if (plugin) return {
+    schemaId,
+    filePath: plugin.filePath,
+    format: plugin.format,
+    headerFlag: plugin.featureFlag,
+    contentFile: plugin.contentFile,
+    contentKeys: plugin.contentKeys,
+  }
   return undefined
 }
 

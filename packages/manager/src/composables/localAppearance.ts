@@ -5,15 +5,15 @@
  * current value came from the server.  Manual push/pull are available.
  */
 
-export type BackendTheme = 'follow' | 'light' | 'dark'
-export type BackendFont = 'sans' | 'serif'
+export type UiTheme = 'follow' | 'light' | 'dark'
+export type UiFont = 'sans' | 'serif'
 
 const KEYS = {
-  theme:  'chronicle_local_backend_theme',
-  font:   'chronicle_local_backend_font',
-  accent: 'chronicle_local_backend_accent',
-  locale: 'chronicle_local_backend_locale',
-  synced: 'chronicle_local_appearance_synced',
+  theme:  'chronicle_local_ui_theme',
+  font:   'chronicle_local_ui_font',
+  accent: 'chronicle_local_ui_accent',
+  locale: 'chronicle_local_ui_locale',
+  synced: 'chronicle_local_ui_appearance_synced',
 }
 
 function get(key: string, fallback: string): string {
@@ -23,8 +23,8 @@ function set(key: string, value: string) {
   try { localStorage.setItem(key, value) } catch {}
 }
 
-export const localTheme  = { get: () => get(KEYS.theme, 'follow') as BackendTheme, set: (v: string) => set(KEYS.theme, v) }
-export const localFont   = { get: () => get(KEYS.font, 'sans') as BackendFont, set: (v: string) => set(KEYS.font, v) }
+export const localTheme  = { get: () => get(KEYS.theme, 'follow') as UiTheme, set: (v: string) => set(KEYS.theme, v) }
+export const localFont   = { get: () => get(KEYS.font, 'sans') as UiFont, set: (v: string) => set(KEYS.font, v) }
 export const localAccent = { get: () => get(KEYS.accent, '#2ea35f'), set: (v: string) => set(KEYS.accent, v) }
 export const localLocale = { get: () => get(KEYS.locale, 'follow'), set: (v: string) => set(KEYS.locale, v) }
 

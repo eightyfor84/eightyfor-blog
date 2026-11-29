@@ -1,5 +1,5 @@
 /**
- * Chronicle Aurora — 全局重置（UI 版本）
+ * Chronicle — 全局重置（UI 版本）
  *
  * 与 scripts/reset-site.mjs / reset-cms.mjs / reset-data.mjs 逻辑一致：
  *   1. resetSite()   — 模板设置 → schema 默认（site/profile/friends/collections/background.yml）
@@ -12,6 +12,7 @@
 import { ref } from 'vue'
 import { schemaStore, syncSchemas } from './schemaApi'
 import { writeYaml, writeJson, writeText, deleteDir, deleteFile, mkdir, readDir } from '../data/dataAccess'
+import { buildPostIndexFile } from '@chronicle/shared/src/postIndex'
 import systemSettings from '../../schemas/system-settings.schema.json'
 import { collectionsMeta } from '../../../template-astro/src/plugins/collections/meta'
 import { friendsMeta } from '../../../template-astro/src/plugins/friends/meta'
@@ -28,9 +29,6 @@ const SCHEMAS: Record<string, any> = {
 /** 背景渲染 meta 默认值（与 BackgroundEditorModal.defaultMeta 对齐） */
 const BACKGROUND_META_DEFAULTS: Record<string, any> = {
   mode: 'cover', posX: 50, posY: 50, size: 100, blur: 20,
-  overlayLightColor: '#fefbfb', overlayLightOpacity: 75,
-  overlayDarkColor: '#000000', overlayDarkOpacity: 80,
-  videoAutoplay: true, videoLoop: true, videoPlaybackRate: 1,
   baseColorLight: '', baseColorDark: '',
 }
 
@@ -102,9 +100,34 @@ export function useGlobalReset() {
     for (const id of ['chronicle:profile', friendsMeta.schemaId, collectionsMeta.schemaId]) {
       const sch = SCHEMAS[id]()
       if (!sch) continue
-      const file = id === 'chronicle:profile' ? 'data/profile.yml'
-        : id === friendsMeta.schemaId ? friendsMeta.filePath : collectionsMeta.filePath
+      const meta = id === friendsMeta.schemaId ? friendsMeta : id === collectionsMeta.schemaId ? collectionsMeta : null
+      const file = id === 'chronicle:profile' ? 'data/profile.yml' : meta!.filePath
       const defaults = stripVirtual(buildDefaults(sch), sch)
+      if (id === 'chronicle:profile') {
+        const profile = {
+          kind: 'person',
+          name: String(defaults.name || 'Chronicle'),
+          avatar: '',
+          bio: String(defaults.bio || ''),
+          loc: String(defaults.loc ?? defaults.location ?? ''),
+          link: '',
+          accounts: [],
+          attributes: {},
+          i18n: {},
+        }
+        ok = await writeYaml(file, { profiles: { site: profile } })
+        if (!ok) return false
+        continue
+      }
+      let contentPayload: Record<string, any> = {}
+      if (meta?.contentFile && meta.contentKeys?.length) {
+        for (const key of meta.contentKeys) {
+          if (defaults[key] !== undefined) {
+            contentPayload[key] = defaults[key]
+            delete defaults[key]
+          }
+        }
+      }
       // 数组 schema（collections）→ YAML 全量序列化（applyPayload 对数组顶层无效）；对象 → Document API 保注释
       if (sch.type === 'array') {
         const YAML = await import('yaml')
@@ -113,6 +136,10 @@ export function useGlobalReset() {
         ok = await writeYaml(file, defaults)
       }
       if (!ok) return false
+      if (meta?.contentFile && Object.keys(contentPayload).length > 0) {
+        ok = await writeYaml(meta.contentFile, contentPayload)
+        if (!ok) return false
+      }
     }
 
     // background.yml：背景 meta 重置（含 baseColorLight/Dark）
@@ -123,8 +150,8 @@ export function useGlobalReset() {
   /** ② 重置 CMS 配置 */
   async function resetCms(): Promise<boolean> {
     const defaults = buildDefaults(systemSettings as any) as Record<string, any>
-    // backendBackgroundMeta 保持默认 meta 结构
-    defaults.backendBackgroundMeta = {
+    // uiBackgroundMeta 保持默认 meta 结构
+    defaults.uiBackgroundMeta = {
       mode: 'cover', posX: 50, posY: 50, size: 100, blur: 0,
       overlayLightColor: '#000000', overlayLightOpacity: 0,
       overlayDarkColor: '#000000', overlayDarkOpacity: 0,
@@ -135,7 +162,7 @@ export function useGlobalReset() {
 
   /** ③ 清空 data/ 内容（含文章），重建骨架 */
   async function resetData(): Promise<boolean> {
-    const dirs = ['data/posts', 'data/comments', 'data/comments-pending', 'data/assets', 'data/avatar', 'data/branding', 'data/__about__']
+    const dirs = ['data/posts', 'data/comments', 'data/comments-pending', 'data/assets', 'data/avatar', 'data/branding', 'data/pages']
     for (const d of dirs) {
       try { await deleteDir(d) } catch { /* ignore */ }
     }
@@ -153,7 +180,7 @@ export function useGlobalReset() {
     try { await mkdir('data/posts') } catch { /* ignore */ }
     try { await mkdir('data/comments') } catch { /* ignore */ }
     try { await mkdir('data/comments-pending') } catch { /* ignore */ }
-    await writeText('data/posts/index.json', '{}\n')
+    await writeText('data/posts/index.json', JSON.stringify(buildPostIndexFile([]), null, 2) + '\n')
     return true
   }
 

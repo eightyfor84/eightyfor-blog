@@ -7,11 +7,11 @@
             <div class="sidebar-source-switch">
                 <button type="button" class="sidebar-items"
                     :class="{ active: fileSource === 'assets' }" @click="fileSource = 'assets'; loadFiles()">
-                    <span class="icon-svg" v-html="Icons.archive"></span> Assets
+                    <span class="icon-svg" v-html="Icons.archive"></span> {{ $t('filePicker.assets') }}
                 </button>
                 <button type="button" class="sidebar-items"
                     :class="{ active: fileSource === 'post' }" @click="fileSource = 'post'; loadFiles()">
-                    <span class="icon-svg" v-html="Icons.folder"></span> Post
+                    <span class="icon-svg" v-html="Icons.folder"></span> {{ $t('filePicker.attached') }}
                 </button>
             </div>
             <!-- Post picker (only when post source selected) -->
@@ -36,8 +36,8 @@
                 <!-- Narrow screen controls: source + post + category -->
                 <div class="toolbar-narrow-controls">
                     <select v-model="fileSource" class="category-select source-select" @change="loadFiles()">
-                        <option value="assets">Assets</option>
-                        <option value="post">Post</option>
+                        <option value="assets">{{ $t('filePicker.assets') }}</option>
+                        <option value="post">{{ $t('filePicker.attached') }}</option>
                     </select>
                     <PostIdPicker v-if="fileSource === 'post'" v-model="selectedPostId"
                         :placeholder="$t('postPicker.openAriaLabel') || 'Select post'" class="narrow-post-picker" />
@@ -620,10 +620,7 @@ onUnmounted(() => {
     letter-spacing: 0.6px;
 }
 
-.sidebar :deep(.sidebar-items) {
-    font-size: 0.95rem;
-    padding: 0.55rem 0.9rem;
-}
+
 
 .sidebar-source-switch {
     display: flex;
@@ -637,8 +634,8 @@ onUnmounted(() => {
 }
 
 .sidebar-source-switch .icon-svg, .sidebar-source-switch :deep(svg){
-    width: 18px;
-    height: 18px;
+    width: 1rem;
+    height: 1rem;
 }
 
 /* ── Container ─────────────────────────────────────────────────────── */

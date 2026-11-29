@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import TitleBar from './components/TitleBar.vue'
 import ManagerLayout from './components/ManagerLayout.vue'
+import BackgroundStudioHost from './components/BackgroundStudioHost.vue'
 import { registerToastEmitter } from './composables/useNotificationCenter'
 import useToast from './composables/useToast'
 
@@ -36,6 +37,8 @@ onMounted(() => {
     <main v-else class="main-content no-nav">
       <RouterView />
     </main>
+
+    <BackgroundStudioHost />
   </div>
 </template>
 

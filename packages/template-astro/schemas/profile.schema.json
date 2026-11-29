@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "chronicle:profile",
   "title": {
-    "en": "About & Profile",
-    "zh-CN": "关于页与个人资料"
+    "en": "Profiles",
+    "zh-CN": "档案"
   },
   "x-lang": "en",
-  "x-version": "2.0.2",
+  "x-version": "2.2.0",
   "x-migrations": [],
   "type": "object",
   "x-nav": {
@@ -14,89 +14,67 @@
     "tabs": {
       "": {
         "label": {
-          "en": "About & Profile",
-          "zh-CN": "关于页与个人资料"
+          "en": "Profiles",
+          "zh-CN": "档案"
         },
         "icon": "user",
-        "order": 6
+        "order": 4
       }
     }
   },
   "x-groups": {
-    "about": {
-      "title": {
-        "en": "About Page",
-        "zh-CN": "关于页"
-      },
-      "order": 1,
-      "toggle": "aboutPage"
-    },
     "profile": {
       "title": {
-        "en": "Profile Card",
-        "zh-CN": "个人名片"
+        "en": "Profile",
+        "zh-CN": "Profile"
       },
-      "order": 2
+      "order": 1
     }
   },
   "required": [
+    "kind",
     "name"
   ],
   "properties": {
-    "aboutPage": {
-      "type": "boolean",
-      "default": true,
-      "x-widget": "toggle",
-      "x-site-flag": true,
-      "x-group": "about",
-      "x-order": 0,
-      "title": {
-        "en": "About Page",
-        "zh-CN": "关于页面"
-      },
-      "description": {
-        "en": "Enable the about page on the frontend.",
-        "zh-CN": "在前台启用关于页面。"
-      }
-    },
-    "$about_edit": {
-      "type": "null",
-      "x-group": "about",
-      "x-chronicle-class": "about-editor",
+    "kind": {
+      "type": "string",
+      "enum": [
+        "person",
+        "project"
+      ],
+      "default": "person",
+      "x-widget": "select",
+      "x-group": "profile",
       "x-order": 1,
       "title": {
-        "en": "About Content",
-        "zh-CN": "关于页正文"
+        "en": "Kind",
+        "zh-CN": "类型"
       },
-      "description": {
-        "en": "Edit the about page markdown content in a new window.",
-        "zh-CN": "在新窗口中编辑关于页 Markdown 正文。"
-      }
-    },
-    "showProfileCard": {
-      "type": "boolean",
-      "default": false,
-      "x-widget": "toggle",
-      "x-group": "about",
-      "x-order": 2,
-      "title": {
-        "en": "Show Profile Card",
-        "zh-CN": "显示个人名片"
-      },
-      "description": {
-        "en": "Display the profile card above the about page content.",
-        "zh-CN": "在关于页正文上方显示个人资料名片。"
-      }
+      "x-options": [
+        {
+          "value": "person",
+          "label": {
+            "en": "Person",
+            "zh-CN": "个人"
+          }
+        },
+        {
+          "value": "project",
+          "label": {
+            "en": "Project",
+            "zh-CN": "项目"
+          }
+        }
+      ]
     },
     "name": {
       "type": "string",
-      "default": "Chronicle Aurora",
+      "default": "Chronicle",
       "minLength": 1,
       "maxLength": 60,
       "x-widget": "input",
       "x-group": "profile",
-      "x-order": 1,
-      "x-required": true,
+      "x-order": 2,
       "title": {
         "en": "Name",
         "zh-CN": "名称"
@@ -105,11 +83,9 @@
     "avatar": {
       "type": "string",
       "x-widget": "image-picker",
-      "x-picker-only": true,
-      "x-persist": false,
       "x-target-dir": "data/avatar",
       "x-group": "profile",
-      "x-order": 2,
+      "x-order": 3,
       "title": {
         "en": "Avatar",
         "zh-CN": "头像"
@@ -120,66 +96,100 @@
       "maxLength": 300,
       "x-widget": "textarea",
       "x-group": "profile",
-      "x-order": 3,
+      "x-order": 4,
       "title": {
         "en": "Bio",
         "zh-CN": "简介"
       },
       "default": ""
     },
-    "location": {
+    "loc": {
       "type": "string",
       "maxLength": 100,
       "x-widget": "input",
       "x-group": "profile",
-      "x-order": 4,
-      "x-advanced": true,
+      "x-order": 5,
       "title": {
-        "en": "Location",
-        "zh-CN": "位置"
+        "en": "Location (optional)",
+        "zh-CN": "位置（可选）"
       },
       "default": ""
     },
-    "links": {
+    "link": {
+      "type": "string",
+      "format": "uri",
+      "x-widget": "input",
+      "x-group": "profile",
+      "x-order": 6,
+      "title": {
+        "en": "Link",
+        "zh-CN": "链接"
+      },
+      "default": ""
+    },
+    "accounts": {
       "type": "array",
       "x-widget": "link-list",
       "x-group": "profile",
-      "x-order": 5,
+      "x-order": 7,
+      "default": [],
       "items": {
         "type": "object",
-        "required": [
-          "label",
-          "url"
-        ],
         "properties": {
-          "label": {
+          "platform": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 30,
             "x-widget": "input",
             "x-order": 1,
             "title": {
-              "en": "Label",
-              "zh-CN": "标签"
+              "en": "Platform",
+              "zh-CN": "平台"
+            }
+          },
+          "handle": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 2,
+            "title": {
+              "en": "Handle",
+              "zh-CN": "账号"
             }
           },
           "url": {
             "type": "string",
             "format": "uri",
             "x-widget": "input",
-            "x-order": 2,
+            "x-order": 3,
             "title": {
               "en": "URL",
-              "zh": "地址"
+              "zh-CN": "URL"
             }
           }
         }
       },
       "title": {
-        "en": "Links",
-        "zh-CN": "链接"
-      },
-      "default": []
+        "en": "Accounts",
+        "zh-CN": "账号"
+      }
+    },
+    "attributes": {
+      "type": "object",
+      "default": {},
+      "x-group": "profile",
+      "x-order": 9,
+      "title": {
+        "en": "Attributes",
+        "zh-CN": "扩展属性"
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "default": {},
+      "x-group": "profile",
+      "x-order": 10,
+      "title": {
+        "en": "Translations",
+        "zh-CN": "翻译"
+      }
     }
   }
 }

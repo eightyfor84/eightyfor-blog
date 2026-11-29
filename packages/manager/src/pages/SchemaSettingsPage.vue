@@ -101,13 +101,13 @@ const {
 } = useSchemaForm(props.schemaId)
 
 const pageTitle = computed(() => {
-  return resolveLocale(schema.value?.title, props.schemaId)
+  return resolveLocale(schema.value?.['x-title'] ?? schema.value?.title, props.schemaId)
 })
 
 const isDisabled = computed(() => !!headerFlagName.value && !headerFlagEnabled.value)
 
 const pageHint = computed(() => {
-  return resolveLocale(schema.value?.description, '')
+  return resolveLocale(schema.value?.['x-description'] ?? schema.value?.description, '')
 })
 
 async function handleSave() {

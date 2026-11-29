@@ -1,5 +1,5 @@
 <template>
-  <div class="form-row">
+  <div class="form-row" :class="{ 'is-disabled': disabled }">
     <label v-if="label">{{ label }}</label>
     <div class="range-row">
       <input
@@ -8,6 +8,7 @@
         :max="range.max"
         :step="range.step"
         :value="modelValue"
+        :disabled="disabled"
         @input="onInput"
       />
       <span class="range-value">{{ modelValue }}</span>
@@ -24,6 +25,7 @@ const props = defineProps<{
   schema: Record<string, any>
   label?: string
   hint?: string
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
