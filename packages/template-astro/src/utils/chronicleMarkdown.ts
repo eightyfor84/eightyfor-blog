@@ -9,7 +9,7 @@
  */
 
 import MarkdownIt from 'markdown-it';
-import { withBase } from './basePath';
+import { BASE_PATH, withBase } from './basePath';
 import { isResponsiveRaster, responsiveSrcset } from './responsiveImage';
 import markdownItFootnote from 'markdown-it-footnote';
 import hljs from 'highlight.js';
@@ -82,6 +82,14 @@ function relativeAssetBase(): string {
 
 let _currentLocale = 'en'
 export function setRenderLocale(locale: string) { _currentLocale = locale }
+
+/** Prefix a site-root URL once, leaving external and relative URLs alone. */
+function withSiteBase(src: string): string {
+  if (!src.startsWith('/') || src.startsWith('//')) return src
+  const base = BASE_PATH.replace(/\/+$/, '')
+  if (!base || src === base || src.startsWith(`${base}/`)) return src
+  return `${base}${src}`
+}
 
 /** Resolve asset://<file> → /assets/<file> */
 export function resolveAssetUrl(file: string): string {
@@ -753,6 +761,10 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
       </div>
     </div>`;
   }
+  // Raw HTML images (`<img src="/assets/...">`) skip normalizeLink(), so add
+  // the deploy base here as well. Markdown images are already prefixed; guard
+  // against prefixing them twice.
+  src = withSiteBase(src);
   const captionHtml = (title && title.trim()) ? `<div class="md-image-caption">${escapeAttr(title.trim())}</div>` : '';
   const cssDim = (v: string) => v ? v.includes('%') ? v : v + 'px' : '';
 
