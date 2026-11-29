@@ -1,8 +1,9 @@
-﻿---
+---
 title: About
-type: article
-visibility: visible
+date: 2026-06-13
+status: published
+kind: about
 ---
 
-Welcome to my Chronicle blog. Edit this page in the CMS under **Pages**.
 
+完蛋了，copilot把我开盒了

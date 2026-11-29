@@ -1,11 +1,12 @@
-profiles:
-  site:
-    kind: person
-    name: Chronicle
-    avatar: ""
-    bio: ""
-    loc: ""
-    link: ""
-    accounts: []
-    attributes: {}
-    i18n: {}
+$about_edit: ""
+showProfileCard: true
+name: Vincent Chen
+bio: 苦涩信管男大，地球ol休闲玩家
+location: Tsinghua University
+links:
+  - label: Github
+    url: https://github.com/vanvanhasnophi/chronicle-aurora
+  - label: Bilibili
+    url: https://space.bilibili.com/441276248
+  - label: Email
+    url: mailto:j13811593@163.com
