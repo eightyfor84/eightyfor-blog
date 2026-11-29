@@ -1,10 +1,11 @@
 // ── 插件注册表（构建期静态收集）────────────────────────────
 // 主板路由壳经 getPluginPage / getPluginSlots 查表渲染。
 // 注册发生在 src/plugins/index.ts（静态 import 各插件 manifest）。
-import type { PluginManifest, PluginSlotContribution, PluginChangeInterpreter, ChangedFile, ActivityItem, ChangeInterpreterCtx, PluginPostTypeContribution, PluginPostAction, PluginPostContext, PluginTocContext } from './types';
+import type { PluginManifest, PluginSlotContribution, PluginChangeInterpreter, ChangedFile, ActivityItem, ChangeInterpreterCtx, PluginPostTypeContribution, PluginPostAction, PluginPostContext, PluginTocContext, PluginPageContribution } from './types';
 export type { PluginManifest, ActivityItem, ChangedFile, ChangeInterpreterCtx, PluginPostTypeContribution } from './types';
 import type { DataSource } from '../data/types';
 import { registerDataHooks } from '../data/pluginHooks';
+import { claimPluginRoute } from '@chronicle/shared/src/pluginRoutes';
 
 /** 槽位门控评估上下文（主板页面传入；不传 = 不过滤，全量返回） */
 export interface SlotGateCtx {
@@ -22,6 +23,9 @@ const providedCapabilities = new Set<string>();
  *  唯一语义：置底（bottom）必须唯一——同一 slot 的 bottom 只允许一个组件；
  *  置顶（top）允许多组件（append 排列，不校验）。容器本身（slot 存在与否）由主板决定 */
 const uniqueSlots = new Map<string, string>();
+
+/** 页面路由唯一性：route → 插件 id（重复/保留路由 → 构建期报错） */
+const claimedPageRoutes = new Map<string, string>();
 
 export function registerPlugin(manifest: PluginManifest): void {
   if (registry.has(manifest.id)) {
@@ -43,6 +47,15 @@ export function registerPlugin(manifest: PluginManifest): void {
       );
     }
     uniqueSlots.set(key, manifest.id);
+  }
+  // 页面路由断言：一个路由只属于一个插件，且不得覆盖核心路由
+  for (const contribution of Object.values(manifest.pages ?? {})) {
+    claimPluginRoute(contribution.route, manifest.id, claimedPageRoutes);
+    if (contribution.nested && !contribution.nested.component) {
+      throw new Error(
+        `[plugins] ${manifest.id} declares nested pages for route "${contribution.route}" without a component`,
+      );
+    }
   }
   registry.set(manifest.id, manifest);
   for (const cap of manifest.provides ?? []) providedCapabilities.add(cap);
@@ -73,8 +86,8 @@ export function getPluginPage(clusterId: string, pageKey: string): any {
 }
 
 /** 全部插件注册的页面（动态壳 getStaticPaths 用）：route → 页面体 + 门控 */
-export function getAllPluginPages(): { route: string; clusterId: string; pageKey: string; component: any; when?: { featureFlag?: string } }[] {
-  const out: { route: string; clusterId: string; pageKey: string; component: any; when?: { featureFlag?: string } }[] = [];
+export function getAllPluginPages(): { route: string; clusterId: string; pageKey: string; component: any; when?: PluginPageContribution['when'] }[] {
+  const out: { route: string; clusterId: string; pageKey: string; component: any; when?: PluginPageContribution['when'] }[] = [];
   for (const plugin of registry.values()) {
     for (const [pageKey, contrib] of Object.entries(plugin.pages ?? {})) {
       out.push({
@@ -87,6 +100,55 @@ export function getAllPluginPages(): { route: string; clusterId: string; pageKey
     }
   }
   return out;
+}
+
+/** 全部插件的嵌套页（/<lang>/<route>/<slug>/）——主板嵌套壳 getStaticPaths 用 */
+export interface PluginNestedPage {
+  route: string;
+  slug: string;
+  clusterId: string;
+  pageKey: string;
+  component: any;
+  when?: PluginPageContribution['when'];
+}
+
+export function getAllPluginNestedPages(): PluginNestedPage[] {
+  const out: PluginNestedPage[] = [];
+  for (const plugin of registry.values()) {
+    for (const [pageKey, contribution] of Object.entries(plugin.pages ?? {})) {
+      if (!contribution.nested) continue;
+      const seen = new Set<string>();
+      for (const entry of contribution.nested.subroutes()) {
+        const slug = String(entry?.slug ?? '').trim();
+        if (!slug) continue;
+        if (seen.has(slug)) {
+          throw new Error(
+            `[plugins] ${plugin.id} declares nested slug "${slug}" twice for route "${contribution.route}"`,
+          );
+        }
+        seen.add(slug);
+        out.push({
+          route: contribution.route,
+          slug,
+          clusterId: plugin.id,
+          pageKey,
+          component: contribution.nested.component,
+          when: contribution.when,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** 嵌套页查找（主板嵌套壳渲染用） */
+export function getPluginNestedPageByRoute(route: string, slug: string): PluginNestedPage | undefined {
+  return getAllPluginNestedPages().find((page) => page.route === route && page.slug === slug);
+}
+
+/** 页面级门控（featureFlag / capability）——壳的 getStaticPaths 与页面渲染共用 */
+export function passesPluginGate(when: PluginPageContribution['when'], ctx?: SlotGateCtx): boolean {
+  return passesWhen(when, ctx);
 }
 
 /** 按路由段取页面体（动态壳渲染用） */
@@ -103,31 +165,35 @@ export function getPluginPageByRoute(route: string): { component: any; when?: { 
  *  position：可选按位置过滤（'top' | 'bottom'）——top 允许多组件（append 排列），
  *  bottom 唯一（见 getPluginSlot） */
 export function getPluginSlots(slot: string, ctx?: SlotGateCtx, position?: 'top' | 'bottom'): any[] {
-  const out: any[] = [];
+  const out: { component: any; order: number; index: number }[] = [];
   for (const plugin of registry.values()) {
     for (const s of plugin.slots ?? []) {
       if (s.slot === slot &&
           (position === undefined || (s.position ?? 'top') === position) &&
           passesWhen(s.when, ctx)) {
-        out.push(s.component);
+        out.push({ component: s.component, order: s.order ?? 50, index: out.length });
       }
     }
   }
-  return out;
+  // Stable: explicit order first, registration order as the tie-breaker.
+  out.sort((a, b) => a.order - b.order || a.index - b.index);
+  return out.map((entry) => entry.component);
 }
 
 /** 取某槽位的唯一贡献组件（主板槽渲染用；未注册或门控不过 → undefined）。
  *  position 缺省取置顶（兼容旧槽位语义）——bottom 唯一槽位（如 post-end-of-article
  *  置底）注册时已强制唯一（重复注册构建期报错），这里直接返回该组件 */
 export function getPluginSlot(slot: string, ctx?: SlotGateCtx, position: 'top' | 'bottom' = 'top'): any {
+  const matches: { component: any; order: number; index: number }[] = [];
   for (const plugin of registry.values()) {
     for (const s of plugin.slots ?? []) {
       if (s.slot === slot && (s.position ?? 'top') === position && passesWhen(s.when, ctx)) {
-        return s.component;
+        matches.push({ component: s.component, order: s.order ?? 50, index: matches.length });
       }
     }
   }
-  return undefined;
+  matches.sort((a, b) => a.order - b.order || a.index - b.index);
+  return matches[0]?.component;
 }
 
 /**
@@ -172,7 +238,7 @@ export function getPluginPostActions(ctx?: PluginPostContext): PluginPostAction[
       out.push(action);
     }
   }
-  return out;
+  return out.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
 /** TOC provider from the first registered plugin that declares one. */
@@ -197,11 +263,13 @@ export function getPluginPostBodyClass(ctx?: PluginPostContext): string {
   return [...classes].join(' ');
 }
 
-export function getPluginCritical(pageType: string): string {
+export function getPluginCritical(pageType: string, ctx?: SlotGateCtx): string {
   let out = '';
   for (const plugin of registry.values()) {
     const css = plugin.critical?.[pageType];
-    if (css) out += css + '\n';
+    // Capability/feature gated critical: a plugin may ship CSS that only makes
+    // sense when its data source is available (e.g. magazine collection nav).
+    if (css && passesWhen(plugin.criticalWhen, ctx)) out += css + '\n';
   }
   return out;
 }

@@ -1,5 +1,5 @@
 ---
-import './styles/friends.css';
+import stylesUrl from './styles/friends.css?url';
 import Layout from "../../layouts/Layout.astro";
 import friendsCritical from "./styles/critical.css?raw";
 import { getTranslation, getLocale } from "../../utils/i18n";
@@ -20,14 +20,15 @@ type FriendCard = {
   name: string;
   avatar: string;
   intro: string;
-  homeUrl: string;
+  link: string;
   storyPostId: string;
+  featured: boolean;
 };
 
 function normalizeFriendCards(input: any): FriendCard[] {
   const source = Array.isArray(input) ? input : [];
   const normalized = source
-    .map((item) => ({
+    .map((item, index) => ({
       style:
         item?.style === "left-sm" ||
         item?.style === "left-lg" ||
@@ -37,19 +38,27 @@ function normalizeFriendCards(input: any): FriendCard[] {
       name: String(item?.name || "").trim(),
       avatar: String(item?.avatar || "").trim(),
       intro: String(item?.intro || "").trim(),
-      homeUrl: String(item?.homeUrl || "").trim(),
+      link: String(item?.link || "").trim(),
       storyPostId: String(item?.storyPostId || "").trim(),
+      featured: item?.featured === true,
+      visible: item?.visible !== false,
+      sortIndex: index,
     }))
     .filter(
       (item) =>
-        item.name ||
-        item.avatar ||
-        item.intro ||
-        item.homeUrl ||
-        item.storyPostId,
-    );
+        item.visible &&
+        (item.name ||
+          item.avatar ||
+          item.intro ||
+          item.link ||
+          item.storyPostId),
+    )
+    .sort((a, b) => {
+      if (a.featured !== b.featured) return a.featured ? -1 : 1
+      return a.sortIndex - b.sortIndex
+    });
 
-  return normalized.length > 0 ? normalized : [];
+  return normalized.map(({ sortIndex, visible, ...card }) => card);
 }
 
 // Normalize cards and apply global style override when provided by settings
@@ -77,9 +86,12 @@ const metaDescription =
     : "Browse Chronicle friends, external sites, and related stories.";
 ---
 
+<link rel="stylesheet" href={stylesUrl} />
+
 <Layout
   title={t("friends.title")}
   settings={settings}
+  locale={locale}
   meta={{ description: metaDescription }}
 >
   <Fragment slot="head"><style is:inline set:html={friendsCritical} /></Fragment>
@@ -98,8 +110,8 @@ const metaDescription =
           const hasAvatar = Boolean(card.avatar);
           return (
             <article
-              class={`friend-card mtl-surface interactive interactive--hl interactive--motion friend-card--${card.style}`}
-              onclick={`if(!event.target.closest('.friend-card__story')){const h='${String(card.homeUrl || "").replace(/'/g, "\\'")}'; if(h) window.open(h,'_blank');}`}
+              class={`friend-card mtl-surface interactive interactive--hl interactive--motion friend-card--${card.style}${card.featured ? " friend-card--featured" : ""}`}
+              onclick={`if(!event.target.closest('.friend-card__story')){const h='${String(card.link || "").replace(/'/g, "\\'")}'; if(h) window.open(h,'_blank');}`}
             >
               <div
                 class:list={[

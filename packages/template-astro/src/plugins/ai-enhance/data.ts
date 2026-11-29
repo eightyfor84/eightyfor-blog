@@ -29,13 +29,38 @@ function readSummaries(): Record<string, SummaryEntry> {
   }
 }
 
+/**
+ * AI-owned post metadata: cached summaries plus translation status.
+ *
+ * Translation files declare `lang`, `aiTranslated` and `sourceHash`; the index
+ * folds them into `lang` / `translations` / `staleTranslations` on the post.
+ * Both are exposed here (instead of in core) because they only matter to the AI
+ * workflow and the badge it renders.
+ */
 function enrichPost(post: PostMeta): Partial<PostMeta> | void {
   const entry = readSummaries()[post.id] as SummaryEntry | LocaleSummaries | undefined;
-  if (!entry || typeof entry !== 'object') return;
-  // Legacy single-summary cache: treat it as the default locale fallback.
-  const summaries: LocaleSummaries = 'summary' in entry ? { en: entry as SummaryEntry } : (entry as LocaleSummaries);
-  if (!Object.values(summaries).some((item) => item?.summary)) return;
-  const extensions = { ...(post.extensions || {}), ai: { summaries } };
+  const summaries: LocaleSummaries = entry && typeof entry === 'object'
+    ? ('summary' in entry ? { en: entry as SummaryEntry } : (entry as LocaleSummaries))
+    : {};
+  const hasSummaries = Object.values(summaries).some((item) => item?.summary);
+
+  const translations = Array.isArray(post.translations) ? post.translations : [];
+  const stale = Array.isArray((post as any).staleTranslations)
+    ? (post as any).staleTranslations as string[]
+    : (post.staleTranslation ? [String(post.lang || '')].filter(Boolean) : []);
+  const translation = {
+    lang: post.lang || null,
+    translations,
+    stale,
+  };
+
+  if (!hasSummaries && translations.length === 0 && !post.lang) return;
+  const extensions = { ...(post.extensions || {}) };
+  extensions.ai = {
+    ...(extensions.ai as Record<string, unknown> || {}),
+    ...(hasSummaries ? { summaries } : {}),
+    translation,
+  };
   return { extensions };
 }
 

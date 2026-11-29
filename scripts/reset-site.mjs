@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Chronicle Aurora — 重置模板设置（全局重置 ①）
+ * Chronicle — 重置模板设置（全局重置 ①）
  *
  * 将 data/ 下的模板设置文件重置为各 schema 的 default 值（即「我们目前的配置」）：
  *   - data/site.yml          ← homepage + appearance 默认树 + post-page 的 post 子树
  *   - data/profile.yml       ← profile 默认
- *   - data/friends.yml       ← friends 默认（友链卡片清空）
- *   - data/collections.yml   ← collections 默认（合集清空、文章内合集导航回默认）
+ *   - data/plugins/friends/config.yml + content.yml
+ *   - data/plugins/collections/config.yml + content.yml
  *   - data/background/background.yml ← 背景 meta 默认（含 baseColorLight/Dark）
  *
  * schema 位置与 manager 的模板清单（packages/manager/src/data/schemaRegistry.ts）一致：
@@ -35,8 +35,18 @@ const POST_PAGE_SCHEMA = 'packages/template-astro/schemas/post-page.schema.json'
 // 独立文件 schema
 const FILE_SCHEMAS = [
   { schemaPath: 'packages/template-astro/schemas/profile.schema.json', file: 'data/profile.yml' },
-  { schemaPath: 'packages/template-astro/src/plugins/friends/schema.json', file: 'data/friends.yml' },
-  { schemaPath: 'packages/template-astro/src/plugins/collections/schema.json', file: 'data/collections.yml' },
+  {
+    schemaPath: 'packages/template-astro/src/plugins/friends/schema.json',
+    file: 'data/plugins/friends/config.yml',
+    contentFile: 'data/plugins/friends/content.yml',
+    contentKeys: ['cards'],
+  },
+  {
+    schemaPath: 'packages/template-astro/src/plugins/collections/schema.json',
+    file: 'data/plugins/collections/config.yml',
+    contentFile: 'data/plugins/collections/content.yml',
+    contentKeys: ['collections'],
+  },
 ]
 
 function resolveRepoPath(rel) { return path.join(REPO_ROOT, rel) }
@@ -57,7 +67,10 @@ function applyPayload(doc, payload, prefix = []) {
   for (const [k, v] of Object.entries(payload || {})) {
     const p = [...prefix, k]
     if (v && typeof v === 'object' && !Array.isArray(v)) {
-      if (doc.getIn(p) === undefined || doc.getIn(p) === null) doc.setIn(p, {})
+      const existing = doc.getIn(p)
+      if (existing === undefined || existing === null || typeof existing !== 'object' || Array.isArray(existing)) {
+        doc.setIn(p, doc.createNode({}))
+      }
       applyPayload(doc, v, p)
     } else {
       doc.setIn(p, v)
@@ -122,21 +135,62 @@ async function main() {
   log('data/site.yml 已重置' + (DRY_RUN ? '（dry-run）' : ''))
 
   // ── 2. profile / friends / collections ──
-  for (const { schemaPath, file } of FILE_SCHEMAS) {
+  for (const { schemaPath, file, contentFile, contentKeys } of FILE_SCHEMAS) {
     const sch = readSchema(schemaPath)
     const existing = readText(file)
 
-    // 顶层数组 schema（collections 老格式）→ 整体替换
+    // 顶层数组 schema → 整体替换
     if (sch.type === 'array') {
       writeArrayFile(file, sch, existing)
       continue
     }
 
     const defaults = stripVirtual(buildSchemaDefaults(sch), sch)
+    if (file === 'data/profile.yml') {
+      const profile = {
+        kind: 'person',
+        name: String(defaults.name || 'Chronicle'),
+        avatar: '',
+        bio: String(defaults.bio || ''),
+        loc: String(defaults.loc ?? defaults.location ?? ''),
+        link: '',
+        accounts: [],
+        attributes: {},
+        i18n: {},
+      }
+      if (!DRY_RUN) writeText(file, YAML.stringify({ profiles: { site: profile } }, { lineWidth: -1 }))
+      log(file + ' 已重置' + (DRY_RUN ? '（dry-run）' : ''))
+      continue
+    }
+    let contentPayload = {}
+    if (contentFile && contentKeys?.length) {
+      for (const key of contentKeys) {
+        if (defaults[key] !== undefined) {
+          contentPayload[key] = defaults[key]
+          delete defaults[key]
+        }
+      }
+    }
+    // Keep the plugin's enable flag when resetting its schema data.
+    if (existing && defaults.enabled === undefined) {
+      try {
+        const old = YAML.parse(existing) || {}
+        if (old.enabled !== undefined) defaults.enabled = old.enabled
+      } catch { /* ignore */ }
+    }
     const doc = existing ? YAML.parseDocument(existing, { keepSourceTokens: true }) : new YAML.Document()
     applyPayload(doc, defaults)
     if (!DRY_RUN) writeText(file, doc.toString({ lineWidth: -1 }))
     log(file + ' 已重置' + (DRY_RUN ? '（dry-run）' : ''))
+    if (contentFile && Object.keys(contentPayload).length > 0) {
+      const contentExisting = readText(contentFile)
+      const contentDoc = contentExisting
+        ? YAML.parseDocument(contentExisting, { keepSourceTokens: true })
+        : new YAML.Document()
+      applyPayload(contentDoc, contentPayload)
+      if (!DRY_RUN) writeText(contentFile, contentDoc.toString({ lineWidth: -1 }))
+      log(contentFile + ' 已重置' + (DRY_RUN ? '（dry-run）' : ''))
+    }
   }
 
   // ── 3. background.yml：背景 meta 重置（含 baseColorLight/Dark）──

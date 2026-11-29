@@ -1,4 +1,5 @@
 import { buildLocalizedPath } from './routeLocale';
+import { SUMMARY_MAX_LEN } from '@chronicle/shared/src/utils/summary';
 
 /** Strip HTML/entities from a post summary for the recent-posts card. */
 export function toPlainText(input: unknown): string {
@@ -18,7 +19,9 @@ export function pickSummary(post: any, t: (key: string) => string): string {
   const raw = post?.summary || post?.excerpt || post?.description || post?.content || post?.html || '';
   const text = toPlainText(raw);
   if (!text) return t('home.noSummary');
-  return text.slice(0, 140) + (text.length > 140 ? '…' : '');
+  // The card clamps to two lines visually; keep the data near the first
+  // paragraph's character budget.
+  return text.slice(0, SUMMARY_MAX_LEN) + (text.length > SUMMARY_MAX_LEN ? '…' : '');
 }
 
 export function normalizeTag(tag: unknown): string {
@@ -31,6 +34,18 @@ export function normalizeTag(tag: unknown): string {
 export function isFeaturedTag(tag: unknown): boolean {
   const normalized = normalizeTag(tag);
   return normalized === 'featured' || normalized === '精选';
+}
+
+/**
+ * Featured flag for a post.
+ *
+ * `featured: true` is the source of truth (the index and local-fs adapter fold
+ * the legacy featured/精选 tag into it); the tag check stays for legacy data
+ * that has not been reindexed yet.
+ */
+export function isFeaturedPost(post: any): boolean {
+  if (post?.featured === true) return true;
+  return Array.isArray(post?.tags) && post.tags.some(isFeaturedTag);
 }
 
 export function canonicalTag(tag: unknown): string {

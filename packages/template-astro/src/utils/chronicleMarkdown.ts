@@ -10,6 +10,7 @@
 
 import MarkdownIt from 'markdown-it';
 import { withBase } from './basePath';
+import { isResponsiveRaster, responsiveSrcset } from './responsiveImage';
 import markdownItFootnote from 'markdown-it-footnote';
 import hljs from 'highlight.js';
 import katex from 'katex';
@@ -52,7 +53,7 @@ const md = new MarkdownIt({
 // into literal text whenever normalizeLink could not make it absolute (no post
 // id yet → unsaved / new document).
 const HAS_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
-const SAFE_SCHEME = /^(?:https?:|file:|mailto:|tel:|sms:|asset:|post:)/i;
+const SAFE_SCHEME = /^(?:https?:|file:|mailto:|tel:|sms:|asset:|post:|page:)/i;
 md.validateLink = (url: string) => {
   const u = String(url).trim();
   if (!HAS_SCHEME.test(u)) return true;   // relative path, /root, #anchor, ?query
@@ -66,7 +67,18 @@ md.validateLink = (url: string) => {
 //   <file>          → /post/<id>/<file>        private post asset (relative path)
 // Non-ASCII filenames are encoded via encodeURI.
 let _currentPostId = ''
-export function setRenderPostId(id: string) { _currentPostId = id }
+/** Explicit base for relative asset URLs (pages live under /data/pages/<id>). */
+let _relativeBase = ''
+export function setRenderPostId(id: string) { _currentPostId = id; _relativeBase = '' }
+/** Point relative asset URLs at a document's own directory (pages). */
+export function setRelativeAssetBase(base: string) { _relativeBase = base }
+
+/** Base URL for relative references in the document being rendered. */
+function relativeAssetBase(): string {
+  if (_relativeBase) return _relativeBase
+  if (_currentPostId === '__about__') return '/about'
+  return _currentPostId ? `/post_attachment/${_currentPostId}` : ''
+}
 
 let _currentLocale = 'en'
 export function setRenderLocale(locale: string) { _currentLocale = locale }
@@ -81,6 +93,12 @@ export function resolvePostUrl(slug: string): string {
   return withBase('/' + _currentLocale + '/post/' + encodeURI(slug))
 }
 
+/** Resolve page://<slug> → /{lang}/p/<slug> */
+export function resolvePageUrl(slug: string): string {
+  const clean = String(slug || '').replace(/^\/+/, '')
+  return withBase('/' + _currentLocale + '/p/' + encodeURI(clean))
+}
+
 function encodeFilename(url: string): string {
   // Split path into segments, encode each segment individually
   return url.split('/').map(seg => {
@@ -92,9 +110,10 @@ const _normalizeLink = md.normalizeLink.bind(md);
 md.normalizeLink = (url: string) => {
   if (url.startsWith('asset://')) return resolveAssetUrl(url.slice(8));
   if (url.startsWith('post://')) return resolvePostUrl(url.slice(7));
-  // Relative path → resolve to post attachment directory
-  if (_currentPostId && !url.startsWith('/') && !url.startsWith('#') && !/^[a-zA-Z][\w+.-]*:/.test(url)) {
-    const base = withBase(_currentPostId === '__about__' ? '/about' : `/post_attachment/${_currentPostId}`);
+  if (url.startsWith('page://')) return resolvePageUrl(url.slice(7));
+  // Relative path → resolve to the document's directory (post attachments / pages)
+  if (relativeAssetBase() && !url.startsWith('/') && !url.startsWith('#') && !/^[a-zA-Z][\w+.-]*:/.test(url)) {
+    const base = withBase(relativeAssetBase());
     return `${base}/${encodeFilename(url)}`;
   }
   // Site-root links written in Markdown follow the deploy base path too.
@@ -463,8 +482,8 @@ md.inline.ruler.before('link', 'chronicle_file_card', (state: any, silent: boole
     // Resolve asset:// and post:// in the URL after type-prefix stripping
     const cardUrl  = rawUrl.startsWith('asset://') ? resolveAssetUrl(rawUrl.slice(8))
                    : rawUrl.startsWith('post://') ? resolvePostUrl(rawUrl.slice(7))
-                   : (_currentPostId && !rawUrl.startsWith('/') && !/^[a-zA-Z][\w+.-]*:/.test(rawUrl)
-                       ? `${_currentPostId === '__about__' ? '/about' : `/post_attachment/${_currentPostId}`}/${encodeFilename(rawUrl)}`
+                   : (relativeAssetBase() && !rawUrl.startsWith('/') && !/^[a-zA-Z][\w+.-]*:/.test(rawUrl)
+                       ? `${relativeAssetBase()}/${encodeFilename(rawUrl)}`
                        : rawUrl);
     const subtitle = (isMailto || isLink) ? (prefixMatch?.actualUrl || href) : undefined;
 
@@ -726,7 +745,7 @@ function renderCodeChunkHtml(code: string, lang: string): string {
  * placeholder → natural-size jump disappears and in-viewport images can't
  * cause CLS. `width` may still carry an explicit `=70%`-style hint.
  */
-function renderImageWrapper(src: string, alt?: string, title?: string, width?: string, height?: string, autoRatio?: boolean, ratio?: string): string {
+function renderImageWrapper(src: string, alt?: string, title?: string, width?: string, height?: string, autoRatio?: boolean, ratio?: string, sizes?: string): string {
   if (!src) {
     return `<div class="md-image-container">
       <div class="md-image-wrapper placeholder" data-placeholder-text="No image">
@@ -758,14 +777,21 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
     ? (() => { const m = ratio.split('/'); return m.length === 2 ? ` width="${m[0]}" height="${m[1]}"` : ''; })()
     : '';
 
-  // Generate <picture> with WebP/AVIF sources for images with known extensions (not SVG or external)
+  // Generate <picture> with WebP/AVIF sources for images with known extensions (not SVG or external).
+  // jpg/jpeg/png additionally get width variants (480w/960w/1440w) from the build pipeline.
   const hasExt = /\.(jpg|jpeg|png|gif)(\?|$)/i.test(src);
+  const responsive = isResponsiveRaster(src) && !/^https?:\/\//i.test(src);
+  const avifSrcset = responsive ? responsiveSrcset(src, 'avif') : '';
+  const webpSrcset = responsive ? responsiveSrcset(src, 'webp') : '';
+  const sizesAttr = responsive
+    ? ` sizes="${escapeAttr(sizes || '(max-width: 720px) 100vw, 720px')}"`
+    : '';
   // Fixed height without a width basis → letterbox instead of stretching.
   const imgClass = (height && !width) ? 'md-image md-image-contain' : 'md-image';
   const imgTag = hasExt
     ? `<picture>
-      <source srcset="${escapeAttr(src.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif'))}" type="image/avif">
-      <source srcset="${escapeAttr(src.replace(/\.(jpg|jpeg|png|gif)$/i, '.webp'))}" type="image/webp">
+      <source srcset="${escapeAttr(avifSrcset || src.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif'))}" type="image/avif"${sizesAttr}>
+      <source srcset="${escapeAttr(webpSrcset || src.replace(/\.(jpg|jpeg|png|gif)$/i, '.webp'))}" type="image/webp"${sizesAttr}>
       <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs} loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
     </picture>`
     : `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs} loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />`;
@@ -944,7 +970,7 @@ function postProcessHtml(html: string): string {
     (_m, src) => {
       if (IMG_ALREADY_RENDERED.test(_m)) return _m;
       const d = resolveImageDims(src, extractAttr(_m, 'width'), extractAttr(_m, 'height'));
-      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), d.width, d.height, d.autoRatio, d.ratio);
+      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), d.width, d.height, d.autoRatio, d.ratio, extractAttr(_m, 'sizes'));
     }
   );
   // Also handle inline images (not wrapped in <p>), skip those inside <picture>
@@ -954,7 +980,7 @@ function postProcessHtml(html: string): string {
       if (!imgTag) return _m; // <picture> block — leave as-is
       if (IMG_ALREADY_RENDERED.test(imgTag)) return imgTag;
       const d = resolveImageDims(src, extractAttr(_m, 'width'), extractAttr(_m, 'height'));
-      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), d.width, d.height, d.autoRatio, d.ratio);
+      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), d.width, d.height, d.autoRatio, d.ratio, extractAttr(_m, 'sizes'));
     }
   );
 

@@ -35,7 +35,7 @@ const isMenu = template === 'menu';
 
 <div data-cb-root={id} class={`cb ${sideClass}`} data-cb-template={template} data-cb-close={String(closeOnBackdrop)}>
   <div class="cb__backdrop" hidden></div>
-  <div class:list={['cb__btn', { 'cb--pri': isPrimary }, { 'cb--btt': isBtt }, { 'is-capsule': capsule }]} style={capsule ? `width:${capsuleWidth}px` : ''}>
+  <div class:list={['cb__btn', 'cb--bottom', { 'cb--pri': isPrimary }, { 'cb--btt': isBtt }, { 'is-capsule': capsule }]} style={capsule ? `width:${capsuleWidth}px` : ''}>
     <div class="cb__icons">
       {isBtt && (
         <button class="cb__slot" data-action="scrollToTop" title={t('misc.backToTop')} aria-label={t('misc.backToTop')}>

@@ -1,5 +1,5 @@
 ---
-import './styles/end-of-article.css';
+import stylesUrl from './styles/end-of-article.css?url';
 import RelatedPosts from './RelatedPosts.astro';
 import PrevNextNav from './PrevNextNav.astro';
 import AuthorCard from './AuthorCard.astro';
@@ -20,6 +20,8 @@ const showPrevNext = cfg.prevNext !== false;
 const showShare = cfg.share !== false;
 const showAuthor = cfg.authorCard !== false;
 ---
+
+<link rel="stylesheet" href={stylesUrl} />
 
 {/* 容器（.end-of-article）由主板统一渲染——本组件只输出置顶内容块 */}
 {showPrevNext && <PrevNextNav post={post} locale={locale} lang={lang} mode={cfg.prevNextMode || 'both'} scope={cfg.prevNextScope || 'global'} order={cfg.prevNextOrder || 'desc'} />}

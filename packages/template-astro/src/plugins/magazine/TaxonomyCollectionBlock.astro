@@ -5,6 +5,7 @@
 import './styles/activity.css';
 import { buildLocalizedPath } from '../../utils/routeLocale';
 import { dataSource } from '../../data';
+import { assignCollectionSlugs } from '@chronicle/shared/src/collections';
 
 interface Props {
   locale?: string;
@@ -14,17 +15,16 @@ interface Props {
 const { locale = 'zh-CN', t = (key: string) => key } = Astro.props;
 const collectionPath = buildLocalizedPath(locale, '/collection');
 
-let collections: any[] = [];
+let collections: Array<{ name: string; slug: string; collection: any }> = [];
 try {
-  const raw = (dataSource.getCollections?.() as any) || [];
-  collections = Array.isArray(raw) ? raw : (Array.isArray(raw?.collections) ? raw.collections : []);
+  collections = assignCollectionSlugs((dataSource.getCollections?.(locale) as any) || []);
 } catch { collections = []; }
 
-function buildCollectionSummaries(collectionsList: any[]) {
+function buildCollectionSummaries(collectionsList: Array<{ name: string; slug: string; collection: any }>) {
   return collectionsList
     .filter(Boolean)
-    .map((collection) => {
-      const nodes = Array.isArray(collection.nodes) ? collection.nodes : [];
+    .map(({ name, slug, collection }) => {
+      const nodes = Array.isArray(collection?.nodes) ? collection.nodes : [];
       const stats = { posts: 0, groups: 0 };
       const walk = (items: any[]) => {
         if (!Array.isArray(items)) return;
@@ -36,8 +36,9 @@ function buildCollectionSummaries(collectionsList: any[]) {
       };
       walk(nodes);
       return {
-        name: String(collection.name || '').trim() || (t('home.unnamedCollection') as string),
-        description: String(collection.description || '').trim(),
+        name: String(collection?.displayName || name || '').trim() || (t('home.unnamedCollection') as string),
+        slug,
+        description: String(collection?.displayDescription || collection?.description || '').trim(),
         posts: stats.posts,
         groups: stats.groups,
       };
@@ -60,7 +61,7 @@ const hasMoreCollections = allSummaries.length > COLLECTION_LIMIT;
     {collectionSummaries.map((collection) => (
       <a
         class="mtl-surface interactive interactive--hl interactive--motion"
-        href={collectionPath + "#" + encodeURIComponent(collection.name)}
+        href={collectionPath + '/' + encodeURIComponent(collection.slug)}
       >
         <span>{collection.name}</span>
         <strong>{collection.posts}</strong>

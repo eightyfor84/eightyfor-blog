@@ -12,7 +12,7 @@
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, rmSync, chmodSync, renameSync, readdirSync } from 'node:fs';
 import { join, resolve, parse, dirname } from 'node:path';
-import { rebuildPostIndex } from './indexer.mjs';
+import { assertContentModel } from './contentModel.mjs';
 
 // ── CLI argument parsing ──────────────────────────────────
 
@@ -23,6 +23,7 @@ function parseArgs(argv) {
     else if (argv[i] === '--codeDir' || argv[i] === '-c') args.codeDir = argv[++i];
     else if (argv[i] === '--targetDir' || argv[i] === '-t') args.targetDir = argv[++i];
     else if (argv[i] === '--granularity' || argv[i] === '-g') args.granularity = argv[++i];
+    else if (argv[i] === '--keep-astro-cache') args.keepAstroCache = true;
   }
   return args;
 }
@@ -123,10 +124,10 @@ function syncBuildOutputByGranularity(distDir, targetDir, granularity) {
 /**
  * Run a complete Astro SSG build.
  *
- * @param {{ dataDir: string, codeDir: string, targetDir: string, granularity?: string }} opts
+ * @param {{ dataDir: string, codeDir: string, targetDir: string, granularity?: string, keepAstroCache?: boolean }} opts
  * @returns {{ success: boolean, codeDir: string, targetDir: string, granularity: string, copiedPaths: string[], duration: number, distDir: string }}
  */
-export async function runBuild({ dataDir, codeDir, targetDir, granularity }) {
+export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepAstroCache }) {
   if (!codeDir || !existsSync(codeDir)) {
     throw new Error(`Frontend code dir not found: ${codeDir}`);
   }
@@ -136,15 +137,17 @@ export async function runBuild({ dataDir, codeDir, targetDir, granularity }) {
 
   const startTime = Date.now();
 
+  // 0. Content model preflight — refuse data this build cannot read
+  //    (site.yml `contentModel`; warns when the marker is absent).
+  assertContentModel(dataDir);
+
   // 1. Sync settings (no-op in Aurora)
   await syncBuildSettings(dataDir, codeDir);
 
-  // 2. Rebuild posts/index.json so Astro reads fresh metadata
-  try {
-    const count = rebuildPostIndex(dataDir);
-    console.log(`[chronicle-gen] Post index rebuilt: ${count} posts`);
-  } catch (e) { console.warn('[chronicle-gen] Post index rebuild skipped:', e.message); }
-
+  // 2. posts/index.json is rebuilt by the template itself: the
+  //    chronicle-data-index integration in astro.config.mjs runs before any
+  //    page renders, so `astro build` (not just this generator) has a fresh
+  //    index.
   // 3. Run Astro build (vite plugin chronicle-asset-pipeline handles image compression + asset copying)
   console.log('[chronicle-gen] Building in:', codeDir);
   execSync('npm run build', {
@@ -155,6 +158,7 @@ export async function runBuild({ dataDir, codeDir, targetDir, granularity }) {
       CHRONICLE_DATA_DIR: resolve(dataDir),
       DATA_SOURCE: 'local',
       NODE_OPTIONS: process.env.NODE_OPTIONS || '--max-old-space-size=768',
+      ...(keepAstroCache ? { CHRONICLE_KEEP_ASTRO_CACHE: '1' } : {}),
     },
   });
 
@@ -189,7 +193,7 @@ export function buildCommand(argv = []) {
 
 async function doBuild(args) {
   if (!args.dataDir || !args.codeDir || !args.targetDir) {
-    console.error('Usage: npx chronicle-gen build --dataDir <path> --codeDir <path> --targetDir <path> [--granularity full|posts|index]');
+    console.error('Usage: npx chronicle-gen build --dataDir <path> --codeDir <path> --targetDir <path> [--granularity full|posts|index] [--keep-astro-cache]');
     process.exit(1);
   }
 

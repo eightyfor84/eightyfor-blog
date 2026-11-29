@@ -1,0 +1,135 @@
+---
+import { loadSiteSettings } from '../utils/siteSettings';
+import { loadSiteProfile } from '../utils/siteProfile';
+import { dataSource } from '../data';
+import { getLocale, getTranslation } from '../utils/i18n';
+import { buildSiteFooterLinks } from '../utils/siteFooter';
+
+interface Props {
+  locale?: 'en' | 'zh-CN';
+  settings?: any;
+  featureFlags?: Record<string, boolean>;
+  t?: (key: string) => string;
+}
+
+const props = Astro.props;
+const locale = props.locale || getLocale(Astro.locals);
+const t = props.t || ((key: string) => getTranslation(locale, key));
+const settings = props.settings || await loadSiteSettings();
+const featureFlags = props.featureFlags || {};
+const profile = await loadSiteProfile();
+
+const footerConfig = dataSource.getFooterLinks();
+const footerPages = dataSource.getPages(locale).filter((page) => page.visibility === 'visible');
+const footerPosts = dataSource.getPublishedPosts(locale);
+
+const footerLinks = buildSiteFooterLinks({
+  footerLinks: footerConfig ?? undefined,
+  profile,
+  pages: footerPages,
+  posts: footerPosts,
+  featureFlags,
+  locale,
+  t,
+});
+const siteTitle = settings?.siteName || 'Chronicle';
+const icpNumber = String(settings?.icpNumber || '').trim();
+const year = typeof __YEAR__ !== 'undefined' ? __YEAR__ : new Date().getFullYear();
+const version = typeof __VERSION__ !== 'undefined' ? __VERSION__ : '';
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <nav class="site-footer__links" aria-label={t('home.siteLinksAria')}>
+      {footerLinks.map((link, i) => (
+        <>
+          {i > 0 ? <span class="site-footer__sep" aria-hidden="true">·</span> : null}
+          <a href={link.href} {...link.attrs}>{link.label}</a>
+        </>
+      ))}
+    </nav>
+    <div class="site-footer__meta">
+      <span>© {year} {siteTitle} · All rights reserved{version ? ` · Powered by Chronicle v${version}` : ''}</span>
+      {icpNumber ? (
+        <span class="site-footer__icp">
+          {locale === 'zh-CN' ? '备案号：' : 'ICP: '}<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{icpNumber}</a>
+        </span>
+      ) : null}
+    </div>
+  </div>
+</footer>
+
+<script is:inline>
+  (() => {
+    const footer = document.querySelector('.site-footer');
+    const main = footer && footer.parentElement;
+    if (!footer || !main) return;
+    if (main.scrollHeight <= main.clientHeight + 1) footer.classList.add('is-stuck');
+  })();
+</script>
+
+
+<script>
+  // Left-align the copyright block once the links and meta wrap onto separate
+  // rows; until then the meta stays right-aligned. A ResizeObserver catches
+  // the wrap at any viewport width (not just the mobile breakpoint).
+  let footerResizeObserver: ResizeObserver | null = null;
+  let footerStickyObserver: ResizeObserver | null = null;
+  let footerStickyResize: (() => void) | null = null;
+
+  function syncFooterWrap() {
+    const footer = document.querySelector('.site-footer');
+    if (!footer) return;
+    const links = footer.querySelector('.site-footer__links');
+    const meta = footer.querySelector('.site-footer__meta');
+    if (!links || !meta) return;
+    const linksRect = links.getBoundingClientRect();
+    const metaRect = meta.getBoundingClientRect();
+    footer.classList.toggle('is-stacked', metaRect.top >= linksRect.bottom - 1);
+  }
+
+  function initFooterWrap() {
+    footerResizeObserver?.disconnect();
+    footerStickyObserver?.disconnect();
+    footerStickyObserver = null;
+    if (footerStickyResize) {
+      window.removeEventListener('resize', footerStickyResize);
+      footerStickyResize = null;
+    }
+    const footer = document.querySelector<HTMLElement>('.site-footer');
+    if (!footer) return;
+    const inner = footer.querySelector('.site-footer__inner');
+    syncFooterWrap();
+    if (inner) {
+      footerResizeObserver = new ResizeObserver(syncFooterWrap);
+      footerResizeObserver.observe(inner);
+    }
+    initFooterSticky(footer);
+  }
+
+  // Sticky footer without touching `.main-content`: when the natural
+  // content + footer fits in the scroll container, take the footer out of flow
+  // and pin it to the container bottom. Long pages keep the normal flow.
+  function initFooterSticky(footer: HTMLElement) {
+    footerStickyObserver?.disconnect();
+    if (footerStickyResize) window.removeEventListener('resize', footerStickyResize);
+    const main = footer.parentElement;
+    if (!main) return;
+
+    const sync = () => {
+      footer.classList.remove('is-stuck');
+      if (main.scrollHeight <= main.clientHeight + 1) footer.classList.add('is-stuck');
+    };
+    footerStickyResize = sync;
+    window.addEventListener('resize', sync, { passive: true });
+    footerStickyObserver = new ResizeObserver(sync);
+    Array.from(main.children).forEach((child) => {
+      if (child !== footer) footerStickyObserver?.observe(child);
+    });
+    footerStickyObserver.observe(footer);
+    sync();
+  }
+
+  initFooterWrap();
+  document.addEventListener('astro:page-load', initFooterWrap);
+</script>

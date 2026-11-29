@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Chronicle Aurora — 重置 CMS 配置（全局重置 ②）
+ * Chronicle — 重置 CMS 配置（全局重置 ②）
  *
  * 将 .chronicle/workspace.json 重置为 system-settings schema 的 default 值。
  * workspace.json 是程序写入的 JSON（非手写），直接全量重建即可。
@@ -23,7 +23,7 @@ async function main() {
   const sch = readSchema('packages/manager/schemas/system-settings.schema.json')
   const defaults = buildSchemaDefaults(sch)
 
-  // backendBackgroundMeta 是组件持有的对象 meta（x-widget hidden），不应重置为空——
+  // uiBackgroundMeta 是组件持有的对象 meta（x-widget hidden），不应重置为空——
   // 它由 BackgroundEditor 组件 persistBg 维护；重置为默认 meta 结构保持一致性。
   const metaDefaults = {
     mode: 'cover',
@@ -32,10 +32,10 @@ async function main() {
     overlayDarkColor: '#000000', overlayDarkOpacity: 0,
     videoAutoplay: true, videoLoop: true, videoPlaybackRate: 1,
   }
-  if (defaults.backendBackgroundMeta === '') {
-    defaults.backendBackgroundMeta = metaDefaults
-  } else if (defaults.backendBackgroundMeta && typeof defaults.backendBackgroundMeta === 'object') {
-    defaults.backendBackgroundMeta = { ...metaDefaults, ...defaults.backendBackgroundMeta }
+  if (defaults.uiBackgroundMeta === '') {
+    defaults.uiBackgroundMeta = metaDefaults
+  } else if (defaults.uiBackgroundMeta && typeof defaults.uiBackgroundMeta === 'object') {
+    defaults.uiBackgroundMeta = { ...metaDefaults, ...defaults.uiBackgroundMeta }
   }
 
   const abs = path.join(REPO_ROOT, WS_FILE)

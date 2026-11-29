@@ -1,0 +1,67 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import MarkdownPageArticle from '../../../components/MarkdownPageArticle.astro';
+import { getLocale } from '../../../utils/i18n';
+import { buildLocalizedPath } from '../../../utils/routeLocale';
+import { loadSiteSettings } from '../../../utils/siteSettings';
+import { dataSource } from '../../../data';
+
+export const prerender = true;
+
+export function getStaticPaths() {
+  const custom = dataSource
+    .getPages()
+    .filter((page) => page.visibility === 'visible' && page.kind !== 'legal');
+  const paths = [];
+  for (const page of custom) {
+    for (const lang of ['zh', 'en']) {
+      paths.push({ params: { lang, id: page.id } });
+    }
+  }
+  return paths;
+}
+
+const locale = getLocale(Astro.locals);
+const settings = await loadSiteSettings();
+const page = dataSource.getPage(String(Astro.params.id), Astro.params.lang);
+const pageTitle = page?.title || (locale === 'zh-CN' ? '页面' : 'Page');
+const metaDescription = page?.summary || (locale === 'zh-CN' ? '静态页面' : 'Static page');
+const alternates = [...new Set([page?.lang, page?.sourceLang, ...(page?.translations || [])].filter(Boolean) as string[])]
+  .map((lang) => ({ hreflang: lang, href: buildLocalizedPath(lang, `/p/${String(Astro.params.id)}/`) }));
+---
+
+<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }}>
+  {page?.type === 'html' ? (
+    <main class="custom-page">
+      <article class="custom-page__article">
+        {page?.compiledHtml ? (
+          <div class="custom-page__html" set:html={page.compiledHtml} />
+        ) : (
+          <p class="custom-page__empty">{locale === 'zh-CN' ? '暂无内容。' : 'Nothing here yet.'}</p>
+        )}
+      </article>
+    </main>
+  ) : (
+    <MarkdownPageArticle
+      title={pageTitle}
+      html={page?.compiledHtml || ''}
+      locale={locale}
+      empty={locale === 'zh-CN' ? '暂无内容。' : 'Nothing here yet.'}
+    />
+  )}
+</Layout>
+
+<style>
+  .custom-page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 3rem 1.25rem 5rem;
+  }
+  .custom-page__article {
+    min-width: 0;
+  }
+  .custom-page__empty {
+    color: var(--comp-text-sec);
+  }
+</style>
+

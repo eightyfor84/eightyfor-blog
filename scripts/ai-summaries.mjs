@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { normalizePostIndex } from '../packages/shared/src/postIndex.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -32,7 +33,7 @@ if (!apiKey) {
 const indexFile = path.join(dataDir, 'posts', 'index.json');
 const outFile = path.join(dataDir, 'ai-enhance', 'summaries.json');
 const index = JSON.parse(fs.readFileSync(indexFile, 'utf-8'));
-const entries = Array.isArray(index) ? index : Object.entries(index).map(([id, value]) => ({ id, ...value }));
+const entries = normalizePostIndex(index);
 const existing = fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, 'utf-8')) : {};
 
 function stripFrontmatter(value) {
@@ -84,7 +85,11 @@ const next = { ...existing };
 let generated = 0;
 for (const entry of entries.slice(0, limit)) {
   if (!entry?.id || entry.status === 'draft') continue;
-  const mdFile = path.join(dataDir, 'posts', entry.id, 'index.md');
+  // Two shapes: posts/<id>/index.md (folder) or posts/<id>.md (flat).
+  const folderFile = path.join(dataDir, 'posts', entry.id, 'index.md');
+  const mdFile = fs.existsSync(folderFile)
+    ? folderFile
+    : path.join(dataDir, 'posts', `${entry.id}.md`);
   if (!fs.existsSync(mdFile)) continue;
   const raw = fs.readFileSync(mdFile, 'utf-8');
   const sourceHash = hash(raw);

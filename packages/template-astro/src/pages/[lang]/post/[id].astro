@@ -62,11 +62,19 @@ if (localPost) {
     extensions: localPost.extensions,
     font: localPost.font,
     status: localPost.status,
+    featured: localPost.featured === true,
     aiGenerated: localPost.aiGenerated,
     author: localPost.author,
     authors: localPost.authors,
     type: localPost.type,
     slideshow: localPost.slideshow,
+    lang: localPost.lang,
+    sourceLang: localPost.sourceLang,
+    translations: localPost.translations || [],
+    translated: localPost.translated === true,
+    untranslated: localPost.untranslated === true,
+    staleTranslation: localPost.staleTranslation === true,
+    aiTranslated: localPost.aiTranslated === true,
   };
 }
 settings = dataSource.getPublicSettings() as Record<string, any>;
@@ -258,17 +266,42 @@ const renderType = rawPostType === 'article' || typeRegistered
 const isSlidesType = renderType === 'slides' && !!SlidesSlot;
 const isSlidesView = isSlidesType;
 const metaDescription = buildMetaDescription(post, locale);
+// hreflang: only locales with real content (the source language + translation
+// files). Fallback URLs exist but are not language variants, so they are not
+// advertised as alternates.
+const localesWithContent = [...new Set([
+  ...(post?.sourceLang ? [post.sourceLang] : []),
+  ...(post?.translations || []),
+  ...(!post?.sourceLang && !post?.translations?.length && post?.lang ? [post.lang] : []),
+])];
+const alternates = localesWithContent.map((contentLocale) => ({
+  hreflang: contentLocale,
+  href: buildLocalizedPath(
+    contentLocale === 'zh-CN' ? 'zh' : 'en',
+    `/post/${encodeURIComponent(String(post?.id))}`,
+  ),
+}));
+const xDefault = alternates.find((item) => item.hreflang === (post?.sourceLang || post?.lang || 'en'))?.href
+  || alternates[0]?.href;
+const translationNotes = {
+  untranslated: locale === 'zh-CN'
+    ? '这篇内容暂无中文译文，当前显示原文。'
+    : 'This post has no English translation yet — showing the original.',
+  stale: locale === 'zh-CN'
+    ? '译文可能已过期：原文在上次翻译后有更新。'
+    : 'This translation may be out of date: the source changed after it was translated.',
+};
 // 插件 critical（post 页）：合集导航布局偏移防 CLS——插件禁用/删除 → 不注入（core 零插件样式）
-const pluginPostCritical = getPluginCritical('post');
+const pluginPostCritical = getPluginCritical('post', slotGateCtx);
 ---
 
 {isSlidesView && post ? (
-<Layout title={pageTitle} settings={settings} locale={locale} navTitle={post?.title} navBackHref={backToBlogs} navBackLabel={t('inblog.backToBlogs')} meta={{ description: metaDescription, type: 'article', image: post?.image }} bodyClass={pluginPostBodyClass}>
+<Layout title={pageTitle} settings={settings} locale={locale} navTitle={post?.title} navBackHref={backToBlogs} navBackLabel={t('inblog.backToBlogs')} meta={{ description: metaDescription, type: 'article', image: post?.image, alternates, xDefault }} bodyClass={pluginPostBodyClass} showFooter={false}>
   {pluginPostCritical && <Fragment slot="head"><style is:inline set:html={pluginPostCritical} /></Fragment>}
   {SlidesSlot ? <SlidesSlot id={post.id} locale={locale} config={post.slideshow || {}} /> : null}
 </Layout>
 ) : (
-<Layout title={pageTitle} settings={settings} locale={locale} navTitle={post?.title} navBackHref={backToBlogs} navBackLabel={t('inblog.backToBlogs')} meta={{ description: metaDescription, type: 'article', image: post?.image }} bodyClass={pluginPostBodyClass}>
+<Layout title={pageTitle} settings={settings} locale={locale} navTitle={post?.title} navBackHref={backToBlogs} navBackLabel={t('inblog.backToBlogs')} meta={{ description: metaDescription, type: 'article', image: post?.image, alternates, xDefault }} bodyClass={pluginPostBodyClass}>
   {pluginPostCritical && <Fragment slot="head"><style is:inline set:html={pluginPostCritical} /></Fragment>}
   <div class="post-detail-container" id="post-top">
     {error ? (
@@ -291,6 +324,13 @@ const pluginPostCritical = getPluginCritical('post');
         </nav>
 
         <header class="post-header">
+          {post.untranslated ? (
+            <p class="post-translation-note" role="note">{translationNotes.untranslated}</p>
+          ) : null}
+          {post.staleTranslation ? (
+            <p class="post-translation-note stale" role="note">{translationNotes.stale}</p>
+          ) : null}
+
           <h1 class="post-title">{post.title}</h1>
 
           <div class="post-meta">
@@ -325,14 +365,21 @@ const pluginPostCritical = getPluginCritical('post');
               </span>
             )}
             {isAI && metaCfg.metaAiBadge !== false && (
-              <span class="meta-item warning" title="AI Generated Content" aria-label="AI Generated Content">
+              <span class="meta-item critical" title={t('inblog.aiGeneratedTip')} aria-label={t('inblog.aiGeneratedTip')}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                 <span class="meta-label">{t('inblog.aiGeneratedTip')}</span>
               </span>
             )}
 
+            {post.aiTranslated === true && (
+              <span class="meta-item warning" title={t('inblog.aiTranslatedTip')} aria-label={t('inblog.aiTranslatedTip')}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                <span class="meta-label">{t('inblog.aiTranslatedTip')}</span>
+              </span>
+            )}
+
             {post.tags && post.tags.length > 0 && metaCfg.showTags !== false && (
-              <TagLinks tags={post.tags} routeLang={routeLang} variant="post" />
+              <TagLinks tags={post.tags} routeLang={routeLang} variant="post" featured={post.featured === true} />
             )}
           </div>
         </header>

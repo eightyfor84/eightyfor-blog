@@ -1,0 +1,119 @@
+---
+import stylesUrl from './styles/collection.css?url';
+import Layout from '../../layouts/Layout.astro';
+import ChronicleImage from '../../components/ChronicleImage.astro';
+import { buildLocalizedPath } from '../../utils/routeLocale';
+import collectionCritical from './styles/critical.css?raw';
+import { getTranslation, getLocale } from '../../utils/i18n';
+import { loadSiteSettings } from '../../utils/siteSettings';
+import { dataSource } from '../../data';
+import { assignCollectionSlugs } from '@chronicle/shared/src/collections';
+
+// Magazine plugin: collection index (/<locale>/collection/). Each card links to
+// the collection's own nested page (/<locale>/collection/<slug>/).
+// Capability-gated by the registry (when.capability = getCollections), so the
+// route disappears when the collections data plugin is disabled.
+
+const locale = getLocale(Astro.locals);
+const t = (key: string) => getTranslation(locale, key);
+const settings = await loadSiteSettings();
+// Magazine setting: collection covers on the index (default on).
+const showCovers = (settings?.magazine as any)?.covers !== false;
+
+const metaDescription = locale === 'zh-CN'
+  ? '浏览 Chronicle 的合集页面，查看分组内容与关联文章。'
+  : 'Browse Chronicle collections, grouped content, and related posts.';
+
+const collectionSource = (dataSource.getCollections?.(locale) as any) || [];
+const collections = assignCollectionSlugs(collectionSource);
+
+const publishedPosts = dataSource.getPublishedPosts(locale);
+const postTitles: Record<string, string> = {};
+for (const post of publishedPosts) {
+  postTitles[String(post.id)] = String(post.title || '').trim();
+}
+
+const entries = collections.map(({ name, slug, collection }) => {
+  let posts = 0;
+  let groups = 0;
+  const walk = (nodes: any[]) => {
+    if (!Array.isArray(nodes)) return;
+    for (const node of nodes) {
+      if (!node) continue;
+      if (node.type === 'post' && node.id && postTitles[String(node.id)]) posts += 1;
+      if (node.type === 'group') {
+        groups += 1;
+        walk(node.children);
+      }
+    }
+  };
+  walk((collection.nodes as any[]) || []);
+  return {
+    name: String(collection.displayName || name),
+    slug,
+    description: String(collection.displayDescription || collection.description || '').trim(),
+    cover: String(collection.cover || '').trim(),
+    posts,
+    groups,
+    href: buildLocalizedPath(locale, `/collection/${encodeURIComponent(slug)}`),
+  };
+});
+const hasCovers = entries.some((entry) => Boolean(entry.cover));
+---
+
+<link rel="stylesheet" href={stylesUrl} />
+
+<Layout
+  title={t('nav.collection')}
+  settings={settings}
+  locale={locale}
+  meta={{ description: metaDescription }}
+>
+  <Fragment slot="head"><style is:inline set:html={collectionCritical} /></Fragment>
+  <div class="collection-container">
+    <main class="collection-main">
+      <section class="layer-list" id="collection-list-layer">
+        <h1 class="section-title" tabindex="-1">{t('collection.title')}</h1>
+        <div class:list={['collections-grid', { 'has-covers': hasCovers }]} id="collections-grid" aria-label={t('collection.title')}>
+          {entries.length ? entries.map((entry, index) => (
+            <a
+              class="collection-card-link"
+              href={entry.href}
+              data-collection-slug={entry.slug}
+            >
+              <article class="post-card mtl-surface interactive interactive--hl interactive--motion collection-card">
+                <div class:list={['collection-card-cover', entry.cover ? 'has-image' : 'is-empty']}>
+                  {showCovers && entry.cover ? (
+                    <ChronicleImage
+                      src={entry.cover}
+                      alt={entry.name}
+                      class="collection-cover-img"
+                      width={640}
+                      height={360}
+                      sizes="(max-width: 720px) 100vw, 360px"
+                      loading={index === 0 ? 'eager' : 'lazy'}
+                      decoding="async"
+                    />
+                  ) : null}
+                </div>
+                <div class="collection-card-content">
+                  <div class="collection-card-heading">
+                    <h3 class="collection-card-title">{entry.name}</h3>
+                    <span class="collection-card-meta">
+                      {t(entry.posts === 1 ? 'collection.postsCountOne' : 'collection.postsCount').replace('{count}', String(entry.posts))}
+                    </span>
+                  </div>
+                  {entry.description ? (
+                    <p class="collection-card-desc">{entry.description}</p>
+                  ) : null}
+                </div>
+              </article>
+            </a>
+          )) : (
+            <div class="collections-empty">{t('collection.empty')}</div>
+          )}
+        </div>
+      </section>
+    </main>
+  </div>
+</Layout>

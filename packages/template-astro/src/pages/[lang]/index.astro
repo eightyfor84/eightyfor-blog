@@ -28,8 +28,6 @@ const featureFlags = resolveFeatureFlags(settings?.featureFlags || {});
 <Layout
   title={t("nav.home")}
   settings={settings}
-  scrollable={homepageMode !== "cover"}
-  disableMainContentTransition={true}
   meta={{ description: metaDescription }}
 >
   {

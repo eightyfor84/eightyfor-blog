@@ -1,6 +1,7 @@
 ---
-import './styles/collection-nav.css';
+import stylesUrl from './styles/collection-nav.css?url';
 import { dataSource } from '../../data';
+import { getTranslation, getLocale } from '../../utils/i18n';
 // Collection navigation panel — dual-mode: desktop sidebar + mobile inline.
 // variant="sidebar" (default): fixed sidebar with collapse. variant="inline": plain panel for CornerButton.
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
   defaultCollapsed?: boolean;
 }
 const { postId = "", mountToBody = true, variant = "sidebar", defaultCollapsed: defaultCollapsedProp } = Astro.props as Props;
+const locale = getLocale(Astro.locals);
+const t = (key: string) => getTranslation(locale, key);
 
 // 配置自读（交集式）：合集导航开关/折叠初态来自 collections.yml 的 post.collectionNav
 // （normalizePostConfig 归一化键名为 postCollectionNav——含 enabled + alwaysCollapsed）
@@ -20,11 +23,11 @@ const defaultCollapsed = defaultCollapsedProp !== undefined ? defaultCollapsedPr
 
 // ── 数据自读（插件自包含，交集式：数据经 DataSource——collections 插件提供）──
 // 合集功能禁用由 capability 探测（provides）拦截（槽位不注入），组件不预知开关键
-const collections: any[] = (dataSource.getCollections?.() as any)?.collections || [];
+const collections: any[] = (dataSource.getCollections?.(locale) as any)?.collections || [];
 const postTitles: Record<string, string> = {};
 const postTypes: Record<string, string> = {};
 try {
-  for (const p of dataSource.getPublishedPosts()) {
+  for (const p of dataSource.getPublishedPosts(locale)) {
     postTitles[String(p.id)] = String(p.title || '').trim();
     postTypes[String(p.id)] = String(p.type || 'article').trim();
   }
@@ -84,7 +87,7 @@ function tree(n: any[] | undefined, p: string, active: string, visited?: Set<any
             "</span></div></li>"
           );
         }
-        const gt = esc(String(x.title || x.name || "Group")),
+        const gt = esc(String(x.i18n?.[locale]?.title || x.title || x.name || "Group")),
           ch = tree(x.children, np, active, seen),
           ex = !!(active && has(x.children, active));
         return (
@@ -111,11 +114,13 @@ const matched = postId ? find(collections, postId) : [];
 // 无 collection 文章也显示侧栏——误挂）；正文让位（body 类）同样只在有匹配时挂。
 const activeCol = matched.length > 0 ? matched[0] : null;
 const treeByCollection = matched.map((c: any) => tree(c.nodes, "r", postId));
-const navTitle = activeCol ? String(activeCol.name || "") : "";
+const navTitle = activeCol ? String(activeCol.displayName || activeCol.name || "") : "";
 const hasMultiple = matched.length > 1;
 const isSidebar = variant === "sidebar";
 const rootId = isSidebar ? "collection-nav-root" : "collection-nav-inline";
 ---
+
+<link rel="stylesheet" href={stylesUrl} />
 
 {_navEnabled && collections.length > 0 && matched.length > 0 && (
 <div
@@ -149,7 +154,7 @@ const rootId = isSidebar ? "collection-nav-root" : "collection-nav-inline";
           <select class="cn-switcher" aria-label="Collection">
             {matched.map((c: any, i: number) => (
               <option value={String(i)} data-name={c.name} selected={i === 0}>
-                {c.name}
+                {c.displayName || c.name}
               </option>
             ))}
           </select>

@@ -19,6 +19,7 @@ if (!fs.existsSync(path.join(root, dataDirName, 'posts/getting-started/index.md'
 
 const siteBackup = fs.readFileSync(siteFile, 'utf-8');
 const indexBackup = fs.existsSync(indexFile) ? fs.readFileSync(indexFile, 'utf-8') : null;
+const configBackups = new Map();
 
 function check(condition, message) {
   if (!condition) throw new Error(`[isolation:all] ${message}`);
@@ -30,13 +31,32 @@ function read(file) {
 
 try {
   let disabled = siteBackup;
+  let changed = false;
   for (const key of ['collections', 'friends', 'comments', 'search', 'slides', 'reading-experience', 'ai-enhance']) {
-    disabled = disabled.replace(
-      new RegExp(`(${key}:\\s*\\n\\s+enabled:\\s*)true`),
-      '$1false',
-    );
+    const configFile = path.join(root, dataDirName, 'plugins', key, 'config.yml');
+    if (fs.existsSync(configFile)) {
+      const before = fs.readFileSync(configFile, 'utf-8');
+      configBackups.set(configFile, before);
+      const after = before.replace(/^enabled:\s*(true|false)/m, 'enabled: false');
+      if (after !== before) changed = true;
+      fs.writeFileSync(configFile, after);
+      continue;
+    }
+    const before = disabled;
+    const pattern = new RegExp(`(${key}:\\s*\\n\\s+enabled:\\s*)true`);
+    const after = disabled.replace(pattern, '$1false');
+    if (after === before) {
+      // Older demo fixtures may not carry this plugin section yet.
+      if (!configBackups.has(configFile)) configBackups.set(configFile, null);
+      fs.mkdirSync(path.dirname(configFile), { recursive: true });
+      fs.writeFileSync(configFile, 'enabled: false\n');
+      changed = true;
+      continue;
+    }
+    disabled = after;
+    if (disabled !== before) changed = true;
   }
-  check(disabled !== siteBackup, 'plugin flags not found');
+  check(changed, 'plugin flags not found');
   fs.writeFileSync(siteFile, disabled);
 
   const result = spawnSync(
@@ -65,6 +85,10 @@ try {
   console.log('[isolation:all] PASS — all optional plugins disabled leaves no page/UI/index residue');
 } finally {
   fs.writeFileSync(siteFile, siteBackup);
+  for (const [file, content] of configBackups) {
+    if (content === null) fs.rmSync(file, { force: true })
+    else fs.writeFileSync(file, content)
+  }
   if (indexBackup !== null) fs.writeFileSync(indexFile, indexBackup);
   fs.rmSync(target, { recursive: true, force: true });
 }

@@ -45,6 +45,10 @@
     background: var(--comp-bg);
   }
 
+  .friend-card--featured{
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--border-color));
+  }
+
   .friend-card__media img{
     width: 100%;
     height: 100%;

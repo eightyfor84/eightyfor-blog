@@ -1,11 +1,14 @@
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField } from 'astro/config';
 import { readFileSync, existsSync, readdirSync, copyFileSync, mkdirSync, statSync, writeFileSync, rmSync, createReadStream } from 'fs';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { dirname, join, extname, parse, relative } from 'path';
 
 import icon from 'astro-icon';
-import YAML from 'yaml';
+import { checkContentModel, formatContentModelIssue } from '../shared/src/contentModel.ts';
+import { rebuildPostIndex } from '../gen/src/builder/indexer.mjs';
+import { normalizePostIndex } from '../shared/src/postIndex.ts';
+import { loadMergedSiteConfig } from './src/utils/pluginConfigs.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -20,6 +23,9 @@ const BASE_PATH = ('/' + (process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, ''
 
 // ── Image formats to compress ─────────────────────────────
 const IMG_RE = /\.(jpg|jpeg|png|gif)$/i;
+
+/** Responsive image widths emitted for jpg/jpeg/png sources (see utils/responsiveImage.ts). */
+const IMAGE_WIDTHS = [480, 960, 1440];
 
 // ── Background video guardrail ────────────────────────────
 // Videos are copied verbatim (sharp can't decode them), so an oversized source
@@ -43,14 +49,62 @@ const DATA_DIR = process.env.CHRONICLE_DATA_DIR || join(__dirname, '..', '..', '
 // data/ 是唯一数据源；full_index.json 只在构建时写入 dist，不进 data/。
 function readSiteConfig() {
   try {
-    const siteYml = join(DATA_DIR, 'site.yml');
-    if (existsSync(siteYml)) return YAML.parse(readFileSync(siteYml, 'utf-8')) || {};
+    return loadMergedSiteConfig(DATA_DIR);
   } catch {}
   return {};
 }
 
 // Module-level site config (used by feature flags).
 const siteConfig = readSiteConfig();
+
+// ── Derived post index ────────────────────────────────────
+// data/posts/index.json is a derived artifact consumed by the client (search)
+// and the CMS. Rebuild it at the start of every build, so `astro build` is a
+// supported entry point on its own and not only through the generator.
+function chronicleDataIndex() {
+  return {
+    name: 'chronicle-data-index',
+    hooks: {
+      'astro:config:setup': ({ command }) => {
+        if (command !== 'build') return;
+        try {
+          const count = rebuildPostIndex(DATA_DIR);
+          console.log(`[chronicle] post index rebuilt: ${count} post(s)`);
+        } catch (error) {
+          throw new Error(`[chronicle] could not rebuild data/posts/index.json: ${error.message}`);
+        }
+      },
+    },
+  };
+}
+
+// ── Content model check ───────────────────────────────────
+// data/site.yml declares which layout the site is written in (`contentModel`,
+// see docs/versioning.md). The generator preflight covers `npm run build`;
+// this integration makes a bare `astro build` refuse the same data before any
+// page renders. In dev it only warns, so editing stays possible.
+function chronicleContentModel() {
+  return {
+    name: 'chronicle-content-model',
+    hooks: {
+      'astro:config:setup': ({ command, logger }) => {
+        const siteFile = join(DATA_DIR, 'site.yml');
+        const check = checkContentModel(readSiteConfig(), { siteFound: existsSync(siteFile) });
+        if (check.level === 'ok') return;
+        const issue = formatContentModelIssue(check, siteFile);
+        if (check.level !== 'error') {
+          logger.warn(issue);
+          return;
+        }
+        if (command === 'build') throw new Error(issue);
+        // Dev keeps running so the author can still edit; only a build stops.
+        const notice = formatContentModelIssue({ ...check, level: 'warn' }, siteFile);
+        logger.warn(`${notice}\n    (this ${command} run continues; a production build stops here)`);
+      },
+    },
+  };
+}
+
 // ── Brand icons: directory-as-setting, like avatars ────────
 // Drop files into data/branding/ (favicon.svg, favicon-32.png, favicon.ico,
 // apple-touch-icon.png, icon-192.png, icon-512.png) and they are used as-is.
@@ -122,7 +176,9 @@ const BRAND_ICONS = resolveBrandIcons();
 // Deploy-time origin (see README → Deployment).
 // CI sets SITE_URL; local dev falls back to localhost. Absolute links in
 // rss.xml / sitemap.xml / robots.txt come from here, so a production build
-// without this env var would ship localhost URLs.
+// without this env var would ship localhost URLs. The `env.schema` below is the
+// typed contract for code importing from `astro:env/server` and validates the
+// value as an absolute URL.
 const SITE_URL = (process.env.SITE_URL || 'http://localhost:4321').trim().replace(/\/+$/, '');
 try {
   const parsed = new URL(SITE_URL);
@@ -130,7 +186,8 @@ try {
     console.warn(`[chronicle] SITE_URL should be an origin only (no path), got: ${SITE_URL}`);
   }
 } catch {
-  throw new Error(`[chronicle] SITE_URL is not a valid absolute URL: ${SITE_URL}`);
+  // Not an absolute URL: `env.schema` below (`SITE_URL`, `url: true`) reports
+  // it with Astro's standard env-validation error, with the field name.
 }
 
 function isFullTextEnabled() {
@@ -165,12 +222,27 @@ export default defineConfig({
   site: SITE_URL,
   base: BASE_PATH,
   output: 'static',
+  // ── Build-time deploy config (astro:env) ──────────────────
+  // `site` / `base` above still read process.env: the env module is not
+  // available that early in config resolution. This schema is the typed
+  // contract for everything that imports from `astro:env/server`, and it
+  // validates the values at build start: SITE_URL must be an absolute URL and
+  // BASE_PATH must start with "/". Both are optional so local builds keep
+  // working without them.
+  env: {
+    schema: {
+      SITE_URL: envField.string({ context: 'server', access: 'public', optional: true, url: true }),
+      BASE_PATH: envField.string({ context: 'server', access: 'public', optional: true }),
+    },
+  },
   // Deferred prefetch — Astro's built-in `prefetch` config injects prefetch.js +
   // preload-helper.js (~4 KiB) into the initial bundle, hurting FCP. Instead, we
   // defer: a tiny custom prefetcher in Layout.astro activates after the page is
   // idle (requestIdleCallback / 2s fallback), so the first paint is unaffected and
   // subsequent navigations still benefit from pre-warmed pages.
   integrations: [
+    chronicleContentModel(),
+    chronicleDataIndex(),
     // ── 插件注册清单生成（构建期）：样式严格跟插件走 ──
     // 只 import「启用」的插件 manifest（读 site.yml featureFlags）——禁用/删除的插件
     // manifest 不被 import → 组件/样式完全不进 bundle。生成 src/plugins/generated-registry.ts。
@@ -181,13 +253,7 @@ export default defineConfig({
           try {
             const pluginsDir = join(__dirname, 'src', 'plugins');
             // site.yml 配置（组内禁用判断需要——cfg 提升到 generate 顶层作用域）
-            const cfg = (() => {
-              try {
-                const siteYml = join(DATA_DIR, 'site.yml');
-                if (existsSync(siteYml)) return YAML.parse(readFileSync(siteYml, 'utf-8')) || {};
-              } catch { /* ignore */ }
-              return {};
-            })();
+            const cfg = readSiteConfig();
             const lines = [
               '// AUTO-GENERATED by chronicle-plugin-registry (astro.config) — 勿手改',
               '// 仅 import 启用的插件 manifest：禁用/删除的插件组件与样式不进 bundle（样式跟插件）',
@@ -253,23 +319,32 @@ export default defineConfig({
             // article typography metrics; deferring it reflowed the whole post after
             // first paint → CLS ~0.8).
             const CSS_LINK_RE = /<link\b[^>]*rel="stylesheet"[^>]*href="(\/_astro\/[^"]+\.css)"[^>]*>/gi;
-            const outDir = typeof dir === 'string' ? dir : (dir.pathname || fileURLToPath(dir));
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            // Keep component CSS on the critical path until nav/blogs critical
+            // coverage is complete; the inline-critical minifier below still
+            // runs every build. Flip to true to enable deferred component CSS.
+            const DEFER_COMPONENT_CSS = false;
 
-            for (const page of pages) {
-              let relPath = page.pathname || '';
-              if (!relPath) continue;
+            // Walk the emitted HTML directly: Astro's `pages` pathnames do not
+            // always match the written files (e.g. 404/ vs 404.html), which
+            // previously skipped this post-processing entirely.
+            const htmlFiles = [];
+            const collectHtml = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const entryPath = join(current, entry.name);
+                if (entry.isDirectory()) collectHtml(entryPath);
+                else if (entry.name.endsWith('.html')) htmlFiles.push(entryPath);
+              }
+            };
+            collectHtml(outDir);
 
-              // Normalize: directory paths → index.html
-              if (relPath.endsWith('/')) relPath += 'index.html';
-              if (!relPath.endsWith('.html')) continue;
-
-              const filePath = join(outDir, relPath);
-              if (!existsSync(filePath)) continue;
-
+            for (const filePath of htmlFiles) {
+              const relPath = relative(outDir, filePath).replace(/\\/g, '/');
               let html = readFileSync(filePath, 'utf-8');
               let count = 0;
 
               html = html.replace(CSS_LINK_RE, (match, href) => {
+                if (!DEFER_COMPONENT_CSS) return match;
                 // 豁免渲染阻塞样式：data-render-blocking 标记
                 if (match.includes('data-render-blocking')) return match;
                 count++;
@@ -303,28 +378,33 @@ export default defineConfig({
                   //    .float-btn（页面型 critical 已覆盖）
                   const EXEMPT = (sel) =>
                     /^h[1-6](\s*,|$)/.test(sel) || /:(hover|active)/.test(sel) ||
-                    sel.includes('#chr-bg-layer') ||
+                    sel.includes('#chr-bg-layer') || sel.includes('.top-fade') ||
                     /(^|,) ?\.(font-|file-preview-body|math-tooltip|float-btn)/.test(sel);
-                  // 选择器规范化：剥注释 → 剥 @media 块（只比顶层规则，避免 media 内
-                  // 移动端值覆盖顶层值）→ 拆逗号 → 压缩空白。精确匹配（不做"含于"
+                  // 选择器规范化：剥注释 → 剥 @media / @keyframes 块（只比顶层规则，
+                  // 避免 media 内移动端值覆盖顶层值，也避免 keyframe 的 `to`/`50%`
+                  // 被误认为布局选择器）→ 拆逗号 → 压缩空白。精确匹配（不做"含于"
                   // 宽松匹配，避免注释文本/前缀选择器误命中）。
                   const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
                   const stripMedia = (s) => {
                     let out = '', i = 0;
                     while (i < s.length) {
-                      if (s.startsWith('@media', i)) {
-                        const open = s.indexOf('{', i);
-                        let depth = 0, j = open;
-                        while (j < s.length) {
-                          if (s[j] === '{') depth++;
-                          else if (s[j] === '}') { depth--; if (depth === 0) break; }
-                          j++;
-                        }
-                        i = j + 1;
-                      } else {
-                        out += s[i];
-                        i++;
+                      const rest = s.slice(i);
+                      const at = rest.match(/@(?:media|-webkit-keyframes|keyframes)\b/);
+                      if (!at) {
+                        out += rest;
+                        break;
                       }
+                      const start = i + (at.index ?? 0);
+                      out += s.slice(i, start);
+                      const open = s.indexOf('{', start);
+                      if (open < 0) break;
+                      let depth = 0, j = open;
+                      while (j < s.length) {
+                        if (s[j] === '{') depth++;
+                        else if (s[j] === '}') { depth--; if (depth === 0) break; }
+                        j++;
+                      }
+                      i = j + 1;
                     }
                     return out;
                   };
@@ -426,6 +506,44 @@ export default defineConfig({
                   writeFileSync(filePath, html);
                 }
               }
+
+              // Inline scripts (theme bootstrap, analytics, page glue) are also
+              // emitted via is:inline and bypass Vite's minifier. Leave JSON
+              // blocks alone; minify only executable inline scripts.
+              const SCRIPT_RE = /<script([^>]*)>([\s\S]*?)<\/script>/g;
+              let scriptChanged = false;
+              let scriptMatch;
+              const scriptParts = [];
+              let scriptLast = 0;
+              while ((scriptMatch = SCRIPT_RE.exec(html))) {
+                const [full, attrs, code] = scriptMatch;
+                scriptParts.push(html.slice(scriptLast, scriptMatch.index));
+                const isJson = /type=["']application\/(?:ld\+json|json)["']/i.test(attrs);
+                if (/\bsrc=/.test(attrs) || isJson || !code.trim()) {
+                  scriptParts.push(full);
+                } else {
+                  try {
+                    const { transform: minifyInlineJs } = await import('esbuild');
+                    const min = await minifyInlineJs(code, {
+                      loader: 'js',
+                      minify: true,
+                      target: 'es2020',
+                    });
+                    if (min.code && min.code.length < code.length) {
+                      scriptParts.push(`<script${attrs}>${min.code}</script>`);
+                      scriptChanged = true;
+                    } else {
+                      scriptParts.push(full);
+                    }
+                  } catch {
+                    scriptParts.push(full);
+                  }
+                }
+                scriptLast = scriptMatch.index + full.length;
+              }
+              if (scriptChanged) {
+                writeFileSync(filePath, scriptParts.join('') + html.slice(scriptLast));
+              }
             }
           },
         },
@@ -523,6 +641,52 @@ export default defineConfig({
                 next();
               }
             });
+
+            // Post attachments are copied into dist at build time; in dev there is
+            // no route for the originals, so every ![](image.png) in a post 404s.
+            // Serve them from data/posts/<id>/ directly, like /assets above.
+            const postRoot = join(DATA_DIR, 'posts');
+            server.middlewares.use('/post_attachment', (req, res, next) => {
+              try {
+                const pathname = decodeURIComponent((req.url || '').split('?')[0]);
+                const filePath = join(postRoot, pathname);
+                if (!filePath.startsWith(postRoot + (process.platform === 'win32' ? '\\' : '/'))) return next();
+                if (!existsSync(filePath) || !statSync(filePath).isFile()) return next();
+                const types = {
+                  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+                  '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif',
+                  '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8',
+                  '.pdf': 'application/pdf',
+                };
+                res.setHeader('Content-Type', types[extname(filePath).toLowerCase()] || 'application/octet-stream');
+                res.setHeader('Cache-Control', 'no-cache');
+                createReadStream(filePath).pipe(res);
+              } catch {
+                next();
+              }
+            });
+
+            // data/branding/ is synced to dist at build time; in dev serve it
+            // from data/branding so demo-specific OG images and icons preview.
+            const brandingRoot = join(DATA_DIR, 'branding');
+            server.middlewares.use('/branding', (req, res, next) => {
+              try {
+                const pathname = decodeURIComponent((req.url || '').split('?')[0]);
+                const filePath = join(brandingRoot, pathname);
+                if (!filePath.startsWith(brandingRoot + (process.platform === 'win32' ? '\\' : '/'))) return next();
+                if (!existsSync(filePath) || !statSync(filePath).isFile()) return next();
+                const types = {
+                  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+                  '.webp': 'image/webp', '.avif': 'image/avif', '.svg': 'image/svg+xml',
+                  '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
+                };
+                res.setHeader('Content-Type', types[extname(filePath).toLowerCase()] || 'application/octet-stream');
+                res.setHeader('Cache-Control', 'no-cache');
+                createReadStream(filePath).pipe(res);
+              } catch {
+                next();
+              }
+            });
           },
         };
       })(),
@@ -537,11 +701,19 @@ export default defineConfig({
           name: 'chronicle-fresh-build',
           hooks: {
             'astro:build:start': async ({ logger }) => {
-              for (const dir of ['dist', '.astro']) {
+              // Content cache (.astro) speeds up content-layer rebuilds but can
+              // serve stale entries if a plugin/schema changed; full fresh build
+              // stays the default. Opt in for iterative content-only builds:
+              //   chronicle-gen build --keep-astro-cache
+              const keepAstroCache = process.env.CHRONICLE_KEEP_ASTRO_CACHE === '1';
+              const dirs = keepAstroCache ? ['dist'] : ['dist', '.astro'];
+              for (const dir of dirs) {
                 const p = join(__dirname, dir);
                 if (existsSync(p)) rmSync(p, { recursive: true, force: true });
               }
-              logger.info('fresh build: cleared dist/.astro');
+              logger.info(keepAstroCache
+                ? 'fresh build: cleared dist (kept .astro content cache)'
+                : 'fresh build: cleared dist/.astro');
             },
           },
         };
@@ -593,29 +765,49 @@ export default defineConfig({
         }
 
         /**
-         * Build the body-inclusive search index from the light index.
-         * Shared by the production closeBundle hook and the dev middleware so
-         * `astro dev` serves the same /posts/full_index.json the client expects.
+         * Build the body-inclusive search index for one locale.
+         *
+         * Translated posts use the translation body/title/summary/tags; posts
+         * without a translation fall back to the source (their page shows the
+         * untranslated notice). Shared by production and the dev middleware.
          */
-        function buildFullIndex(entries) {
+        function buildFullIndex(entries, locale = 'en') {
           const postsDir = join(DATA_DIR, 'posts');
+          // Posts are either a folder (`<id>/index.md`) or a flat file (`<id>.md`).
+          const postFile = (id) => {
+            const folder = join(postsDir, id, 'index.md');
+            if (existsSync(folder)) return folder;
+            const flat = join(postsDir, `${id}.md`);
+            return existsSync(flat) ? flat : '';
+          };
+          const translationFile = (id, loc) => {
+            const folder = join(postsDir, id, `index.${loc}.md`);
+            if (existsSync(folder)) return folder;
+            const flat = join(postsDir, `${id}.${loc}.md`);
+            return existsSync(flat) ? flat : '';
+          };
           const fullIndex = [];
           for (const entry of entries) {
             if (entry.status !== 'published') continue;
-            const mdPath = join(postsDir, entry.id, 'index.md');
-            if (!existsSync(mdPath)) continue;
+            const mdPath = translationFile(entry.id, locale) || postFile(entry.id);
+            if (!mdPath) continue;
             const body = markdownToPlainText(stripFrontmatter(readFileSync(mdPath, 'utf-8')));
             fullIndex.push({
               id: entry.id,
-              title: entry.title || '',
+              title: entry.translationTitles?.[locale] || entry.title || '',
               date: entry.date || '',
-              summary: entry.summary || '',
-              tags: entry.tags || [],
+              summary: entry.translationSummaries?.[locale] || entry.summary || '',
+              tags: entry.translationTags?.[locale] || entry.tags || [],
+              featured: entry.featured === true,
               body,
             });
           }
           return fullIndex;
         }
+        const FULL_INDEX_FILES = [
+          ['en', 'full_index.json'],
+          ['zh-CN', 'full_index.zh-CN.json'],
+        ];
 
         return {
           name: 'chronicle-asset-pipeline',
@@ -627,10 +819,62 @@ export default defineConfig({
           // to nothing. Serve both from data/ in dev with the same shape the
           // build writes to dist/.
           configureServer(server) {
+            // Responsive image variants on demand (build emits them in closeBundle).
+            const variantCache = new Map();
+            server.middlewares.use(async (req, res, next) => {
+              let pathname = '';
+              try { pathname = decodeURIComponent(new URL(req.url || '/', 'http://localhost').pathname); } catch { return next(); }
+              const match = /^(\/.+)-(\d+)w\.(webp|avif)$/.exec(pathname);
+              if (!match) return next();
+              const [, basePath, widthText, format] = match;
+              const width = Number(widthText);
+              if (!Number.isFinite(width) || width <= 0) return next();
+
+              // Map a public URL to the source file on disk.
+              const candidates = [];
+              if (basePath.startsWith('/assets/')) candidates.push(join(DATA_DIR, 'assets', basePath.slice('/assets/'.length)));
+              else if (basePath.startsWith('/post_attachment/')) candidates.push(join(DATA_DIR, 'posts', basePath.slice('/post_attachment/'.length)));
+              else if (basePath.startsWith('/data/pages/')) candidates.push(join(DATA_DIR, 'pages', basePath.slice('/data/pages/'.length)));
+              else if (basePath.startsWith('/data/background/')) candidates.push(join(DATA_DIR, 'background', basePath.slice('/data/background/'.length)));
+              else if (basePath.startsWith('/data/avatar/')) candidates.push(join(DATA_DIR, 'avatar', basePath.slice('/data/avatar/'.length)));
+              else if (basePath.startsWith('/about/')) candidates.push(join(DATA_DIR, '__about__', basePath.slice('/about/'.length)));
+
+              let source = '';
+              let sourceStat = null;
+              for (const candidate of candidates) {
+                for (const ext of ['.jpg', '.jpeg', '.png']) {
+                  const file = candidate + ext;
+                  if (existsSync(file)) { source = file; sourceStat = statSync(file); break; }
+                }
+                if (source) break;
+              }
+              if (!source) return next();
+
+              const sharp = await loadSharp();
+              if (!sharp) return next();
+              const key = source + '|' + sourceStat.mtimeMs + '|' + width + '|' + format;
+              try {
+                let buffer = variantCache.get(key);
+                if (!buffer) {
+                  const pipeline = sharp(source).resize({ width });
+                  buffer = format === 'avif'
+                    ? await pipeline.avif({ quality: 55, effort: 4 }).toBuffer()
+                    : await pipeline.webp({ quality: 80, effort: 4 }).toBuffer();
+                  variantCache.set(key, buffer);
+                }
+                res.setHeader('Content-Type', format === 'avif' ? 'image/avif' : 'image/webp');
+                res.setHeader('Cache-Control', 'no-cache');
+                res.end(buffer);
+              } catch {
+                next();
+              }
+            });
+
             server.middlewares.use((req, res, next) => {
               let pathname = '';
               try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch { return next(); }
-              if (pathname !== '/posts/index.json' && pathname !== '/posts/full_index.json') return next();
+              const fullMatch = /^\/posts\/full_index(?:\.([\w-]+))?\.json$/.exec(pathname);
+              if (pathname !== '/posts/index.json' && !fullMatch) return next();
               try {
                 const indexSrc = join(DATA_DIR, 'posts', 'index.json');
                 if (!existsSync(indexSrc)) { res.statusCode = 404; res.end('Not found'); return; }
@@ -641,10 +885,8 @@ export default defineConfig({
                   return;
                 }
                 const rawIndex = JSON.parse(readFileSync(indexSrc, 'utf-8'));
-                const entries = Array.isArray(rawIndex)
-                  ? rawIndex
-                  : Object.entries(rawIndex).map(([id, v]) => ({ id, ...v }));
-                res.end(JSON.stringify(buildFullIndex(entries)));
+                const entries = normalizePostIndex(rawIndex);
+                res.end(JSON.stringify(buildFullIndex(entries, fullMatch?.[1] || 'en')));
               } catch (e) {
                 res.statusCode = 500;
                 res.end('Failed to build search index');
@@ -689,13 +931,30 @@ export default defineConfig({
                   const persistWebp = join(persistDir, `${base}.webp`);
                   const persistAvif = join(persistDir, `${base}.avif`);
 
+                  // Width variants for responsive srcset (jpg/jpeg/png only — GIF
+                  // stays animated, SVG is vector). Every width is emitted, even
+                  // beyond the source width, so markup can list them without
+                  // knowing the intrinsic size.
+                  const responsiveWidths = /\.(gif)$/i.test(name) ? [] : IMAGE_WIDTHS;
+                  const variantFiles = responsiveWidths.map((width) => ({
+                    width,
+                    webp: `${base}-${width}w.webp`,
+                    avif: `${base}-${width}w.avif`,
+                  }));
+
                   // Content-hash cache key
                   const hash = createHash('sha256').update(readFileSync(src)).digest('hex');
 
-                  // Cache hit: source unchanged AND persistent variants exist → copy into dist
-                  if (cache[src] === hash && existsSync(persistWebp) && existsSync(persistAvif)) {
+                  // Cache hit: source unchanged AND every persistent variant exists → copy into dist
+                  const variantsCached = variantFiles.every(({ webp, avif }) =>
+                    existsSync(join(persistDir, webp)) && existsSync(join(persistDir, avif)));
+                  if (cache[src] === hash && existsSync(persistWebp) && existsSync(persistAvif) && variantsCached) {
                     try { copyFileSync(persistWebp, destWebp); } catch (_) {}
                     try { copyFileSync(persistAvif, destAvif); } catch (_) {}
+                    for (const { webp, avif } of variantFiles) {
+                      try { copyFileSync(join(persistDir, webp), join(destDir, webp)); } catch (_) {}
+                      try { copyFileSync(join(persistDir, avif), join(destDir, avif)); } catch (_) {}
+                    }
                     hits++;
                     continue;
                   }
@@ -707,6 +966,18 @@ export default defineConfig({
                   try { await sharp(src).avif({ quality: avifQuality, effort }).toFile(persistAvif); } catch (_) {}
                   try { copyFileSync(persistWebp, destWebp); } catch (_) {}
                   try { copyFileSync(persistAvif, destAvif); } catch (_) {}
+                  // Width variants: same quality, resized (upscaling small sources is
+                  // cheaper than carrying a variant manifest into every render).
+                  for (const { width, webp, avif } of variantFiles) {
+                    try {
+                      await sharp(src).resize({ width }).webp({ quality: webpQuality, effort }).toFile(join(persistDir, webp));
+                    } catch (_) {}
+                    try {
+                      await sharp(src).resize({ width }).avif({ quality: avifQuality, effort }).toFile(join(persistDir, avif));
+                    } catch (_) {}
+                    try { copyFileSync(join(persistDir, webp), join(destDir, webp)); } catch (_) {}
+                    try { copyFileSync(join(persistDir, avif), join(destDir, avif)); } catch (_) {}
+                  }
                   cache[src] = hash;
                 }
               }
@@ -740,21 +1011,25 @@ export default defineConfig({
               try {
                 const rawIndex = JSON.parse(readFileSync(indexSrc, 'utf-8'));
                 // index.json is object-keyed ({ "<id>": {...} }); normalise both forms.
-                const entries = Array.isArray(rawIndex)
-                  ? rawIndex
-                  : Object.entries(rawIndex).map(([id, v]) => ({ id, ...v }));
-                const fullIndex = buildFullIndex(entries);
-                const fullDest = join(distDir, 'posts', 'full_index.json');
-                mkdirSync(dirname(fullDest), { recursive: true });
-                writeFileSync(fullDest, JSON.stringify(fullIndex));
-                console.log(`[chronicle-search] full_index.json: ${fullIndex.length} posts`);
+                const entries = normalizePostIndex(rawIndex);
+                for (const [locale, filename] of FULL_INDEX_FILES) {
+                  const fullIndex = buildFullIndex(entries, locale);
+                  const fullDest = join(distDir, 'posts', filename);
+                  mkdirSync(dirname(fullDest), { recursive: true });
+                  writeFileSync(fullDest, JSON.stringify(fullIndex));
+                  console.log(`[chronicle-search] ${filename}: ${fullIndex.length} posts`);
+                }
               } catch (e) {
-                console.warn('[chronicle-search] failed to generate full_index.json:', e);
+                console.warn('[chronicle-search] failed to generate full indexes:', e);
               }
             }
 
             // ── About attachments ────────────────────────────
             await syncDir(join(DATA_DIR, '__about__'), join(distDir, 'about'), { aggressive: true, webpQuality: 65, avifQuality: 40 });
+
+            // ── Pages (about / legal) attachments ────────────
+            // Page markdown resolves relative assets against /data/pages/<id>.
+            await syncDir(join(DATA_DIR, 'pages'), join(distDir, 'data', 'pages'));
 
             // ── Background + Avatar (aggressive, display-size aware) ──
             warnOversizedBackgroundVideo();
@@ -766,7 +1041,7 @@ export default defineConfig({
 
             // site.webmanifest reflects the resolved icons (branding/ or avatar).
             try {
-              const siteName = String(siteConfig.homepage?.siteName || 'Chronicle Aurora').trim();
+              const siteName = String(siteConfig.homepage?.siteName || 'Chronicle').trim();
               const manifest = {
                 name: siteName,
                 short_name: siteName.length <= 12 ? siteName : (siteName.split(/\s+/)[0] || siteName).slice(0, 12),

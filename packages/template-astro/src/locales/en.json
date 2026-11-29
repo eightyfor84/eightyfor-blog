@@ -4,12 +4,10 @@
   },
   "nav": {
     "home": "Home",
-    "search": "Search",
-    "friends": "Friends",
-    "collection": "Collection",
     "posts": "Posts",
     "settings": "Settings",
     "about": "About",
+    "legal": "Legal",
     "menu": "Menu"
   },
   "inblog": {
@@ -24,7 +22,8 @@
     "updated": "Updated",
     "words": "Words",
     "readingTime": "Read",
-    "aiGeneratedTip": "The post contains AI Generated Content"
+    "aiGeneratedTip": "The post contains AI Generated Content",
+    "aiTranslatedTip": "AI translation"
   },
   "misc": {
     "backToTop": "Back to Top"
@@ -53,7 +52,7 @@
     "daySuffix": ""
   },
   "home": {
-    "title": "Chronicle Aurora",
+    "title": "Chronicle",
     "tagline": "Love what you wanna love, be what you wanna be.<br/>爱我所爱，自成一派。",
     "viewBlogs": "View Blogs",
     "viewThemePost": "Read Theme Post",
@@ -70,13 +69,9 @@
     "articleCardTitle": "Spotlight",
     "latestArticles": "Latest articles",
     "viewAll": "View all",
-    "viewAllTags": "View all tags",
     "noPostsAvailable": "No posts.",
     "authorInfo": "Author info",
     "topicNavigation": "Topic navigation",
-    "quickSearch": "Quick search",
-    "collectionList": "Collection list",
-    "tagCloud": "Tag cloud",
     "popularRecommended": "Popular / recommended",
     "recommendedReading": "Recommended reading",
     "noRecommendedPosts": "No recommended posts yet.",
@@ -94,15 +89,10 @@
     "rssSubscribe": "RSS",
     "email": "Email",
     "footerCopyright": "© {year} {siteTitle} · All rights reserved · <备案号>",
-    "collectionMeta": "{posts} posts · {groups} groups",
     "browseBlogs": "Browse blogs",
     "browseBlogsDescription": "Track the latest writing by timeline.",
     "topicSearch": "Topic search",
     "topicSearchDescription": "Follow topics through tags.",
-    "collectionsEntry": "Collections",
-    "collectionsEntryDescription": "Pack posts into curated streams.",
-    "friendsEntry": "Friends",
-    "friendsEntryDescription": "Connect to the site network.",
     "aboutEntry": "About",
     "aboutEntryDescription": "Learn about the author and the site.",
     "recentPublished": "Recently Published"
@@ -138,9 +128,6 @@
       "preview": "Preview Only",
       "notPrerendered": "No prerendered Mermaid SVG found."
     }
-  },
-  "tag": {
-    "featured": "featured"
   },
   "formula": {
     "copied": "Formula copied"

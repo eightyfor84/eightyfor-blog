@@ -1,5 +1,5 @@
 ---
-import './styles/attitude-buttons.css';
+import stylesUrl from './styles/attitude-buttons.css?url';
 import { getTranslation, type Locale } from '../../utils/i18n';
 
 interface Props {
@@ -10,6 +10,8 @@ interface Props {
 const { postId, walineServerUrl, locale } = Astro.props as Props;
 const t = (key: string) => getTranslation(locale, key);
 ---
+
+<link rel="stylesheet" href={stylesUrl} />
 
 <div class="attitude" data-waline-server={walineServerUrl} data-post-id={postId} data-lang={locale}>
   <p class="attitude-prompt">{t('postPage.attitudePrompt')}</p>

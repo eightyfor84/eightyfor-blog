@@ -52,6 +52,8 @@
     background-repeat: no-repeat;
     background-position: right center;
     background-size: 16px;
+    font-weight: 600;
+    font-variation-settings: "wght" 600;
   }
   .cn-header-text {
     line-height: 1;

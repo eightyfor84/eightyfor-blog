@@ -79,7 +79,7 @@ function buildPostUrl(baseUrl: string, postId: string) {
 
 async function loadPosts(): Promise<Post[]> {
   try {
-    return dataSource.getPublishedPosts() as Post[];
+    return dataSource.getPublishedPosts('zh-CN') as Post[];
   } catch {
     return [];
   }

@@ -1,10 +1,10 @@
 ---
-import './styles/prevnext-nav.css';
+import stylesUrl from './styles/prevnext-nav.css?url';
 import { withBase } from '../../utils/basePath';
 import { dataSource } from '../../data';
-import { getPostExtension } from '../../data/extensions';
 import { getTranslation, type Locale } from '../../utils/i18n';
 import { hasCapability, isPostTypeQueueIgnored } from '../../plugins';
+import { primaryCollection } from '@chronicle/shared/src/postIndex';
 
 interface Props {
   post: any;
@@ -23,7 +23,7 @@ const t = (key: string) => getTranslation(locale, key);
 // 都不参与 prev/next。core 不预知具体类型名。
 const isPostIgnored = isPostTypeQueueIgnored(post?.type || 'article');
 if (isPostIgnored) return;
-const published = (dataSource.getPublishedPosts() as any[]).filter(
+const published = (dataSource.getPublishedPosts(locale) as any[]).filter(
   (p: any) => !isPostTypeQueueIgnored(p.type || 'article'),
 );
 
@@ -32,7 +32,8 @@ const published = (dataSource.getPublishedPosts() as any[]).filter(
 // collection-specific navigation behind.
 const collectionCapable = hasCapability('getCollections');
 const effectiveScope = scope === 'collection' && !collectionCapable ? 'global' : scope;
-const collectionName = String(getPostExtension<any>(post, 'collections')?.name || '');
+// Many-to-many memberships: the primary one defines the collection order.
+const collectionName = String(primaryCollection(post)?.name || '');
 
 // ── 规则 2：collection 内导航开启时，不属于任何 collection 的文章不显示 prev/next ──
 if (effectiveScope === 'collection' && !collectionName) return;
@@ -76,6 +77,8 @@ const showNext = next ? next : null;
 // next-only：恒渲染单列 next 侧（有 next → 链接，无 → 占位）；both：任一侧有内容才渲染
 const renderNav = nextOnly ? true : (!!showPrev || !!showNext);
 ---
+
+<link rel="stylesheet" href={stylesUrl} />
 
 {renderNav && (
   <nav class:list={['prevnext-nav', nextOnly ? 'prevnext-nav--next-only' : '']}>

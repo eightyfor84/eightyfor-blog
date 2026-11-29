@@ -1,8 +1,8 @@
 /** Comments plugin data provider. */
 import fs from 'node:fs';
 import path from 'node:path';
-import YAML from 'yaml';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
+import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
 import type { ChronicleComment } from '../../data/types';
 
 function getComments(postId: string): ChronicleComment[] {
@@ -29,12 +29,7 @@ const COMMENT_DEFAULTS = {
 
 function enrichSettings(settings: Record<string, any>): void {
   const dir = getDataContext().dataDir || path.resolve(process.cwd(), 'data');
-  let raw: Record<string, any> = {};
-  try {
-    raw = YAML.parse(fs.readFileSync(path.join(dir, 'site.yml'), 'utf-8')) || {};
-  } catch {
-    /* no site config */
-  }
+  const raw = loadMergedSiteConfig(dir);
   const group = raw.comments && typeof raw.comments === 'object' ? raw.comments : {};
   const legacy = raw.post && typeof raw.post === 'object' ? raw.post.comments : undefined;
   settings.post = settings.post || {};

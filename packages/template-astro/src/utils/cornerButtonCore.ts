@@ -5,6 +5,7 @@
 type E = { u: (() => void) | null; d(): void };
 const M = new Map<HTMLElement, E>();
 let _listenersBound = false;
+let _footerOffsetCleanup: (() => void) | null = null;
 
 // Lazy-load tocController — only imported when a page has TOC elements.
 // BTT template uses a pure scroll listener (no tocController dependency).
@@ -20,6 +21,8 @@ export function initCornerButton() {
 
   document.addEventListener('astro:page-load', init);
   document.addEventListener('astro:before-swap', () => {
+    _footerOffsetCleanup?.();
+    _footerOffsetCleanup = null;
     M.forEach(v => { if (v.u) v.u(); v.d(); });
     M.clear();
     if (_tc) _tc.destroyController();
@@ -36,7 +39,46 @@ function init() {
       if (c && c.hasAttribute('hidden')) c.removeAttribute('hidden');
       setup(r);
     });
+    _footerOffsetCleanup?.();
+    _footerOffsetCleanup = setupFooterOffset();
   }
+
+/**
+ * Keep the fixed corner button above the site footer once the footer is in
+ * view. A class (`at-bottom`) plus a footer-height custom property drives the
+ * CSS `translate`; no scroll-distance listener or per-frame updates.
+ */
+function setupFooterOffset(): (() => void) | null {
+  const footer = document.querySelector('.site-footer') as HTMLElement | null;
+  if (!footer || !document.querySelector('.cb__btn')) return null;
+  const root = document.documentElement;
+  const scroller = document.querySelector('.main-content') as HTMLElement | null;
+
+  const setFooterHeight = () => {
+    root.style.setProperty('--cb-footer-h', `${footer.offsetHeight}px`);
+  };
+  setFooterHeight();
+
+  const resizeObserver = typeof ResizeObserver !== 'undefined'
+    ? new ResizeObserver(setFooterHeight)
+    : null;
+  resizeObserver?.observe(footer);
+
+  const intersectionObserver = typeof IntersectionObserver !== 'undefined'
+    ? new IntersectionObserver((entries) => {
+        const visible = entries.some((entry) => entry.isIntersecting);
+        root.classList.toggle('at-bottom', visible);
+      }, { root: scroller || null, threshold: 0.5 })
+    : null;
+  intersectionObserver?.observe(footer);
+
+  return () => {
+    intersectionObserver?.disconnect();
+    resizeObserver?.disconnect();
+    root.classList.remove('at-bottom');
+    root.style.removeProperty('--cb-footer-h');
+  };
+}
 
   function setup(r: HTMLElement) {
     if (r.parentElement !== document.body) document.body.appendChild(r);

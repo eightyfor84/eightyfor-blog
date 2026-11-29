@@ -73,6 +73,13 @@
     .collection-card-cover.is-empty {
       height: 4px;
     }
+    /* When any card has a cover, reserve the same cover band on the others so
+       the grid stays aligned; the empty band gets a faint accent wash. */
+    .collections-grid.has-covers .collection-card-cover.is-empty {
+      height: 140px;
+      background:
+        radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+    }
     .collection-card-cover img {
       display: block;
       width: 100%;

@@ -1,5 +1,5 @@
 ---
-import { formatHomeDate, isFeaturedTag, canonicalTag, pickSummary, postUrl } from '../../utils/homeCards';
+import { formatHomeDate, pickSummary, postUrl } from '../../utils/homeCards';
 
 interface Props {
   posts: any[];
@@ -28,7 +28,7 @@ const { posts, blogsHref, locale, t } = Astro.props;
             <div class="stream-card__body">
               <div class="stream-card__top">
                 <h4>{post.title}</h4>
-                {Array.isArray(post.tags) && post.tags.some(isFeaturedTag) ? (
+                {post.featured === true ? (
                   <span class="stream-card__flag featured">{t('blog.featured')}</span>
                 ) : null}
               </div>
@@ -36,7 +36,7 @@ const { posts, blogsHref, locale, t } = Astro.props;
               <div class="stream-card__tags">
                 {Array.isArray(post.tags) &&
                   post.tags.slice(0, 3).map((tag: string) => (
-                    <span class:list={['tag', canonicalTag(tag) === 'featured' && 'featured']}># {tag}</span>
+                    <span class="tag"># {tag}</span>
                   ))}
               </div>
             </div>

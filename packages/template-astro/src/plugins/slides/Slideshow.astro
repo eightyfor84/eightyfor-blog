@@ -1,13 +1,15 @@
 ---
-import './styles/slideshow.css';
+import stylesUrl from './styles/slideshow.css?url';
 // Chronicle Slideshow — Marp-based slide rendering at SSG build time.
 // Reads post content directly from data source (no base64 encoding needed).
 
 import { dataSource } from "../../data";
 import { withBase } from "../../utils/basePath";
 import { getPostExtension } from "../../data/extensions";
+import { primaryCollection } from "@chronicle/shared/src/postIndex";
 import TagLinks from "../../components/TagLinks.astro";
 import { hasCapability } from "../../plugins";
+import { getTranslation } from "../../utils/i18n";
 import {
   chronicleLightCSS,
   chronicleDarkCSS,
@@ -22,11 +24,13 @@ interface Props {
 }
 
 const { id, locale = "zh", config = {}, collectionEnabled = true } = Astro.props as Props;
+const contentLocale = locale === "en" ? "en" : "zh-CN";
+const t = (key: string) => getTranslation(contentLocale, `slides.${key}`);
 const collectionCapable = hasCapability('getCollections');
-const post = dataSource.getPostById(id);
+const post = dataSource.getPostById(id, locale);
 const md = post?.content || "";
 const ratio = config.ratio || "16:9";
-const collectionInfo = getPostExtension<any>(post, 'collections');
+const collectionInfo = primaryCollection({ extensions: (post as any)?.extensions });
 const postMeta = {
   title: post?.title || "",
   author: post?.author || "",
@@ -93,10 +97,13 @@ if (md.trim()) {
 }
 ---
 
+<link rel="stylesheet" href={stylesUrl} />
+
 <div
   class="chronicle-slideshow"
   id="chronicle-slideshow"
   data-total={totalSlides}
+  data-slide-label={t('slide')}
 >
   <style set:html={slideCSS}></style>
   <div class="slides-container">
@@ -117,7 +124,7 @@ if (md.trim()) {
         class="icon-btn"
         href="../../blogs/"
         class="slide-back-link"
-        title="Back to blogs"
+        title={t('backToBlogs')}
         ><svg
           xmlns="http://www.w3.org/2000/svg"
           width="18"
@@ -135,7 +142,7 @@ if (md.trim()) {
             y2="18"></line></svg
         ></a
       >
-      <button class="icon-btn" id="slide-info" title="Post info"
+      <button class="icon-btn" id="slide-info" title={t('postInfo')}
         ><svg
           xmlns="http://www.w3.org/2000/svg"
           width="18"
@@ -160,7 +167,7 @@ if (md.trim()) {
             postMeta.author && (
               <div class="slide-info-row">
                 <>
-                  <span class="slide-info-label">Author</span>
+                  <span class="slide-info-label">{t('author')}</span>
                   <span>{postMeta.author}</span>
                 </>
               </div>
@@ -170,7 +177,7 @@ if (md.trim()) {
             postMeta.date && (
               <div class="slide-info-row">
                 <>
-                  <span class="slide-info-label">Created</span>
+                  <span class="slide-info-label">{t('created')}</span>
                   <span>
                     {new Date(postMeta.date).toLocaleDateString(
                       locale === "en" ? "en-US" : "zh-CN",
@@ -184,7 +191,7 @@ if (md.trim()) {
             postMeta.updatedAt && postMeta.updatedAt !== postMeta.date && (
               <div class="slide-info-row">
                 <>
-                  <span class="slide-info-label">Updated</span>
+                  <span class="slide-info-label">{t('updated')}</span>
                   <span>
                     {new Date(postMeta.updatedAt).toLocaleDateString(
                       locale === "en" ? "en-US" : "zh-CN",
@@ -202,7 +209,7 @@ if (md.trim()) {
                 }
                 class="slide-info-row slide-info-link"
               >
-                <span class="slide-info-label">Collection</span>
+                <span class="slide-info-label">{t('collection')}</span>
                 <span>{postMeta.collection}</span>
               </a>
             )
@@ -210,14 +217,14 @@ if (md.trim()) {
           {
             postMeta.tags.length > 0 && (
               <div class="slide-info-row">
-                <span class="slide-info-label">Tags</span>
-                <TagLinks tags={postMeta.tags} routeLang={locale === 'en' ? 'en' : 'zh'} variant="slide" />
+                <span class="slide-info-label">{t('tags')}</span>
+                <TagLinks tags={postMeta.tags} routeLang={locale === 'en' ? 'en' : 'zh'} variant="slide" featured={(postMeta as any).featured === true} />
               </div>
             )
           }
         </div>
       </div>
-      <button class="icon-btn" id="slide-prev" title="Previous (←)"
+      <button class="icon-btn" id="slide-prev" title={t('previous')}
         ><svg
           xmlns="http://www.w3.org/2000/svg"
           width="18"
@@ -231,13 +238,13 @@ if (md.trim()) {
           ><polyline points="15 6 9 12 15 18"></polyline></svg
         ></button
       >
-      <button class="slide-counter" id="slide-counter" title="Slide overview"
+      <button class="slide-counter" id="slide-counter" title={t('slideOverview')}
         >1 / {totalSlides}</button
       >
       <div class="slide-toc-popup" id="slide-toc-popup" style="display:none">
         <div class="slide-toc-list" id="slide-toc-list"></div>
       </div>
-      <button class="icon-btn" id="slide-next" title="Next (→)"
+      <button class="icon-btn" id="slide-next" title={t('next')}
         ><svg
           xmlns="http://www.w3.org/2000/svg"
           width="18"
@@ -256,7 +263,7 @@ if (md.trim()) {
         <button
           class="icon-btn zoom-btn-inline"
           id="slide-zoom-out"
-          title="Zoom out (Ctrl+scroll)"
+          title={t('zoomOut')}
           ><svg
             xmlns="http://www.w3.org/2000/svg"
             width="18"
@@ -270,13 +277,13 @@ if (md.trim()) {
             ><line x1="5" y1="12" x2="19" y2="12"></line></svg
           ></button
         >
-        <button class="slide-zoom-label" id="slide-zoom-label" title="Zoom"
+        <button class="slide-zoom-label" id="slide-zoom-label" title={t('zoom')}
           >100%</button
         >
         <button
           class="icon-btn zoom-btn-inline"
           id="slide-zoom-in"
-          title="Zoom in (Ctrl+scroll)"
+          title={t('zoomIn')}
           ><svg
             xmlns="http://www.w3.org/2000/svg"
             width="18"
@@ -297,7 +304,7 @@ if (md.trim()) {
         <button
           id="slide-zoom-fit"
           class="zoom-btn-inline icon-btn"
-          title="Fit to width"
+          title={t('fitWidth')}
           ><svg
             xmlns="http://www.w3.org/2000/svg"
             width="18"
@@ -317,7 +324,7 @@ if (md.trim()) {
           <button
             class="icon-btn"
             id="slide-zoom-out-m"
-            title="Zoom out (Ctrl+scroll)"
+            title={t('zoomOut')}
             ><svg
               xmlns="http://www.w3.org/2000/svg"
               width="24"
@@ -335,7 +342,7 @@ if (md.trim()) {
           <button
             class="icon-btn"
             id="slide-zoom-in-m"
-            title="Zoom in (Ctrl+scroll)"
+            title={t('zoomIn')}
             ><svg
               xmlns="http://www.w3.org/2000/svg"
               width="24"
@@ -353,7 +360,7 @@ if (md.trim()) {
                 y2="12"></line></svg
             ></button
           >
-          <button id="slide-zoom-fit-m" class="icon-btn" title="Fit to width"
+          <button id="slide-zoom-fit-m" class="icon-btn" title={t('fitWidth')}
             ><svg
               xmlns="http://www.w3.org/2000/svg"
               width="24"
@@ -375,7 +382,7 @@ if (md.trim()) {
         class="icon-label-btn"
         id="slide-view-browse"
         class="active"
-        title="Browse all slides"
+        title={t('browseTitle')}
       >
         <svg
           width="16"
@@ -399,12 +406,12 @@ if (md.trim()) {
             stroke="currentColor"
             stroke-width="1.5"></rect></svg
         >
-        <span class="label">Browse</span>
+        <span class="label">{t('browse')}</span>
       </button>
       <button
         class="icon-label-btn"
         id="slide-view-present"
-        title="Present one slide"
+        title={t('presentTitle')}
       >
         <svg
           width="16"
@@ -418,7 +425,7 @@ if (md.trim()) {
             stroke-width="1.5"
             stroke-linejoin="round"></polygon></svg
         >
-        <span class="label">Present</span>
+        <span class="label">{t('present')}</span>
       </button>
     </div>
   </div>
@@ -451,6 +458,7 @@ if (md.trim()) {
   const presentBox = document.getElementById("marp-slides-present")!;
   const browseSlides = browseBox.querySelector(".marp-slides")! as HTMLElement;
   const total = parseInt(el.dataset.total || "0");
+  const slideLabel = el.dataset.slideLabel || "Slide {n}";
   let current = 0;
   let viewMode: "present" | "browse" = "browse";
 
@@ -504,7 +512,7 @@ if (md.trim()) {
       const item = document.createElement("div");
       item.className = "slide-toc-item";
       const title = getSlideTitle(el);
-      item.innerHTML = `<span class="slide-toc-num">${i + 1}</span><span class="slide-toc-title">${title || `Slide ${i + 1}`}</span>`;
+      item.innerHTML = `<span class="slide-toc-num">${i + 1}</span><span class="slide-toc-title">${title || slideLabel.replace("{n}", String(i + 1))}</span>`;
       item.addEventListener("click", (e) => {
         e.stopPropagation();
         current = i;

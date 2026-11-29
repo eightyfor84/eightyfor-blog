@@ -1,12 +1,15 @@
 ---
 // Generic root redirect for plugin pages: /<module> → /<locale>/<module>.
 // Core does not know any concrete plugin route; the dynamic page enumerates them.
-import { getAllPluginPages } from '../plugins';
+import { getAllPluginPages, passesPluginGate } from '../plugins';
+import { dataSource } from '../data';
 
 export const prerender = true;
 
 export function getStaticPaths() {
-  return getAllPluginPages().map((page: any) => ({ params: { module: page.route } }));
+  return getAllPluginPages()
+    .filter((page: any) => passesPluginGate(page.when, { dataSource }))
+    .map((page: any) => ({ params: { module: page.route } }));
 }
 
 const { module } = Astro.params;

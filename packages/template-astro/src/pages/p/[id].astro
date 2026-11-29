@@ -1,0 +1,51 @@
+---
+// Root redirect for static pages: /p/<id> → /{lang}/p/<id>
+// (`about` keeps its canonical /{lang}/about route.)
+import { dataSource } from '../../data';
+
+export const prerender = true;
+
+export function getStaticPaths() {
+  return dataSource
+    .getPages()
+    .filter((page) => page.visibility === 'visible' && page.kind !== 'legal')
+    .map((page) => ({ params: { id: page.id } }));
+}
+
+const id = String(Astro.params.id || '');
+const fallbackPath = `/en/p/${id}`;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>Redirecting…</title>
+    <noscript><meta http-equiv="refresh" content={`0; url=${fallbackPath}`} /></noscript>
+  </head>
+  <body>
+    <script>
+      (function () {
+        var path = window.location.pathname.replace(/\/+$/, '');
+        var id = decodeURIComponent(path.slice(path.lastIndexOf('/') + 1));
+        var zh = false;
+        try {
+          var pref = localStorage.getItem('locale') || '';
+          if (pref === 'zh-CN' || pref === 'zh') zh = true;
+          else if (pref === 'en') zh = false;
+          else {
+            var m = document.cookie.match(/(?:^|; )locale=([^;]+)/);
+            var cp = m ? m[1] : '';
+            if (cp === 'zh-CN' || cp === 'zh') zh = true;
+            else if (cp === 'en') zh = false;
+            else zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
+          }
+        } catch (e) {
+          zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
+        }
+        var target = '/p/' + encodeURIComponent(id);
+        window.location.replace((zh ? '/zh' : '/en') + target + window.location.search + window.location.hash);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Chronicle Aurora — 清空 data/（全局重置 ③）
+ * Chronicle — 清空 data/（全局重置 ③）
  *
  * 清空内容数据，回到全新博客状态：
  *   - 删除: posts/*（含文章与 index.json）、comments/、comments-pending/、assets/、
@@ -13,6 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { REPO_ROOT } from './lib/schema-defaults.mjs'
+import { buildPostIndexFile } from '../packages/shared/src/postIndex.ts'
 
 const DRY_RUN = process.argv.includes('--dry-run')
 
@@ -36,7 +37,7 @@ function ensureSkeleton() {
   const postsDir = path.join(REPO_ROOT, 'data', 'posts')
   fs.mkdirSync(postsDir, { recursive: true })
   const idxPath = path.join(postsDir, 'index.json')
-  if (!DRY_RUN) fs.writeFileSync(idxPath, '{}\n', 'utf-8')
+  if (!DRY_RUN) fs.writeFileSync(idxPath, JSON.stringify(buildPostIndexFile([]), null, 2) + '\n', 'utf-8')
 }
 
 function log(...args) { console.log('[reset-data]', ...args) }

@@ -18,7 +18,7 @@ export const friends: PluginManifest = {
   },
   slots: [
     // 导航链接（NavHeader nav-link 槽位）——插件禁用/删除 → 链接消失
-    { slot: 'nav-link', component: NavFriendsLink },
+    { slot: 'nav-link', component: NavFriendsLink, order: 20 },
   ],
   dataHooks: friendsDataHooks,
   settingsSchema: ['friends'],

@@ -4,12 +4,10 @@
   },
   "nav": {
     "home": "首页",
-    "search": "搜索",
-    "friends": "朋友",
-    "collection": "合集",
     "posts": "文章",
     "settings": "设置",
     "about": "关于",
+    "legal": "法律声明",
     "menu": "菜单"
   },
   "inblog": {
@@ -24,7 +22,8 @@
     "updated": "更新于",
     "words": "字数",
     "readingTime": "阅读时间",
-    "aiGeneratedTip": "文章含 AI 生成内容"
+    "aiGeneratedTip": "文章含 AI 生成内容",
+    "aiTranslatedTip": "文章由 AI 翻译"
   },
   "misc": {
     "backToTop": "回到顶部"
@@ -70,13 +69,9 @@
     "articleCardTitle": "焦点内容",
     "latestArticles": "最新文章",
     "viewAll": "查看全部",
-    "viewAllTags": "查看全部标签",
     "noPostsAvailable": "暂无文章。",
     "authorInfo": "作者信息",
     "topicNavigation": "主题导航",
-    "quickSearch": "快速搜索",
-    "collectionList": "合集列表",
-    "tagCloud": "标签云",
     "popularRecommended": "热门 / 推荐阅读卡片",
     "recommendedReading": "推荐阅读",
     "noRecommendedPosts": "暂无推荐内容。",
@@ -94,15 +89,10 @@
     "rssSubscribe": "RSS 订阅",
     "email": "邮箱",
     "footerCopyright": "© {year} {siteTitle} · All rights reserved · <备案号>",
-    "collectionMeta": "{posts} 篇文章 · {groups} 个分组",
     "browseBlogs": "浏览博客",
     "browseBlogsDescription": "按时间追踪最新内容。",
     "topicSearch": "主题搜索",
     "topicSearchDescription": "按标签继续订阅主题。",
-    "collectionsEntry": "合集入口",
-    "collectionsEntryDescription": "把文章装进主题流。",
-    "friendsEntry": "朋友页",
-    "friendsEntryDescription": "连接到站点网络。",
     "aboutEntry": "关于本站",
     "aboutEntryDescription": "了解作者与站点。",
     "recentPublished": "最近发布"
@@ -138,9 +128,6 @@
       "preview": "仅图像",
       "notPrerendered": "未找到预渲染的 Mermaid SVG。"
     }
-  },
-  "tag": {
-    "featured": "精选"
   },
   "formula": {
     "copied": "公式已复制"

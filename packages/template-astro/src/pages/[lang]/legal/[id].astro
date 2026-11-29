@@ -1,0 +1,52 @@
+---
+export const prerender = true;
+
+export function getStaticPaths() {
+  // Only published legal pages get a route; drafts stay in the CMS/editor.
+  const legal = dataSource
+    .getPages()
+    .filter((page) => page.kind === 'legal' && page.visibility === 'visible');
+  const paths = [];
+  for (const page of legal) {
+    for (const lang of ['zh', 'en']) {
+      paths.push({ params: { lang, id: page.id } });
+    }
+  }
+  return paths;
+}
+
+import Layout from '../../../layouts/Layout.astro';
+import MarkdownPageArticle from '../../../components/MarkdownPageArticle.astro';
+import { getTranslation, getLocale } from '../../../utils/i18n';
+import { buildLocalizedPath } from '../../../utils/routeLocale';
+import { loadSiteSettings } from '../../../utils/siteSettings';
+import { dataSource } from '../../../data';
+
+const locale = getLocale(Astro.locals);
+const t = (key: string) => getTranslation(locale, key);
+const settings = await loadSiteSettings();
+
+const page = dataSource.getPage(String(Astro.params.id), Astro.params.lang);
+const pageTitle = page?.title || (locale === 'zh-CN' ? '法律条款' : 'Legal');
+const metaDescription = page?.summary
+  || (locale === 'zh-CN' ? '法律条款页面' : 'Legal page');
+
+const alternates = [...new Set([page?.lang, page?.sourceLang, ...(page?.translations || [])].filter(Boolean) as string[])]
+  .map((lang) => ({ hreflang: lang, href: buildLocalizedPath(lang, `/legal/${String(Astro.params.id)}/`) }));
+---
+
+<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }}>
+  <MarkdownPageArticle
+    title={pageTitle}
+    html={page?.compiledHtml || ''}
+    locale={locale}
+    empty={locale === 'zh-CN' ? '暂无内容。' : 'Nothing here yet.'}
+  />
+</Layout>
+
+<script>
+  import('../../../utils/mathTooltip').then(({ initMathTooltip }) => {
+    initMathTooltip(document.querySelector('.chr-md'));
+  }).catch(() => {});
+</script>
+

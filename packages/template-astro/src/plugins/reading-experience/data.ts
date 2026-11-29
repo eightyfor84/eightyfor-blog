@@ -1,8 +1,7 @@
 /** Reading-experience settings provider: owns TOC / end-of-article defaults. */
-import fs from 'node:fs';
 import path from 'node:path';
-import YAML from 'yaml';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
+import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
 
 const TOC_DEFAULTS = {
   inlineToc: true,
@@ -24,11 +23,7 @@ const END_OF_ARTICLE_DEFAULTS = {
 
 function readSite(): Record<string, any> {
   const dir = getDataContext().dataDir || path.resolve(process.cwd(), 'data');
-  try {
-    return YAML.parse(fs.readFileSync(path.join(dir, 'site.yml'), 'utf-8')) || {};
-  } catch {
-    return {};
-  }
+  return loadMergedSiteConfig(dir);
 }
 
 function enrichSettings(settings: Record<string, any>): void {

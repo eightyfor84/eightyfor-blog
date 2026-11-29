@@ -1,5 +1,5 @@
 ---
-import './styles/floating-toc.css';
+import stylesUrl from './styles/floating-toc.css?url';
 import type { TocItem } from '../../utils/toc';
 
 interface Props {
@@ -33,6 +33,8 @@ const tocFloatAlwaysExpanded = _tocCfg.tocFloatAlwaysExpanded === true;
 const effectiveCollapsed = collapsed !== undefined ? collapsed : !tocFloatAlwaysExpanded;
 const effectiveAlwaysExpanded = alwaysExpanded !== undefined ? alwaysExpanded : tocFloatAlwaysExpanded;
 ---
+
+<link rel="stylesheet" href={stylesUrl} />
 
 <div id="floating-toc-root" data-mount-to-body={String(mountToBody)}>
   {toc.length > 0 && (

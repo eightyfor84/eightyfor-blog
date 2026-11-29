@@ -6,7 +6,7 @@ export const slidesMeta = {
   description: 'Marp slide rendering — Marp 幻灯片渲染（post 级配置走 frontmatter slideshow 段）',
   featureFlag: 'enabled',
   schemaId: 'chronicle:slideshow',
-  filePath: 'data/site.yml',
+  filePath: 'data/plugins/slides/config.yml',
   format: 'yaml' as const,
   storage: 'post' as const,
   builtin: true,

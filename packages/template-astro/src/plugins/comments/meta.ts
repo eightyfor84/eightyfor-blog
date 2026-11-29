@@ -6,9 +6,9 @@ export const commentsMeta = {
   description: 'Master switch, backend, attitude, image upload — 主开关与评论配置（后端/态度/图床）',
   featureFlag: 'enabled',
   schemaId: 'chronicle:comments',
-  filePath: 'data/site.yml',
+  filePath: 'data/plugins/comments/config.yml',
   format: 'yaml' as const,
-  storage: 'site' as const,
+  storage: 'file' as const,
   builtin: true,
   entries: [{ target: 'chronicle:post-page' }],
   contentType: {

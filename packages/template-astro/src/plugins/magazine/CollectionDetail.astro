@@ -1,0 +1,198 @@
+---
+import stylesUrl from './styles/collection.css?url';
+import Layout from '../../layouts/Layout.astro';
+import ChronicleImage from '../../components/ChronicleImage.astro';
+import { buildLocalizedPath } from '../../utils/routeLocale';
+import { withBase } from '../../utils/basePath';
+import collectionCritical from './styles/critical.css?raw';
+import CollectionTreeNode from './CollectionTreeNode.astro';
+import { getTranslation, getLocale } from '../../utils/i18n';
+import { loadSiteSettings } from '../../utils/siteSettings';
+import { dataSource } from '../../data';
+import { assignCollectionSlugs } from '@chronicle/shared/src/collections';
+
+// Magazine plugin: one collection (/<locale>/collection/<slug>/), rendered by
+// the core nested route shell. The shell passes the matched slug.
+
+interface Props {
+  /** Collection slug from the nested route. */
+  slug?: string;
+  /** Route language ('zh' | 'en'). */
+  lang?: string;
+}
+
+const { slug = '', lang } = Astro.props as Props;
+const locale = getLocale(Astro.locals);
+const routeLang = lang === 'en' ? 'en' : 'zh';
+const t = (key: string) => getTranslation(locale, key);
+const settings = await loadSiteSettings();
+
+const routePrefix = withBase(routeLang === 'en' ? '/en' : '/zh');
+const indexHref = buildLocalizedPath(locale, '/collection');
+
+const collections = assignCollectionSlugs((dataSource.getCollections?.(locale) as any) || []);
+const match = collections.find((entry) => entry.slug === slug);
+const name = String(match?.collection.displayName || match?.name || slug);
+const description = String(match?.collection.displayDescription || match?.collection.description || '').trim();
+const cover = String(match?.collection.cover || '').trim();
+const nodes = Array.isArray(match?.collection.nodes) ? (match!.collection.nodes as any[]) : [];
+
+const publishedPosts = dataSource.getPublishedPosts(locale);
+const postTitles: Record<string, string> = {};
+const postTypes: Record<string, string> = {};
+for (const post of publishedPosts) {
+  const id = String(post.id);
+  postTitles[id] = String(post.title || '').trim();
+  postTypes[id] = String(post.type || 'article').trim();
+}
+
+const title = t('collection.navTitlePattern').replace('{name}', name);
+const metaDescription = description || t('collection.title');
+const isCompleted = (match?.collection as any)?.completed === true;
+---
+
+<link rel="stylesheet" href={stylesUrl} />
+
+<Layout title={title} settings={settings} locale={locale} meta={{ description: metaDescription }}>
+  <Fragment slot="head"><style is:inline set:html={collectionCritical} /></Fragment>
+  <div class="collection-container">
+    {cover ? (
+      <div class="detail-cover-bg" aria-hidden="true">
+        <ChronicleImage
+          src={cover}
+          alt=""
+          class="detail-cover-img"
+          width={1600}
+          height={900}
+          sizes="(max-width: 720px) 480px, 960px"
+          loading="eager"
+          decoding="async"
+        />
+      </div>
+    ) : null}
+    <main class="collection-main">
+      <div class="layer-detail">
+        <section
+          class="collection-detail-panel"
+          data-name={name}
+          data-slug={slug}
+          data-cover={cover}
+        >
+          <div class="detail-header">
+            <a class="back-btn" href={indexHref}>{t('collection.backToList')}</a>
+          </div>
+
+          <div class="collection-detail-heading">
+            <h2 class="collection-title" tabindex="-1">{name}</h2>
+            {isCompleted ? (
+              <span class="collection-completed-badge">{t('collection.completed')}</span>
+            ) : null}
+          </div>
+
+          {description ? <p class="collection-desc">{description}</p> : null}
+
+          <div class="collection-tree">
+            {nodes.length ? (
+              <ul>
+                {nodes.map((node: any) => (
+                  <CollectionTreeNode
+                    node={node}
+                    postTitles={postTitles}
+                    postTypes={postTypes}
+                    routePrefix={routePrefix}
+                    locale={locale}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div class="collection-tree-empty">{t('collection.emptyCollection')}</div>
+            )}
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</Layout>
+
+<script>
+  // Collection detail tree: expand/collapse group folders. Delegated on the
+  // tree so nested groups and soft navigation both work.
+  function initCollectionTree() {
+    document.querySelectorAll<HTMLElement>('.collection-tree').forEach((tree) => {
+      if (tree.dataset.treeReady === 'true') return;
+      tree.dataset.treeReady = 'true';
+      tree.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const button = target?.closest<HTMLButtonElement>('.group-header[data-group]');
+        if (!button || !tree.contains(button)) return;
+        const children = button.parentElement?.querySelector<HTMLElement>(':scope > .children-container');
+        if (!children) return;
+        const open = children.hidden;
+        children.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+        button.classList.toggle('active', open);
+      });
+    });
+  }
+
+  initCollectionTree();
+  document.addEventListener('astro:page-load', initCollectionTree);
+</script>
+
+<style>
+  .collection-container {
+    position: relative;
+    z-index: 1;
+  }
+  .detail-cover-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background: var(--app-bg-pri);
+    opacity: .7;
+    filter: blur(18px) saturate(.9);
+    transform: scale(1.06);
+  }
+  .detail-cover-bg picture {
+    display: contents;
+  }
+  .detail-cover-bg .detail-cover-img {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+  .detail-cover-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--app-bg-pri) 36%, transparent) 0%,
+      color-mix(in srgb, var(--app-bg-pri) 66%, transparent) 52%,
+      var(--app-bg-pri) 100%);
+  }
+  .collection-main,
+  .layer-detail {
+    position: relative;
+    z-index: 1;
+  }
+  .collection-detail-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .collection-completed-badge {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+  }
+</style>

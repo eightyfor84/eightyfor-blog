@@ -6,7 +6,7 @@
     "zh-CN": "友链管理"
   },
   "x-lang": "en",
-  "x-version": "2.0.2",
+  "x-version": "2.0.4",
   "x-migrations": [],
   "type": "object",
   "x-nav": {
@@ -32,29 +32,19 @@
       "x-order": 2,
       "items": {
         "type": "object",
-        "required": [
-          "name",
-          "homeUrl"
-        ],
+        "required": [],
         "properties": {
-          "name": {
+          "profile": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 60,
-            "x-widget": "input",
-            "x-order": 1,
+            "x-widget": "profile-picker",
+            "x-order": 0,
             "title": {
-              "en": "Name",
-              "zh": "名称"
-            }
-          },
-          "avatar": {
-            "type": "string",
-            "x-widget": "image-picker",
-            "x-order": 2,
-            "title": {
-              "en": "Avatar",
-              "zh": "头像"
+              "en": "Profile",
+              "zh-CN": "Profile"
+            },
+            "description": {
+              "en": "Identity comes from the selected profile.",
+              "zh-CN": "身份信息来自所选 Profile。"
             }
           },
           "intro": {
@@ -63,28 +53,79 @@
             "x-widget": "textarea",
             "x-order": 3,
             "title": {
-              "en": "Intro",
-              "zh": "简介"
+              "en": "Intro override",
+              "zh": "简介覆盖"
+            },
+            "description": {
+              "en": "Leave empty to use the profile bio.",
+              "zh-CN": "留空则使用 Profile 简介。"
             }
           },
-          "homeUrl": {
-            "type": "string",
-            "format": "uri",
-            "pattern": "^https?://.*",
-            "x-widget": "input",
-            "x-order": 4,
+          "featured": {
+            "type": "boolean",
+            "default": false,
+            "x-widget": "toggle",
+            "x-order": 5,
             "title": {
-              "en": "Home URL",
-              "zh": "主页链接"
+              "en": "Featured",
+              "zh": "精选"
+            },
+            "description": {
+              "en": "Show this card first, regardless of drag order.",
+              "zh-CN": "将该卡片置顶显示，不受拖拽顺序影响。"
+            }
+          },
+          "visible": {
+            "type": "boolean",
+            "default": true,
+            "x-widget": "toggle",
+            "x-order": 6,
+            "title": {
+              "en": "Visible",
+              "zh": "可见"
+            },
+            "description": {
+              "en": "Turn off to hide this card from the friends page.",
+              "zh-CN": "关闭后该卡片不会显示在友链页。"
             }
           },
           "storyPostId": {
             "type": "string",
             "x-widget": "post-picker",
-            "x-order": 5,
+            "x-order": 8,
             "title": {
               "en": "Story Post",
               "zh": "关联文章"
+            }
+          },
+          "name": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 20,
+            "x-advanced": true,
+            "title": {
+              "en": "Legacy name",
+              "zh": "旧名称"
+            }
+          },
+          "avatar": {
+            "type": "string",
+            "x-widget": "image-picker",
+            "x-order": 21,
+            "x-advanced": true,
+            "title": {
+              "en": "Legacy avatar",
+              "zh": "旧头像"
+            }
+          },
+          "link": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 22,
+            "x-advanced": true,
+            "title": {
+              "en": "Legacy home URL",
+              "zh": "旧主页"
             }
           }
         }
@@ -134,10 +175,9 @@
           }
         }
       ],
-      "x-site-flag": true,
       "description": {
-        "en": "Global card layout (stored in site.yml)",
-        "zh-CN": "卡片全局布局（存入 site.yml）"
+        "en": "Global card layout (stored in plugin config)",
+        "zh-CN": "卡片全局布局（存入插件配置）"
       }
     }
   },

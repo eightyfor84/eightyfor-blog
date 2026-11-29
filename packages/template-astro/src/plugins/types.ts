@@ -6,12 +6,20 @@ import type { PluginDataHooks } from '../data/pluginHooks';
 
 /** 页面级贡献：主板动态壳（pages/[lang]/[module].astro）按 route 渲染的页面体组件 */
 export interface PluginPageContribution {
-  /** 主板路由段（/zh/<route>/）——内核不预知，由插件声明 */
+  /** 主板路由段（/zh/<route>/）——内核不预知，由插件声明；全站唯一 */
   route: string;
   /** 页面体组件（自含 Layout 包裹与数据读取） */
   component: any;
-  /** 页面门控：featureFlag 关闭 → 动态壳 getStaticPaths 不生成该页（与静态壳门控同语义） */
-  when?: { featureFlag?: string };
+  /**
+   * 嵌套页：主板壳在 /<lang>/<route>/<slug>/ 渲染 nested.component，并把
+   * { slug, lang } 作为 props 传入。slug 列表在构建期由 subroutes() 计算。
+   */
+  nested?: {
+    component: any;
+    subroutes: () => Array<{ slug: string }>;
+  };
+  /** 页面门控：featureFlag / DataSource capability 不满足 → 不生成该页 */
+  when?: { featureFlag?: string; capability?: keyof DataSource };
 }
 
 /** 槽位级贡献：注入主板页面预置的渲染槽（如文章页文末/评论位） */
@@ -23,6 +31,8 @@ export interface PluginSlotContribution {
       置顶允许多组件（主板 getPluginSlots 按 position 过滤，append 排列）；
       置底必须唯一（registerPlugin 强制——同一 slot 的 bottom 重复注册构建期报错） */
   position?: 'top' | 'bottom';
+  /** 同槽位排序（升序，缺省 50；相同值保持注册顺序）。导航链接用它固定页面顺序。 */
+  order?: number;
   /** 条件渲染（when 门控）：featureFlag 读 site.yml featureFlags 段（opt-out，!== false 即开）；
       两条件都通过才渲染；主板经 getPluginSlots(slot, ctx) 统一评估 */
   when?: {
@@ -125,6 +135,8 @@ export interface PluginTocContext {
 export interface PluginPostAction {
   /** 动作 id，同时作为 data-menu / aria 标识 */
   id: string;
+  /** 胶囊按钮排列顺序（升序，缺省 50；同值保持注册顺序） */
+  order?: number;
   /** 文案 i18n key；缺省用 id */
   labelKey?: string;
   /** 原始 SVG 图标 HTML */
@@ -173,6 +185,8 @@ export interface PluginManifest {
   /** 页面级 critical CSS（页面类型 → CSS 文本，插件 ?raw 提供）：
       主板页面在对应槽位/页面注册时内联——插件禁用/删除 → 不注入（core 零插件样式） */
   critical?: Record<string, string>;
+  /** critical CSS 的门控（与槽位 when 同语义）：如杂志导航 CSS 依赖合集数据能力 */
+  criticalWhen?: { featureFlag?: string; capability?: keyof DataSource };
   /** 文章类型贡献：声明处理的类型 + 降级 + 徽章——插件禁用/删除 → 类型无匹配
       → 文章降级为 fallbackType（默认 article）且无徽章 */
   postTypes?: PluginPostTypeContribution[];

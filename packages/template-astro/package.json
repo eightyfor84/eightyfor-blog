@@ -1,22 +1,24 @@
 {
   "name": "@chronicle/template-astro",
-  "version": "3.1.1",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "check": "astro check"
   },
   "dependencies": {
     "@astrojs/node": "^11.0.2",
     "@marp-team/marp-core": "^4.3.0",
     "@types/highlight.js": "^9.12.4",
     "@types/markdown-it": "^14.1.2",
-    "astro": "^7.2.0",
+    "astro": "^7.2.6",
     "astro-icon": "^1.1.5",
     "dompurify": "^3.4.9",
+    "esbuild": "^0.28.0",
     "highlight.js": "^11.12.0",
     "jsdom": "^29.1.1",
     "katex": "^0.18.0",
@@ -26,11 +28,12 @@
     "mermaid": "^11.15.0",
     "sharp": "^0.35.0",
     "vue": "^3.5.33",
-    "yaml": "^2.9.0",
-    "esbuild": "^0.28.0"
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@tailwindcss/vite": "^4.3.0",
+    "@types/jsdom": "^30.0.0",
     "typescript": "~5.9.3"
   }
 }

@@ -2,6 +2,8 @@
 import './styles/search-experience.css';
 import SearchBox from "./SearchBox.astro";
 import { withBase } from "../../utils/basePath";
+import { dataSource } from '../../data';
+import { localizedTagName } from '@chronicle/shared/src/tags';
 
 interface Props {
   mode?: 'page' | 'overlay';
@@ -25,20 +27,43 @@ const {
   searchSuggestionsEnabled = false,
   fullTextSearchEnabled = false,
   indexUrl = withBase('/posts/index.json'),
-  fullIndexUrl = withBase('/posts/full_index.json'),
+  fullIndexUrl = '',
   initialTitle = '',
   initialTags = [],
   featuredLabel = '',
 } = Astro.props;
 
+// Full-text indexes are per locale: zh-CN has translated bodies, en keeps the
+// source bodies. Posts without a translation fall back to the source body.
+const resolvedFullIndexUrl = fullIndexUrl || withBase(
+  locale === 'zh-CN' ? '/posts/full_index.zh-CN.json' : '/posts/full_index.json',
+);
+
 const instanceId = mode === 'overlay' ? 'search-overlay-searchbox' : 'search-page-searchbox';
 const resultsTitleText = t('search.resultsTitle');
 const resultsCountText = t('search.resultsCount').replace('{count}', '0');
 
+// Canonical tag → localized label (tags.yml locale-qualified aliases). Canonical
+// tag values still drive filtering and URLs.
+const tagLabels: Record<string, string> = {};
+const tagSearchTerms: Record<string, string[]> = {};
+const tagAliases: Record<string, string> = {};
+for (const meta of dataSource.getTags()) {
+  tagLabels[meta.name] = localizedTagName(meta, locale);
+  tagSearchTerms[meta.name] = [...new Set([
+    meta.name,
+    ...(meta.aliases || []),
+    localizedTagName(meta, locale),
+  ].filter(Boolean))];
+  for (const term of tagSearchTerms[meta.name]) {
+    const key = String(term).toLowerCase();
+    if (!(key in tagAliases)) tagAliases[key] = meta.name;
+  }
+}
+
 // SSR-injected client i18n (single source = locales JSON). search-engine.ts
 // reads this — no builtin translation table in client code.
 const searchI18n: Record<string, string> = {
-  'search.tagsCount': t('search.tagsCount'),
   'search.resultDescription': t('search.resultDescription'),
   'search.allPosts': t('search.allPosts'),
   'search.items': t('search.items'),
@@ -57,11 +82,14 @@ const searchConfig = {
   searchSuggestionsEnabled,
   fullTextSearchEnabled,
   indexUrl,
-  fullIndexUrl,
+  fullIndexUrl: resolvedFullIndexUrl,
   initialTitle,
   initialTags,
   featuredLabel,
   noTagsLabel: t('search.noTags'),
+  tagLabels,
+  tagSearchTerms,
+  tagAliases,
 };
 ---
 

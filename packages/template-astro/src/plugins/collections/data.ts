@@ -1,26 +1,49 @@
 /**
  * Collections plugin data provider.
- * Owns collections.yml parsing, post assignment and post ordering. Core only
+ * Owns collections.yml parsing, post memberships and post ordering. Core only
  * sees the generic DataSource hooks registered through the manifest.
+ *
+ * Membership is many-to-many: a post can appear in several collections, and
+ * each membership keeps its group path. `primary: true` on a collection marks
+ * the one consumers use when they need a single collection context.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import YAML from 'yaml';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
+import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
 import type { PostMeta } from '../../data/types';
+import type { CollectionMembership } from '@chronicle/shared/src/postIndex';
+import { normalizePostLocale } from '@chronicle/shared/src/translations';
 import { withBase } from '../../utils/basePath';
+
+interface CollectionLocalization {
+  name?: string;
+  description?: string;
+}
 
 interface CollectionEntry {
   name: string;
   description?: string;
   slug?: string;
   cover?: string;
+  /** Localized name/description keyed by content locale (`en`, `zh-CN`). */
+  i18n?: Record<string, CollectionLocalization>;
+  /** Resolved display name for the requested locale (or the canonical name). */
+  displayName?: string;
+  /** Resolved display description for the requested locale. */
+  displayDescription?: string;
+  /** The default collection when a post belongs to several. */
+  primary?: boolean;
+  /** The series is finished (shown as a badge). */
+  completed?: boolean;
+  /** CMS insertion side for new posts: 'end' (default) or 'start'. */
+  appendMode?: 'end' | 'start';
   nodes?: any[];
 }
 
 interface CollectionData {
   collections: CollectionEntry[];
-  byPost: Map<string, { collection: string; collectionPath: string }>;
+  byPost: Map<string, CollectionMembership[]>;
 }
 
 let cache: CollectionData | null = null;
@@ -39,35 +62,41 @@ function resolveAssetUrl(url: string): string {
 
 function walk(
   nodes: any[] | undefined,
-  colName: string,
+  collection: CollectionEntry,
   parents: string[],
-  byPost: Map<string, { collection: string; collectionPath: string }>,
+  byPost: Map<string, CollectionMembership[]>,
 ) {
   if (!Array.isArray(nodes)) return;
   for (const node of nodes) {
     if (!node) continue;
     if (node.type === 'post' && node.id) {
       const id = String(node.id);
-      // First collection wins, matching template-astro localFs and gen indexer.
-      if (!byPost.has(id)) {
-        byPost.set(id, {
-          collection: colName,
-          collectionPath: parents.length ? `${colName} / ${parents.join(' / ')}` : colName,
-        });
-      }
+      const membership: CollectionMembership = {
+        name: collection.name,
+        path: parents.length
+          ? `${collection.name} / ${parents.join(' / ')}`
+          : collection.name,
+      };
+      if (collection.slug) membership.slug = collection.slug;
+      if (collection.primary) membership.primary = true;
+      const existing = byPost.get(id);
+      if (existing) existing.push(membership);
+      else byPost.set(id, [membership]);
     }
     if (node.type === 'group' && Array.isArray(node.children)) {
-      walk(node.children, colName, [...parents, node.title || 'Untitled'], byPost);
+      walk(node.children, collection, [...parents, node.title || 'Untitled'], byPost);
     }
   }
 }
 
 function load(): CollectionData {
   const dir = dataDir();
-  const file = path.join(dir, 'collections.yml');
+  const file = path.join(dir, 'plugins', 'collections', 'content.yml');
+  const legacy = path.join(dir, 'collections.yml');
+  const source = fs.existsSync(file) ? file : legacy;
   let mtime = 0;
   try {
-    mtime = fs.statSync(file).mtimeMs;
+    mtime = fs.statSync(source).mtimeMs;
     if (cache && cacheMtime === mtime) return cache;
   } catch {
     cache = { collections: [], byPost: new Map() };
@@ -77,25 +106,44 @@ function load(): CollectionData {
 
   let collections: CollectionEntry[] = [];
   try {
-    const raw = YAML.parse(fs.readFileSync(file, 'utf-8'));
-    const list = Array.isArray(raw) ? raw : raw?.collections;
+    const group = loadMergedSiteConfig(dir).collections;
+    const list = group && typeof group === 'object' ? group.collections : [];
     if (Array.isArray(list)) {
-      collections = list.filter(Boolean).map((c: any) => ({
-        ...c,
-        name: String(c.name || ''),
-        description: String(c.description || ''),
-        slug: String(c.slug || ''),
-        cover: resolveAssetUrl(String(c.cover || '')),
-        nodes: Array.isArray(c.nodes) ? c.nodes : [],
-      }));
+      collections = list.filter(Boolean).map((c: any) => {
+        const appendMode = c.appendMode === 'start' ? 'start' : 'end';
+        const i18n: Record<string, CollectionLocalization> = {};
+        if (c.i18n && typeof c.i18n === 'object' && !Array.isArray(c.i18n)) {
+          for (const [locale, value] of Object.entries(c.i18n)) {
+            const key = normalizePostLocale(locale);
+            if (!key || !value || typeof value !== 'object') continue;
+            const loc = value as Record<string, unknown>;
+            i18n[key] = {
+              ...(loc.name ? { name: String(loc.name) } : {}),
+              ...(loc.description ? { description: String(loc.description) } : {}),
+            };
+          }
+        }
+        return {
+          ...c,
+          name: String(c.name || ''),
+          description: String(c.description || ''),
+          slug: String(c.slug || ''),
+          cover: resolveAssetUrl(String(c.cover || '')),
+          nodes: Array.isArray(c.nodes) ? c.nodes : [],
+          ...(Object.keys(i18n).length ? { i18n } : {}),
+          ...(c.primary === true ? { primary: true } : {}),
+          ...(c.completed === true ? { completed: true } : {}),
+          appendMode,
+        };
+      });
     }
   } catch {
     collections = [];
   }
 
-  const byPost = new Map<string, { collection: string; collectionPath: string }>();
+  const byPost = new Map<string, CollectionMembership[]>();
   for (const collection of collections) {
-    if (collection.name) walk(collection.nodes, collection.name, [], byPost);
+    if (collection.name) walk(collection.nodes, collection, [], byPost);
   }
 
   cache = { collections, byPost };
@@ -103,8 +151,17 @@ function load(): CollectionData {
   return cache;
 }
 
-function getCollections(): Record<string, unknown> {
-  return { collections: load().collections };
+function getCollections(locale?: string): Record<string, unknown> {
+  const contentLocale = normalizePostLocale(locale);
+  const collections = load().collections.map((collection) => {
+    const localized = contentLocale ? collection.i18n?.[contentLocale] : undefined;
+    return {
+      ...collection,
+      displayName: localized?.name || collection.name,
+      displayDescription: localized?.description || collection.description || '',
+    };
+  });
+  return { collections };
 }
 
 function getCollectionPostIds(collectionName: string): string[] {
@@ -124,30 +181,22 @@ function getCollectionPostIds(collectionName: string): string[] {
 }
 
 function enrichPost(post: PostMeta): Partial<PostMeta> {
-  const assignment = load().byPost.get(String(post.id));
+  const memberships = load().byPost.get(String(post.id));
   const extensions = { ...(post.extensions || {}) };
-  if (!assignment) {
+  if (!memberships || memberships.length === 0) {
     delete extensions.collections;
     return { extensions };
   }
-  extensions.collections = {
-    name: assignment.collection,
-    path: assignment.collectionPath,
-  };
+  // Many-to-many: keep every membership, collections.yml order preserved.
+  extensions.collections = memberships;
   return { extensions };
 }
 
 function enrichSettings(settings: Record<string, any>): void {
-  const file = path.join(dataDir(), 'collections.yml');
-  let nav: Record<string, any> = {};
-  try {
-    const raw = YAML.parse(fs.readFileSync(file, 'utf-8')) || {};
-    if (raw?.post?.collectionNav && typeof raw.post.collectionNav === 'object') {
-      nav = raw.post.collectionNav;
-    }
-  } catch {
-    /* no collections config */
-  }
+  const group = loadMergedSiteConfig(dataDir()).collections;
+  const nav = group?.post?.collectionNav && typeof group.post.collectionNav === 'object'
+    ? group.post.collectionNav
+    : {};
   settings.post = settings.post || {};
   settings.post.postCollectionNav = {
     alwaysCollapsed: false,

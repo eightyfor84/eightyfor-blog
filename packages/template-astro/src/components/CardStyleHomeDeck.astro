@@ -1,9 +1,10 @@
 ---
 import '../themes/aurora/styles/components/card-style-home-deck.css';
 import { buildLocalizedPath } from "../utils/routeLocale";
-import { withBase } from "../utils/basePath";
 import { loadSiteSettings } from "../utils/siteSettings";
 import { loadSiteProfile } from "../utils/siteProfile";
+import type { RecentUpdates } from "../utils/recentUpdates";
+import { dataSource } from "../data";
 import { getTranslation, getLocale } from "../utils/i18n";
 import { getPluginSlots } from '../plugins';
 import ChronicleImage from "./ChronicleImage.astro";
@@ -24,13 +25,12 @@ const { locale, featureFlags } = Astro.props || {
 // activity 卡片：core 扫描 git 变化产原生条目（app/post/delete），插件
 // changeInterpreter 把各自数据文件变化解释为条目——全部并列同一列表。
 // 卡片流：home-card-flow 注册整卡。
-const TaxonomyBlocks = getPluginSlots('home-card-taxonomy', { featureFlags });
-const FlowCards = getPluginSlots('home-card-flow', { featureFlags });
+const TaxonomyBlocks = getPluginSlots('home-card-taxonomy', { featureFlags, dataSource });
+const FlowCards = getPluginSlots('home-card-flow', { featureFlags, dataSource });
 const t = (key: string) => getTranslation(locale, key);
 const routeLang = locale;
 const blogsPath = buildLocalizedPath(locale, "/blogs");
 const friendsPath = buildLocalizedPath(locale, "/friends");
-const aboutPath = buildLocalizedPath(locale, "/about");
 const settings = await loadSiteSettings();
 const profile = await loadSiteProfile();
 
@@ -70,37 +70,8 @@ const activityIcons = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 12 2 L 21 8 L 12 14 L 3 8 Z"/><path d="M 18 14 L 21 16 L 12 22 L 3 16 L 6 14"/></svg>',
 };
 
-// Home footer site links (profile links + RSS + About). Separators are rendered
-// only *between* items, so disabling any item never leaves a dangling "·".
-type FooterLink = {
-  label: string;
-  href: string;
-  attrs: Record<string, string>;
-};
-const footerLinks: FooterLink[] = [
-  ...(profile?.links || []).map((l) => ({
-    label: l.label,
-    href: l.url,
-    attrs: { target: "_blank", rel: "noopener noreferrer" },
-  })),
-  ...(featureFlags?.rss !== false
-    ? [
-        {
-          label: t("home.rssSubscribe") as string,
-          href: withBase("/rss.xml"),
-          attrs: {
-            rel: "alternate nofollow",
-            type: "application/rss+xml",
-            target: "_blank",
-            title: t("home.rssSubscribe") as string,
-          },
-        },
-      ]
-    : []),
-  ...(featureFlags?.aboutPage !== false
-    ? [{ label: t("nav.about") as string, href: aboutPath, attrs: {} }]
-    : []),
-];
+// The site-wide compact footer now lives in Layout; the card footer is
+// temporarily disabled (styles kept in card-style-home-deck.css for restore).
 
 // Homepage card visibility
 // taxonomy 卡片 = 模板骨架 + 注册块（home-card-taxonomy 槽位）——有注册块才显示；
@@ -157,15 +128,6 @@ function normalizeTag(tag: unknown) {
     .toLowerCase();
 }
 
-function isFeaturedTag(tag: unknown) {
-  const normalized = normalizeTag(tag);
-  return normalized === "featured" || normalized === "精选";
-}
-
-function canonicalTag(tag: unknown) {
-  return isFeaturedTag(tag) ? "featured" : normalizeTag(tag);
-}
-
 function safeDateValue(value: unknown) {
   const date = new Date(String(value || ""));
   return Number.isNaN(date.getTime()) ? new Date(0) : date;
@@ -203,7 +165,7 @@ let deckDataSource: any = null;
 try {
   const { dataSource } = await import("../data");
   deckDataSource = dataSource;
-  posts = dataSource.getPublishedPosts().map((p: any) => ({
+  posts = dataSource.getPublishedPosts(locale).map((p: any) => ({
     ...p,
     content: undefined,
     compiledHtml: undefined,
@@ -218,7 +180,7 @@ const sortedPosts = [...posts].sort(
   (a, b) => safeDateValue(b?.date).getTime() - safeDateValue(a?.date).getTime(),
 );
 const featuredPosts = sortedPosts
-  .filter((post) => Array.isArray(post?.tags) && post.tags.some(isFeaturedTag))
+  .filter((post) => post?.featured === true)
   .slice(0, 5);
 // 首页卡片流只放最近 5 篇：整块卡片流在首屏折线下方，减少条数可直接
 // 缩小首屏 HTML/节点数（其余文章走“查看全部”）。
@@ -238,12 +200,6 @@ const recommendedPosts = uniqueById([...featuredPosts, ...recentPosts])
 // the "last updated" label reads "Unknown" and the content list is static.
 // 插件动态（合集/友链等）由各插件 changeInterpreter 自解释后并列进同一列表——
 // core 只持有帖子/应用/删除动态，零插件数据语义。
-type RecentUpdatesData = {
-  latestCommitDate: string;
-  appUpdated: boolean;
-  changedPosts: { id: string; title: string; isNew: boolean }[];
-  deletedCount: number;
-};
 type ActivityItem = {
   // tone 不限 core 预设（app/post/delete）——插件 changeInterpreter 可自定义
   // （如 collections 的 'collection'）；图标/样式随 tone 查表（缺省回退）
@@ -264,9 +220,9 @@ const staleDays = sanitizeDays(settings?.recentUpdates?.staleDays, 30);
 const aggregateDays = sanitizeDays(settings?.recentUpdates?.aggregateDays, 7);
 // Fixed changelog target for the "App updated" activity item.
 const appChangelogUrl =
-  "https://github.com/vanvanhasnophi/chronicle-aurora/commits/main/";
+  "https://github.com/vanvanhasnophi/chronicle/commits/main/";
 
-let recentUpdates: RecentUpdatesData | null = null;
+let recentUpdates: RecentUpdates | null = null;
 try {
   const { getRecentUpdates } = await import("../utils/recentUpdates");
   recentUpdates = await getRecentUpdates({
@@ -471,46 +427,6 @@ const cardProps: Record<string, Record<string, unknown>> = {
       </div>
     ))}
   </div>
-
-  <footer class="panel-card mtl-container home-footer">
-    <div class="home-footer__links">
-      <nav class="home-footer__nav" aria-label={t("home.siteLinksAria")}>
-        {
-          footerLinks.map((link, i) => (
-            <>
-              {i > 0 ? <span class="home-footer__sep">·</span> : null}
-              <a href={link.href} {...link.attrs}>
-                {link.label}
-              </a>
-            </>
-          ))
-        }
-      </nav>
-    </div>
-
-    <div class="home-footer__meta">
-      <div>
-        © {__YEAR__}&nbsp;
-        {siteTitle} · All rights reserved · Powered by Chronicle Aurora v{
-          __VERSION__
-        }
-      </div>
-      {
-        settings?.icpNumber ? (
-          <div>
-            备案号：
-            <a
-              href="https://beian.miit.gov.cn/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {settings.icpNumber}
-            </a>
-          </div>
-        ) : null
-      }
-    </div>
-  </footer>
 </section>
 
 
@@ -521,12 +437,12 @@ const cardProps: Record<string, Record<string, unknown>> = {
   // Pure CSS cannot move cards between columns.
   (() => {
     function init() {
-      const flows = document.querySelector('.card-flows');
+      const flows = document.querySelector('.card-flows') as HTMLElement | null;
       if (!flows || flows.dataset.columnLayout === '1') return;
-      const columns = [...flows.querySelectorAll('.flow-column')];
+      const columns = [...flows.querySelectorAll<HTMLElement>('.flow-column')];
       if (columns.length < 2) return;
 
-      const slots = [...flows.querySelectorAll('.home-card-slot')];
+      const slots = [...flows.querySelectorAll<HTMLElement>('.home-card-slot')];
       const configured = columns.length;
       // Capture the SSR widths once: this runs from both DOMContentLoaded and
       // astro:page-load, and a second run would otherwise read back the already

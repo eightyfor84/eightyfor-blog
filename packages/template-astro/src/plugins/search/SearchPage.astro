@@ -28,7 +28,7 @@ const metaDescription = locale === "zh-CN"
   : "Search Chronicle posts and content by title or tags.";
 ---
 
-<Layout title={t("nav.search")} settings={settings} scrollable={false} meta={{ description: metaDescription }}>
+<Layout title={t("nav.search")} settings={settings} locale={locale} scrollable={false} meta={{ description: metaDescription }}>
   <Fragment slot="head">
     <style is:inline set:html={searchCritical} />
     {globalSearchEnabled && <meta http-equiv="refresh" content={`0;url=${homePath}`} />}
@@ -61,7 +61,6 @@ const metaDescription = locale === "zh-CN"
       searchSuggestionsEnabled={searchSuggestionsEnabled}
       fullTextSearchEnabled={fullTextSearchEnabled}
       indexUrl={withBase("/posts/index.json")}
-      fullIndexUrl={withBase("/posts/full_index.json")}
       featuredLabel={t("tag.featured")}
     />
   )}

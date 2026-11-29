@@ -9,6 +9,8 @@
  */
 // @ts-nocheck
 
+import { localizePostIndexEntry, normalizePostIndex } from '@chronicle/shared/src/postIndex';
+
 /** Post index item (from posts/index.json) — P3-5 typed. */
 export interface SearchIndexItem {
   id: string;
@@ -17,6 +19,7 @@ export interface SearchIndexItem {
   tags?: string[];
   summary?: string;
   status?: string;
+  featured?: boolean;
 }
 
 export interface SearchEngineConfig {
@@ -32,6 +35,12 @@ export interface SearchEngineConfig {
   initialTags: string[];
   featuredLabel: string;
   noTagsLabel: string;
+  /** Canonical tag → localized display label (from data/tags.yml). */
+  tagLabels?: Record<string, string>;
+  /** Canonical tag → all matchable terms (name, aliases, localized name). */
+  tagSearchTerms?: Record<string, string[]>;
+  /** Lowercased tag term (name/alias/localized) → canonical tag name. */
+  tagAliases?: Record<string, string>;
 }
 
 // Index caches — shared across soft-navigation re-inits so we only fetch once.
@@ -59,7 +68,24 @@ export function initSearchExperience(config: SearchEngineConfig) {
     initialTags,
     featuredLabel,
     noTagsLabel,
+    tagLabels = {},
+    tagSearchTerms = {},
+    tagAliases = {},
   } = config;
+
+  const tagLabel = (name) => tagLabels[String(name)] || String(name);
+  const canonicalTag = (tag) => {
+    const text = String(tag ?? '').trim();
+    return tagAliases[text.toLowerCase()] || text;
+  };
+  const tagDisplayLabel = (name) => {
+    if (name === 'featured' || name === '精选') return featuredLabel || String(name);
+    return tagLabel(name);
+  };
+  const tagMatches = (name, keyword) => {
+    const terms = [name, tagDisplayLabel(name), ...(tagSearchTerms[name] || [])];
+    return terms.some((term) => String(term).toLowerCase().includes(keyword));
+  };
 
   // Abort any prior init for this instance, then start fresh.
   const prev = _controllers.get(instanceId);
@@ -146,10 +172,8 @@ export function initSearchExperience(config: SearchEngineConfig) {
       _lightIndexPromise = fetch(indexUrl, { cache: 'force-cache' })
         .then((r) => { if (!r.ok) throw new Error('index fetch failed: ' + r.status); return r.json(); })
         .then((raw) => {
-          // posts/index.json is object-keyed; inject the key as `id`.
-          _lightIndex = Array.isArray(raw)
-            ? raw
-            : Object.entries(raw).map(([id, v]) => ({ id, ...v }));
+          // indexVersion 2 wrapper / bare array / legacy object keyed by id.
+          _lightIndex = normalizePostIndex(raw);
           return _lightIndex;
         })
         .finally(() => { _lightIndexPromise = null; });
@@ -163,7 +187,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
       _fullIndexPromise = fetch(fullIndexUrl, { cache: 'force-cache' })
         .then((r) => { if (!r.ok) throw new Error('full index fetch failed: ' + r.status); return r.json(); })
         .then((raw) => {
-          _fullIndex = Array.isArray(raw) ? raw : Object.values(raw);
+          _fullIndex = normalizePostIndex(raw);
           return _fullIndex;
         })
         .finally(() => { _fullIndexPromise = null; });
@@ -187,17 +211,29 @@ export function initSearchExperience(config: SearchEngineConfig) {
     return arr;
   }
 
+  // Translated display fields for the active locale (titles/summary/tags) are
+  // applied per request, leaving the shared index caches locale-neutral.
+  const localizeEntries = (entries) => entries.map((entry) => localizePostIndexEntry(entry, locale));
+
+  // `featured` is a boolean, not a stored tag. Expose it as a virtual tag in
+  // search so the tag cloud, `?tags=featured` links and result cards still work.
+  const withFeaturedTag = (entries) => entries.map((entry) => {
+    if (entry.featured !== true) return entry;
+    const tags = (Array.isArray(entry.tags) ? entry.tags : []).filter((tag) => tag !== 'featured' && tag !== '精选');
+    return { ...entry, tags: ['featured', ...tags] };
+  });
+
   async function loadSearchEntries() {
     // Full-text search matches body; the full index is already published-only.
     if (fullTextSearchEnabled) {
       try {
         const full = await loadFullIndex();
-        if (full && full.length) return full;
+        if (full && full.length) return withFeaturedTag(localizeEntries(full));
       } catch (e) { /* fall back to light index */ }
     }
     const light = await loadLightIndex();
     // Light index may include drafts — match getPublishedPosts() semantics.
-    return light.filter((p) => p.status === undefined || p.status === 'published');
+    return withFeaturedTag(localizeEntries(light.filter((p) => p.status === undefined || p.status === 'published')));
   }
 
   const root = document.querySelector(`[data-search-experience="${instanceId}"]`);
@@ -217,7 +253,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
     return String(template).replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? ''));
   };
 
-  const parsedInitialTags = [...initialTags];
+  const parsedInitialTags = [...new Set(initialTags.map(canonicalTag).filter(Boolean))];
 
   // State
   let searchQuery = initialTitle;
@@ -278,7 +314,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
       }
 
       if (tags) {
-        const tagList = tags.split(",").filter((x) => x.trim());
+        const tagList = tags.split(",").map((tag) => canonicalTag(tag)).filter(Boolean);
         selectedTags = [...new Set([...selectedTags, ...tagList])];
         tagList.forEach((tag) => {
           const tagElement = root.querySelector(`.tag-cloud-item[data-tag="${CSS.escape(tag)}"]`);
@@ -377,7 +413,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
       const isF = tagData.name === "featured" || tagData.name === "精选";
       return `
         <button class="tag-cloud-item${isF ? " featured" : ""}" data-tag="${esc(tagData.name)}">
-          ${esc(isF ? featuredLabel : tagData.name)}
+          ${esc(isF ? featuredLabel : tagLabel(tagData.name))}
           <span class="tag-count">${tagData.count}</span>
         </button>
       `;
@@ -387,6 +423,11 @@ export function initSearchExperience(config: SearchEngineConfig) {
   function renderTagChips() {
     const selectedTagsHeader = root.querySelector("#selected-tags-header");
     const selectedTagsList = root.querySelector("#selected-tags-list");
+
+    // Featured is a boolean-like filter: while it is selected the whole search
+    // experience borrows the featured palette instead of the site accent.
+    const featuredSelected = selectedTags.some((tag) => tag === 'featured' || tag === '精选');
+    root.classList.toggle('is-featured-filter', featuredSelected);
 
     if (!selectedTagsList) return;
 
@@ -398,7 +439,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
           const isF = tag === "featured" || tag === "精选";
           return `
           <span class="selected-tag-chip ${isF ? "featured" : ""}">
-            #${esc(isF ? featuredLabel : tag)}
+            #${esc(isF ? featuredLabel : tagLabel(tag))}
             <button class="chip-remove ${isF ? "featured" : ""}" data-tag="${esc(tag)}" title="移除标签">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -472,7 +513,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
 
     searchQuery = keyword;
     suggestionQuery = keyword;
-    selectedTags = [...new Set(tags)];
+    selectedTags = [...new Set(tags.map(canonicalTag).filter(Boolean))];
     isTagCloudOpen = view === 'tags';
 
     syncSearchBoxValue(keyword);
@@ -501,9 +542,9 @@ export function initSearchExperience(config: SearchEngineConfig) {
     }
 
     if (tags && tags.length > 0) {
-      const wanted = tags.map((t) => String(t).trim().toLowerCase());
+      const wanted = tags.map((t) => canonicalTag(t).toLowerCase());
       entries = entries.filter((p) => {
-        const postTags = (p.tags || []).map((x) => String(x).trim().toLowerCase());
+        const postTags = (p.tags || []).map((x) => canonicalTag(x).toLowerCase());
         return wanted.every((t) => postTags.includes(t));
       });
     }
@@ -554,25 +595,23 @@ export function initSearchExperience(config: SearchEngineConfig) {
         if (resultsHeader) resultsHeader.style.display = "flex";
 
         if (resultsTitle && resultsCount) {
-          let searchDescription = "";
+          // Keyword and tags share one display budget: keep the header to at
+          // most four quoted parts in total, so adding a search term does not
+          // silently add a fifth segment.
+          const MAX_DESCRIPTION_PARTS = 4;
+          const descriptionParts: string[] = [];
+          if (searchQuery.trim()) descriptionParts.push(`"${searchQuery.trim()}"`);
+          const allTagLabels = selectedTags.map((tag) => tagDisplayLabel(tag));
+          descriptionParts.push(...allTagLabels.map((label) => `"${label}"`));
 
-          if (searchQuery.trim()) {
-            searchDescription += `"${searchQuery.trim()}"`;
-          }
-
-          if (selectedTags.length > 0) {
-            if (searchQuery.trim()) searchDescription += " + ";
-            if (selectedTags.length === 1) {
-              searchDescription += `"${selectedTags[0]}"`;
-            } else {
-              const extraCount = selectedTags.length - 1;
-  searchDescription += `"${selectedTags[0]}"${extraCount > 0 ? t("search.tagsCount", { count: extraCount }) : ""}`;
-            }
-          }
-
+          const visibleParts = descriptionParts.slice(0, MAX_DESCRIPTION_PARTS);
+          let searchDescription = visibleParts.join(" + ");
+          if (descriptionParts.length > visibleParts.length) searchDescription += " …";
           if (!searchDescription) searchDescription = t("search.allPosts");
 
           resultsTitle.textContent = t("search.resultDescription", { searchDescription });
+          if (descriptionParts.length) resultsTitle.title = descriptionParts.join(" + ");
+          else resultsTitle.removeAttribute("title");
           resultsCount.textContent = t("search.items", { count: filtered.length });
         }
 
@@ -600,7 +639,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
                 ? `<div class="se--post-tags">${sortTagsList(post.tags)
                     .map((tag) => {
                       const matched = selectedTags.some((t) => String(t).toLowerCase() === String(tag).toLowerCase());
-                      return `<span class="tag-display${isF(tag) ? " featured" : ""}${matched ? " match" : ""}">#${esc(isF(tag) ? featuredLabel : tag)}</span>`;
+                      return `<span class="tag-display${isF(tag) ? " featured" : ""}${matched ? " match" : ""}">#${esc(isF(tag) ? featuredLabel : tagLabel(tag))}</span>`;
                     })
                     .join("")}</div>`
                 : "";
@@ -726,7 +765,8 @@ export function initSearchExperience(config: SearchEngineConfig) {
     suggestionList.innerHTML = suggestions.map((s, i) => {
       if (s.type === 'tag') {
         const isF = s.name === 'featured' || s.name === '精选';
-        return `<div class="suggestion-item suggestion-tag${isF ? ' featured' : ''}" data-index="${i}"><span class="suggestion-kind">${tagIcon}</span><span>${esc(isF ? featuredLabel : s.name)}</span></div>`;
+        const label = s.label || tagDisplayLabel(s.name);
+        return `<div class="suggestion-item suggestion-tag${isF ? ' featured' : ''}" data-index="${i}"><span class="suggestion-kind">${tagIcon}</span><span>${esc(isF ? featuredLabel : label)}</span></div>`;
       }
       return `<div class="suggestion-item suggestion-post" data-index="${i}"><span class="suggestion-kind">${postIcon}</span><span>${esc(s.title)}</span></div>`;
     }).join('');
@@ -749,17 +789,27 @@ export function initSearchExperience(config: SearchEngineConfig) {
       const light = await loadLightIndex();
       if (signal.aborted) return;
 
-      // Tag suggestions — quick name match on the tag cloud data.
-      const tagSuggestions = (_allTagData || [])
-        .filter((tg) => tg.name.toLowerCase().includes(kw))
-        .slice(0, 5)
-        .map((tg) => ({ type: 'tag', name: tg.name, count: tg.count }));
+      const published = light.filter((p) => p.status === undefined || p.status === 'published');
+      const sourceById = new Map(published.map((p) => [p.id, p]));
+      const posts = withFeaturedTag(localizeEntries(published));
 
-      // Post suggestions — title match only; summary/tags/body are search
-      // criteria, not suggestion criteria.
-      const posts = light.filter((p) => p.status === undefined || p.status === 'published');
+      // Tag suggestions match any tag term (canonical, alias, localized label);
+      // the displayed label still follows the site language.
+      const tagData = _allTagData || computeAllTagData(posts);
+      const tagSuggestions = tagData
+        .filter((tg) => tagMatches(tg.name, kw))
+        .slice(0, 5)
+        .map((tg) => ({ type: 'tag', name: tg.name, label: tagDisplayLabel(tg.name), count: tg.count }));
+
+      // Post suggestions match the localized title or the source title, so
+      // typing "guide" on the Chinese site still finds "合集指南". The title
+      // shown in the suggestion is always the localized one.
       const postSuggestions = posts
-        .filter((p) => (p.title || '').toLowerCase().includes(kw))
+        .filter((p) => {
+          const localized = String(p.title || '').toLowerCase();
+          const source = String(sourceById.get(p.id)?.title || '').toLowerCase();
+          return localized.includes(kw) || source.includes(kw);
+        })
         .slice(0, 5)
         .map((p) => ({ type: 'post', id: p.id, title: p.title, date: p.date }));
 
@@ -936,7 +986,10 @@ export function initSearchExperience(config: SearchEngineConfig) {
     try {
       const light = await loadLightIndex();
       if (signal.aborted) return;
-      _allTagData = computeAllTagData(light.filter((p) => p.status === undefined || p.status === 'published'));
+      // Use the same localized + virtual-featured entries as search results, so
+      // the `featured` count reflects the boolean flag.
+      const published = light.filter((p) => p.status === undefined || p.status === 'published');
+      _allTagData = computeAllTagData(withFeaturedTag(localizeEntries(published)));
       renderTagCloud();
     } catch (e) { /* tag cloud stays empty; search still works via filter */ }
 

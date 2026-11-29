@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:magazine",
+  "title": {
+    "en": "Magazine",
+    "zh-CN": "合集页面"
+  },
+  "x-lang": "en",
+  "x-version": "1.0.0",
+  "x-migrations": [],
+  "type": "object",
+  "x-nav": {
+    "group": "template",
+    "tabs": {
+      "": {
+        "label": {
+          "en": "Magazine",
+          "zh-CN": "合集页面"
+        },
+        "icon": "folder-tree",
+        "order": 9
+      }
+    }
+  },
+  "properties": {
+    "covers": {
+      "type": "boolean",
+      "default": true,
+      "x-widget": "toggle",
+      "x-order": 1,
+      "title": {
+        "en": "Collection covers",
+        "zh-CN": "合集封面"
+      },
+      "description": {
+        "en": "Show each collection's cover on the collection index.",
+        "zh-CN": "在合集索引页显示每个合集的封面。"
+      }
+    }
+  }
+}

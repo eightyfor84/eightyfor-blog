@@ -1,5 +1,5 @@
 ---
-import './styles/ai-summary.css';
+import stylesUrl from './styles/ai-summary.css?url';
 import { getPostExtension } from '../../data/extensions';
 
 interface Props {
@@ -12,6 +12,8 @@ const aiLocale = locale === 'en' ? 'en' : 'zh';
 const summary = ai?.summaries?.[aiLocale]?.summary || ai?.summaries?.en?.summary;
 const label = locale === 'en' ? 'AI Summary' : 'AI 摘要';
 ---
+
+<link rel="stylesheet" href={stylesUrl} />
 {summary && (
   <section class="ai-summary mtl-surface" aria-label={label}>
     <div class="ai-summary-head">

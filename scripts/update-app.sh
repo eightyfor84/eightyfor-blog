@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Chronicle Aurora — Upstream Update
+# Chronicle — Upstream Update
 #
-# Pull the latest Chronicle Aurora framework changes from upstream
+# Pull the latest Chronicle framework changes from upstream
 # while keeping your local data/ and .chronicle/ untouched.
 #
 # Usage:
@@ -13,7 +13,7 @@
 #   protected dirs is harmless — the backup overwrites it all.
 #
 # The upstream remote is explicit: it must be named "upstream". A downstream
-# repo's "origin" usually contains "chronicle-aurora" too (same repo name), so
+# repo's "origin" usually contains "chronicle" too (same repo name), so
 # falling back to origin would silently compare the repo against itself.
 
 set -euo pipefail
@@ -44,7 +44,7 @@ trap cleanup EXIT
 # ── Locate repo root ─────────────────────────────────────────
 
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || {
-  err "Not in a git repository. Run this from your Chronicle Aurora downstream repo."
+  err "Not in a git repository. Run this from your Chronicle downstream repo."
   exit 1
 }
 cd "$REPO_ROOT"
@@ -76,7 +76,7 @@ if [ -z "$UPSTREAM_REMOTE" ]; then
   say "  A template-generated repo (and a fork) has origin pointing at your own copy,"
   say "  so origin is never used. Add the upstream remote once:"
   say ""
-  say "    git remote add upstream https://github.com/vanvanhasnophi/chronicle-aurora.git"
+  say "    git remote add upstream https://github.com/vanvanhasnophi/chronicle.git"
   say ""
   say "  Then re-run: npm run update"
   exit 1
@@ -87,7 +87,7 @@ say "→ Using upstream: $UPSTREAM_REMOTE ($UPSTREAM_URL)"
 
 say ""
 say "┌──────────────────────────────────────────┐" "$BOLD"
-say "│  Chronicle Aurora — Upstream Update      │" "$BOLD"
+say "│  Chronicle — Upstream Update      │" "$BOLD"
 say "└──────────────────────────────────────────┘" "$BOLD"
 say ""
 

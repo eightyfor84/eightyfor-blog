@@ -1,13 +1,12 @@
 ---
-// Redirect /about → /{lang}/about
+// Redirect /about → /{lang}/p/about/ (legacy alias; About is a normal page now)
 ---
 <html lang="en">
   <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><title>Redirecting…</title>
-    <noscript><meta http-equiv="refresh" content="0; url=/zh/about" /></noscript></head>
+    <noscript><meta http-equiv="refresh" content="0; url=/zh/p/about/" /></noscript></head>
   <body>
     <script>
       (function () {
-        var path = window.location.pathname.replace(/\/+$/,'').replace(/^\//,'');
         var zh = false;
         try {
           var pref = localStorage.getItem('locale') || '';
@@ -23,7 +22,7 @@
         } catch (e) {
           zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
         }
-        window.location.replace((zh ? '/zh/' : '/en/') + path + window.location.search + window.location.hash);
+        window.location.replace((zh ? '/zh' : '/en') + '/p/about/' + window.location.search + window.location.hash);
       })();
     </script>
   </body>

@@ -1,5 +1,5 @@
 ---
-import './styles/comment-section.css';
+import stylesUrl from './styles/comment-section.css?url';
 /**
  * CommentSection — client:visible island, backend-agnostic.
  *
@@ -103,6 +103,8 @@ const clientI18n = {
   submitError: t('comment.submitError'),
 };
 ---
+
+<link rel="stylesheet" href={stylesUrl} />
 
 <div
   class="comment-section"

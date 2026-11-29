@@ -1,0 +1,32 @@
+---
+// ── 主板动态模块壳：/{lang}/{module}/{slug} ─────────────
+// Nested plugin pages: a plugin page contribution may declare `nested` (component
+// + subroutes). Core renders one page per slug; it does not know what the slug means.
+// Gate: featureFlag / capability — same rules as the parent module shell.
+import { getAllPluginNestedPages, getPluginNestedPageByRoute, passesPluginGate } from '../../../plugins';
+import { resolveFeatureFlags } from '../../../utils/featureFlags';
+import { loadSiteSettings } from '../../../utils/siteSettings';
+import { dataSource } from '../../../data';
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const settings = await loadSiteSettings();
+  const featureFlags = resolveFeatureFlags(settings?.featureFlags);
+  const ctx = { featureFlags, dataSource };
+  const paths: { params: { lang: string; module: string; slug: string } }[] = [];
+  for (const page of getAllPluginNestedPages()) {
+    if (!passesPluginGate(page.when, ctx)) continue;
+    for (const lang of ['en', 'zh']) {
+      paths.push({ params: { lang, module: page.route, slug: page.slug } });
+    }
+  }
+  return paths;
+}
+
+const { lang, module, slug } = Astro.params;
+const page = getPluginNestedPageByRoute(String(module), String(slug));
+const PageComponent = page?.component;
+---
+
+{PageComponent ? <PageComponent slug={slug} lang={lang} /> : null}

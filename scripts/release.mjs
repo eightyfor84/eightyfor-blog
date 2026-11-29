@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Chronicle Aurora — 版本提升（单一来源：根 package.json）
+ * Chronicle — 版本提升（单一来源：根 package.json）
  *
  * 一次同步：根 package.json → 4 个 workspace → package-lock 的版本字段 → CHANGELOG 新章节。
  * 不会自动 commit / push；加 --tag 时只打本地 tag，推不推由你决定。
@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const WORKSPACES = ['packages/template-astro', 'packages/manager', 'packages/gen', 'packages/shared']
+const WORKSPACES = ['packages/template-astro', 'packages/manager', 'packages/gen', 'packages/shared', 'packages/create-chronicle-blog']
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 const args = process.argv.slice(2)

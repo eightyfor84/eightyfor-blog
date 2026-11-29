@@ -11,8 +11,18 @@
     "resultsCount": "{count} 条",
     "resultDescription": "{searchDescription} 的搜索结果",
     "items": "{count} 条",
-    "tagsCount": "等{count}个标签",
     "allPosts": "所有内容",
     "suggestionEmpty": "无匹配建议"
+  },
+  "home": {
+    "quickSearch": "快速搜索",
+    "tagCloud": "标签",
+    "viewAllTags": "查看全部标签"
+  },
+  "tag": {
+    "featured": "精选"
+  },
+  "nav": {
+    "search": "搜索"
   }
 }
