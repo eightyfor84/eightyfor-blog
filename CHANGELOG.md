@@ -1,12 +1,224 @@
 # Changelog
 
-All notable changes to Chronicle Aurora. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+All notable changes to Chronicle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project aims to follow [Semantic Versioning](https://semver.org/).
 
 Downstream repos: `npm run update` merges `upstream/main` into your branch and keeps `data/` and
 `.chronicle/` untouched, so treat this file as the list of framework changes you receive.
 
 ## [Unreleased]
+
+## [4.0.0] — 2026-11-25 (Next Tale)
+
+Content model 1. Migrate an existing 3.x data directory with
+`npm run migrate:v4` (dry run by default with `--dry-run`; a real run backs the
+data up first). See `docs/content-model.md`, `docs/versioning.md` and
+`docs/migration-report-4.0.md`.
+
+### Added
+
+- **Content collections over `data/`** — `posts` and `pages` are exposed through
+  custom loaders and zod schemas, so `astro sync`/`astro check` validate
+  frontmatter with the file path; `data/` stays the content root.
+- **Pages collection** — `about` (published by default) and `legal` pages
+  (`/legal/<id>/`, draft by default, no route until published), with
+  `effectiveDate`/`updatedAt`, footer links and sitemap entries.
+- **Plugin config/content split** — every plugin owns
+  `data/plugins/<plugin-id>/config.yml` (enable flag + settings); content
+  plugins also own `content.yml` (`friends` cards, `collections` tree).
+  `site.yml` now carries only core site settings. The legacy site.yml plugin
+  sections and root `friends.yml`/`collections.yml` remain readable during
+  migration (`node scripts/migrate-plugin-configs.mjs`).
+- **Per-post translations** — sibling `index.<lang>.md` / `<id>.<lang>.md` files;
+  translated title/summary/tags, fallback to the source with an “untranslated”
+  notice, `hreflang` only for real translations, and stale-translation detection
+  via `sourceHash`. AI fields (`lang`, `aiTranslated`, `sourceHash`) live in the
+  ai-enhance plugin; `aiTranslated` is an optional marker an external translation
+  tool may set (Chronicle ships no translation engine and never hand-marks).
+
+- **Localized list surfaces** — the post index now carries
+  `translationTitles` / `translationSummaries` / `translationTags`, so the blogs
+  list, home cards, collection trees, prev/next, related posts, search results
+  and the RSS feed show the reader's language instead of the source language.
+- **Site-wide compact footer** — profile links, legal pages, RSS, About and the
+  copyright/ICP line now render on every scrollable content page, including the
+  cover, cards and split homepages. The cover homepage is scrollable now so the
+  footer is reachable; the card-style home footer remains disabled (styles kept
+  for restore), and search/404 (scrollable={false}) stay footerless. The ICP
+  line follows the site language (`备案号：` / `ICP:`) and always starts its own
+  line, right-aligned with the copyright line on wide screens. When the links
+  and copyright wrap onto separate rows, the meta block switches back to left
+  alignment (ResizeObserver, not a fixed breakpoint). The footer has no top
+  border; its background fades from transparent into the overlay colour.
+- **Corner button footer offset** — the two bottom corner buttons carry a
+  shared `cb--bottom` class; an `at-bottom` class (IntersectionObserver) plus a
+  footer-height custom property shifts them with the CSS `translate` property
+  when the footer is visible, with no scroll-distance listener or per-frame
+  `bottom` writes. Left and right buttons use the same `translate` transition.
+- **Development logs** — removed the legacy `[Chronicle] 数据源` and
+  `[localFs] DATA_DIR` console output; the local filesystem is the default
+  adapter. Keep the compact `[localFs] Posts: N | Published: N` count.
+- **Minified inline critical CSS and scripts** — the build post-processor now
+  runs every `<style>` and executable inline `<script>` through esbuild (the
+  previous hook silently skipped pages due a path mismatch; JSON blocks are
+  left untouched). On the homepage, inline CSS drops from ~43k to ~16.6k and
+  inline scripts from ~31.9k to ~12.6k; the document drops from ~124k to
+  ~62k raw (22.1k → 17.6k gzip). Component CSS deferral remains disabled until
+  nav/blogs critical coverage is complete.
+- **Homepage card states** — Activity Card now has its own settings group for
+  the stale threshold and aggregation window (they were previously mislabeled
+  as “Recently Updated Card”). Cover mode disables and dims all homepage card
+  controls, including the Recent Updates fields, and the duplicated “Analytics”
+  heading inside the Analytics group is gone.
+- **Denser console controls** — a `.console-ui` class on the Manager shell
+  scopes `.9rem` control typography and rem/em margins, padding and gaps,
+  with no root font-size mutation and no ID-based selectors. The global rem
+  base stays 16px and the blank editor layout keeps its original sizing.
+  Inline console icons use rem equivalents of the closest integer to 90%
+  (18→16, 20→18, 16→14, 14→13).
+- **Template settings regrouped** — Homepage is now **Site** (identity,
+  homepage layout, syndication, analytics), Post Page is **Posts**, Profile is
+  author-only, and About-page behavior (enable about page / show profile card)
+  moved into **Static Pages**. Static Pages and Footer now have schema-backed
+  navigation instead of hardcoded sidebar entries.
+- **Footer and static content settings** — footer links moved out of the
+  profile into the **Footer** group on the Site page (`site.yml` →
+  `homepage.footer.links`), with per-link targets for external URLs, internal
+  static pages and internal posts; `/settings/footer` redirects to Site. The
+  footer editor is a compact card list and saves with the rest of the Site page
+  (no separate save button); early `data/footer.yml` remains a read fallback. Static pages
+  (about, legal and custom Markdown/HTML pages) now have their own CMS page;
+  custom pages render at `/<lang>/p/<id>/`.
+- **About editor save path** — the about editor now loads and saves the 4.0
+  path `data/pages/about/index.md` (legacy `data/__about__` is read as a
+  fallback), never `data/posts/__about__`. The standalone Pages entry is gone;
+  static pages are managed from the Static Pages settings page.
+- **Built-in Traffic cleanup** — removed the dormant Manager Traffic route
+  references, SPA GA `page_view` tracking, `gaMeasurementId` injection, the
+  `traffic` feature flag/type, and unused Manager locale strings. The schema's
+  external analytics block is now labelled “Analytics” and explicitly says
+  there is no built-in traffic dashboard.
+- **Local-first demo build** — `npm run build:demo` now builds the local
+  `demo/` directory and never fetches; when `demo/` is missing it tells you to
+  run `npm run demo:fetch`. Cloud sync stays an explicit command.
+- **Plugin CSS on demand** — plugin components import their CSS with `?url`
+  and emit a stylesheet link only when the component renders, instead of every
+  enabled plugin's CSS landing in the global bundle. Homepage CSS requests drop
+  from 30 to 7 and transferred CSS from 122.1k to 82.3k raw (23.5k → 16.9k gzip);
+  post pages keep the plugin CSS they actually use.
+- **Search full index trim** — per-locale full indexes no longer repeat the
+  translation title/summary/tag maps (each locale already stores its localized
+  fields), shrinking the files from 80.0k to 76.6k raw (29.6k → 27.3k gzip for
+  English) without changing search results.
+- **Search dev index response** — the dev middleware ended the full-index
+  response twice, which raised `ERR_STREAM_WRITE_AFTER_END` on every search
+  call; it now writes the per-locale index exactly once.
+- **Tag URL search aliases** — `?tags=` values are canonicalised through the
+  same tag metadata dictionary as search suggestions, so `/zh/search?tags=release`,
+  `?tags=releases` and `?tags=发布` all resolve to the canonical `release` tag
+  and show the same results; result filtering canonicalises post tags too.
+- **Collection detail tree** — group folders now expand/collapse via a delegated
+  click handler (keeps `aria-expanded`, `.active` and the children `hidden`
+  state in sync), including nested groups after soft navigation.
+- **Slides translations and footer** — slides now render the active locale's
+  translation (`getPostById(id, locale)`), so `/zh/post/<id>/` decks use the
+  translated markdown; fullscreen slides views hide the global footer so it no
+  longer shows through the browse controls.
+- **Sticky site footer** — footer layout CSS now ships in the critical inline
+  style and the `is-stuck` decision runs in an inline pre-paint script, so the
+  footer does not render first after the content and then jump to the bottom
+  (CLS measured ~0.0001 on the collection page). Only footer properties change
+  (no `.main-content` flex/grid); long pages keep the normal flow.
+- **Corner action order** — post actions carry an `order` (toc 10, collection
+  20, comments 30), so the capsule reads 目录 → 合集 → 评论 instead of the
+  registration-order reversal.
+- **Featured search box** — while the featured tag is selected, only the
+  search-box control switches to the featured palette (focus border, tag
+  trigger, submit button); `--accent` is untouched, so the tag cloud, chips,
+  results and highlights keep the normal accent colour.
+- **Multi-tag search title** — the results header lists up to four quoted
+  parts in total, counting the keyword: `"4.0" + "精选" + "指南" + "发布"`.
+  Larger selections trail off with `…`, and the full list is available as the
+  title tooltip. The awkward `"精选"等 N 个标签` phrasing and the unused
+  `search.tagsCount` string are gone.
+- **Home card summaries** — the recent-posts card keeps the first paragraph
+  (about 140 characters, `SUMMARY_MAX_LEN`) in the data and clamps the visible
+  summary to two lines with a CSS ellipsis, so long paragraphs no longer stretch
+  the card.
+- **Localized card summaries** — translations without an explicit `summary`
+  now derive one from the translated body's first paragraph, so home stream
+  cards, blog cards, collection lists and search metadata show the reader's
+  language instead of the source summary. An authored `summary` still wins.
+- **Localized full-text search** — full-text indexes are now generated per
+  locale (`full_index.json`, `full_index.zh-CN.json`). Translated posts are
+  indexed with their translated title/summary/tags/body; missing translations
+  fall back to the source. The search page/overlay loads the active locale's
+  index, so Chinese search finds Chinese content. Body matching stays in the
+  active language, while title/tag suggestions also match canonical tags,
+  aliases and source titles but display the localized label; the results
+  header localizes selected tag labels (`"指南" 的搜索结果`).
+- **Featured markers and search** — `featured` stays a boolean, but the UI now
+  renders a virtual 精选/Featured marker on featured cards, the all-posts
+  compact list, post pages and search result cards; the blogs “view all
+  featured” filter matches the flag and search exposes a virtual `featured` tag
+  (count + `?tags=featured`) without writing it into post tags. The full-text
+  index keeps `featured` and the translation display maps.
+- **Plugin locale ownership** — plugin-only strings moved out of the core
+  locale files into the owning plugin bundles: `nav.collection` (magazine),
+  `nav.friends` (friends), `nav.search`, `home.quickSearch`, `home.tagCloud`,
+  `home.viewAllTags` and `tag.featured` (search), plus collection labels
+  (`home.collectionList`). Disabling a plugin no longer leaves its translations
+  behind, and core locale files only describe core UI.
+- **Localized collections and tags** — collections accept
+  `i18n.<locale>.name/description` (group nodes accept `i18n.<locale>.title`)
+  while the canonical `name` stays the membership/slug key; tag display names
+  are locale-qualified aliases (`{ locale: zh-CN, name: 指南 }`), so lists,
+  post tags, the collection sidebar and the search tag cloud/cards use the
+  reader's language while canonical tags drive filtering. The home taxonomy tag
+  cloud uses the same localized labels but lists real tags only; the virtual
+  featured entry stays search-only.
+- **AI translation badge** — shown in the post meta row at the same level as the
+  AI-generated warning, using the warning colour (only for files marked
+  `aiTranslated` by an external tool; no built-in translation).
+- **Tag metadata and aliases** — `data/tags.yml` names/descriptions/aliases
+  canonicalise tags across search, filters and related posts; `featured: true`
+  replaces the 3.x `featured`/`精选` magic tag.
+- **Many-to-many collections** — a post can appear in several collections; the
+  v2 index carries every membership (with `primary`, `completed` and
+  `appendMode` flags) and the CMS can edit them.
+- **Collection pages** — `/<locale>/collection/<slug>/` nested routes with the
+  index at `/<locale>/collection/`; the collections plugin is data-only and the
+  new `magazine` plugin owns pages/navigation (independently disableable).
+- **CMS additions** — Pages tab (about/legal CRUD), collection flags, a
+  multi-collection display and a magazine plugin entry with its covers setting.
+- **`create-chronicle-blog`** — `npm create chronicle-blog my-site` scaffolds a
+  standalone site with starter content.
+- **Responsive images** — the asset pipeline emits 480/960/1440 px WebP+AVIF
+  variants and the page/Markdown renderers emit `srcset`/`sizes`; the dev server
+  generates variants on demand.
+- **Migration and docs** — `migrate:v4` (marker, `__about__` → `pages/about`,
+  backup, idempotent) plus `docs/content-model.md`, `docs/versioning.md` and
+  `docs/builds.md`.
+
+### Changed
+
+- **Content model 1** — the data layout is pinned by `contentModel: 1` in
+  `site.yml`; `posts/index.json` uses `{ indexVersion: 2, posts: [...] }`; flat
+  posts (`posts/<id>.md`) are supported alongside folder posts.
+- **Build pipeline** — the generator remains a prebuild step and `astro build`
+  is a supported entry point; image compression keeps its source-hash cache.
+  A full rebuild stays the default; `--keep-astro-cache` is opt-in.
+- **Sitemap** — includes nested plugin pages and published legal pages.
+- **RSS** — the custom endpoint stays.
+
+### Fixed
+
+- Empty YAML frontmatter values (`author:`) are treated as absent instead of
+  failing schema validation.
+- Collection prev/next navigation reads many-to-many memberships (primary
+  collection) instead of the old single-object extension.
+- Capability-gated plugin pages, slots and critical CSS disappear cleanly when
+  the providing plugin is disabled (2×2 isolation matrix in `verify:isolation`).
 
 ## [3.1.1] — 2026-11-20
 

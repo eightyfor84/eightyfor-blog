@@ -1,8 +1,11 @@
-# Chronicle Aurora
+# Chronicle
 
-[![Version](https://img.shields.io/badge/version-3.1.1-2f855a)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.0.0-2f855a)](CHANGELOG.md)
+[![Codename](https://img.shields.io/badge/codename-Next%20Tale-2f855a)](#)
 
 中文 [English](README.md)
+
+> 4.x 的代号是 **Next Tale**。
 
 **在线演示：** [chr.eightyfor.top](https://chr.eightyfor.top) —— 由本仓库的 `demo` 分支构建。你的拷贝开箱是空的：`data/` 只有 schema 默认值，没有文章。
 
@@ -13,22 +16,22 @@ Jamstack 博客模板。克隆即用——Markdown + YAML 内容管理、Git 版
 ## 模板特色
 
 <p align="center">
-  <img src=".github/assets/demo-desktop.png" alt="Chronicle Aurora desktop" width="70%">
-  <img src=".github/assets/demo-mobile.png" alt="Chronicle Aurora mobile" width="20%">
+  <img src=".github/assets/demo-desktop.png" alt="Chronicle desktop" width="70%">
+  <img src=".github/assets/demo-mobile.png" alt="Chronicle mobile" width="20%">
 </p>
 
 - **默认纯静态** — 所有页面在构建时预渲染。快速、SEO 友好，低客户端 JS。
 - **Markdown + frontmatter** — 用 Markdown 写作，YAML 管理元数据。熟悉的写作体验，清晰的 git diff。
 - **深色/浅色主题** — 从 3 个基础 token 派生的颜色系统。支持 UI 切换或跟随系统偏好。
-- **国际化开箱即用** — 中英文路由（`/zh/`、`/en/`）。添加翻译文件即可扩展更多语言。
-- **合集分组** — 将文章组织为精选指南或系列，内置导航。
+- **国际化开箱即用** — 中英文路由（`/zh/`、`/en/`）。文章译文是并列文件（`index.<lang>.md`）：缺译文时回退原文并提示未翻译，译文过期会标记，`hreflang` 只声明真实存在的译文。列表、卡片、搜索与 RSS 也会显示读者语言；合集可本地化名称/描述，标签用语言限定的别名显示。
+- **合集分组** — 将文章组织为精选指南或系列，内置导航。每个合集有独立页面 `/<locale>/collection/<slug>/`。
 - **友链/博客名录** — 展示其他站点，带头像、描述和链接。
 - **Marp 幻灯片** — 将任意文章转为演示文稿。Markdown → 幻灯片，支持主题和过渡动画。
 - **内置搜索** — 客户端全文搜索全部博客文章。
-- **评论系统** — 支持 Staticman、GitHub Issues、Twikoo，或完全关闭。新评论存入待审核目录。
+- **评论系统** — 读取只读的静态 JSON 评论，或接入自托管 Waline，审核在 Waline 后台完成；不加载第三方评论脚本。
 - **RSS 订阅** — 自动生成，始终保持最新。
 - **响应式布局** — 在手机、平板和桌面端均可阅读。
-- **图片管线** — 将图片放入 `data/` 对应目录，构建时自动压缩为 WebP/AVIF。
+- **图片管线** — 将图片放入 `data/` 对应目录，构建时自动压缩为 WebP/AVIF，并生成 480/960/1440 px 的 `srcset` 变体（dev server 按需生成）。
 
 ## 目录结构
 
@@ -38,6 +41,7 @@ packages/template-astro/     — Astro 前端：渲染层（主题 + 预设 + �
 packages/gen/                — 构建编排：重建索引 → 渲染 → 原子同步
 packages/manager/            — 内容管理（本地优先 CMS）
 packages/shared/             — 共享类型与工具
+packages/create-chronicle-blog/ — `npm create chronicle-blog` 脚手架
 .github/assets/              — README 截图（不属于你的站点）
 demo/                        — 演示内容，从 `demo` 分支取来，已被 gitignore
 .chronicle/                  — 本地 CMS 状态，首次启动生成，已被 gitignore
@@ -59,25 +63,29 @@ manager            — 模板化 CMS：读"模板清单"适配，不绑死本仓
 ## 快速开始
 
 ```bash
-# 1. 用本模板建自己的仓库，再克隆到本地
+# 0. 用 GitHub 模板建自己的仓库，再克隆到本地：
 #    GitHub → “Use this template” → 你的新仓库
 git clone https://github.com/<你的用户名>/<你的仓库名>.git
 cd <你的仓库名>
 
-# 2. 安装依赖（npm workspaces——一条命令安装全部包）
+# 可选：npm 脚手架发布后可用
+# npm create chronicle-blog my-site
+# cd my-site
+
+# 1. 安装依赖（npm workspaces——一条命令安装全部包）
 npm run init
 
-# 3. 启动开发服务器（仓库根目录执行）
+# 2. 启动开发服务器（仓库根目录执行）
 npm run dev:astro       # 博客模板 → http://localhost:4321
 npm run dev:cms         # 内容管理（浏览器模式）→ http://localhost:5173
 
-# 4. 构建生产版本（SSG → dist/）
+# 3. 构建生产版本（SSG → dist/）
 npm run build:astro
 
-# 5. 本地预览生产版本（服务 dist/）
+# 4. 本地预览生产版本（服务 dist/）
 npm run preview
 
-# 6. 停止占用开发端口的进程（5173 CMS / 4321 Astro）
+# 5. 停止占用开发端口的进程（5173 CMS / 4321 Astro）
 npm run stop
 ```
 
@@ -103,17 +111,17 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 
 | 命令 | 作用 |
 |---|---|
-| `npm run reset:site` | 模板设置 → schema 默认值：`data/site.yml`（首页 / 外观 / 文章页）、`data/profile.yml`、`data/friends.yml`、`data/collections.yml`、`data/background/background.yml`。文件里的手写注释保留。 |
-| `npm run reset:cms` | CMS 配置 → 默认值：`.chronicle/workspace.json`（后台主题、强调色、语言、背景 meta）。 |
-| `npm run reset:data` | 删除内容：文章、评论、待审评论、媒体、头像、背景图片/视频、关于页。目录与 yml 设置文件保留。 |
+| `npm run reset:site` | 模板设置 → schema 默认值：`data/site.yml`（首页 / 外观 / 文章页）、`data/profile.yml`、`data/plugins/friends/`、`data/plugins/collections/`、`data/background/background.yml`。文件里的手写注释保留。 |
+| `npm run reset:cms` | CMS 配置 → 默认值：`.chronicle/workspace.json`（界面主题、强调色、语言、背景 meta）。 |
+| `npm run reset:data` | 删除内容：文章、评论、待审评论、媒体、头像、背景图片/视频。静态页面与 yml 设置文件保留。 |
 | `npm run init:clean` | 依次执行上面三步 —— 全新博客状态。 |
 | `npm run migrate -- <data.tar.gz>` | 导入 Aurora 之前的旧版 `data/` 归档：文章、附件、媒体、关于页，配置 JSON → YAML。会先备份到 `data.bak/`；需要 `tar`。 |
 
-> 被重置的文件都在 git 里：先 `git commit`，跑完看 `git status` / `git diff` 复核，不满意 `git checkout -- data .chronicle` 就能整体回滚。
+> `data/` 由 git 跟踪；`.chronicle/` 默认是本地状态（见下方“可选：跨设备同步 CMS 设置”）。先 `git commit`，跑完看 `git status` / `git diff` 复核，不满意用 `git checkout -- data` 整体回滚（只有你主动跟踪了 workspace.json 时才需要加上 `.chronicle/workspace.json`）。
 
 然后改成你自己的内容：
 
-1. **`data/site.yml`** — 站点名、描述、强调色、首页模式，以及各插件段（`search`、`comments`、`friends`、`collections`、`slides`、`reading-experience`、`ai-enhance`）。
+1. **`data/site.yml`** — 站点名、描述、强调色、首页模式、RSS、统计和文章页元信息。插件行为与内容在 `data/plugins/<id>/config.yml` 和 `content.yml`。
 2. **`data/profile.yml`** — 作者名、简介、链接。头像放 `data/avatar/`（自动发现）。
 3. **`SITE_URL`** — 一个仓库变量（Settings → Variables），或使用根 Pages 仓库；RSS、`sitemap.xml` 与 `robots.txt` 都读它。详见[部署](#部署)。
 4. **品牌资产** — `npm run assets` 会读 `data/site.yml` 的站点名、描述与强调色，重新生成默认社交分享图（`public/branding/og-default.png`）、favicon 全套与 `site.webmanifest`。想用自己的图标：把 `favicon.svg` / `favicon-32.png` / `favicon.ico` / `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` 放进 `data/branding/`（目录即设置，和头像一致），或在「外观」设置里打开 **Use Avatar as Icon / 用头像作为站点图标** 改用 `data/avatar/`。显式文件优先于头像。
@@ -181,6 +189,7 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | 命令 | 作用 |
 |:--|:--|
 | `npm run init` | 安装所有 workspace 依赖（一次性） |
+| `npm run dev` | 等同 `dev:astro` —— 博客模板 + 热更新 |
 | `npm run dev:cms` | 浏览器里的 CMS → http://localhost:5173 |
 | `npm run dev:astro` | 博客模板 + 热更新 → http://localhost:4321 |
 | `npm run stop` | 释放开发端口（5173 / 4321） |
@@ -190,11 +199,12 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 
 | 命令 | 作用 |
 |:--|:--|
+| `npm run build` | 等同 `build:astro` —— SSG 构建 → `dist/` |
 | `npm run build:astro` | SSG 构建 → `dist/`（可部署产物） |
 | `npm run preview` | 本地伺服构建好的 `dist/` |
 | `npm run demo:fetch` | 把 demo 内容拉到 git-ignored 的 `demo/` |
 | `npm run dev:demo` | 用 `demo/` 内容启动开发服务器 |
-| `npm run build:demo` | `demo:fetch` + 构建 → `dist-demo/` |
+| `npm run build:demo` | 用本地 `demo/` 构建到 `dist-demo/`（先运行 `demo:fetch`；本命令不会拉云端） |
 | `npm run preview:demo` | 本地伺服 `dist-demo/` |
 | `npm run demo:commit` | 把 `demo/` 改动提交到 `demo` 分支（`--push` 推送） |
 
@@ -205,9 +215,12 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | `npm run update` | 合并上游框架更新，保留 `data/` 与 `.chronicle/` |
 | `npm run reset:site` | 把设置 YAML 重置为 schema 默认值 |
 | `npm run reset:cms` | 重置 `.chronicle/` 的 CMS 状态 |
-| `npm run reset:data` | 删除内容：文章、评论、媒体、about 页 |
+| `npm run reset:data` | 删除内容：文章、评论、媒体。页面和设置保留 |
 | `npm run init:clean` | `reset:site` + `reset:cms` + `reset:data` |
 | `npm run migrate -- <data.tar.gz>` | 导入 pre-Aurora 的 `data/` 归档（先备份到 `data.bak/`） |
+| `npm run migrate:v4 -- --dry-run` | 把 `data/` 升级到内容模型 1：写入标记、`__about__` → `pages/about`（支持 dry-run；实际执行前先备份） |
+| `npm run migrate:plugins` | 把旧版插件配置迁入 `data/plugins/<id>/`（执行前先备份） |
+| `npm run translation:hash -- <id> [locale]` | 按当前源文正文写入/刷新译文的 `sourceHash`（默认 `zh-CN`；demo 内容加 `--dataDir demo`） |
 | `npm run assets` | 重新生成品牌资源（社交卡片、favicon 集、manifest） |
 | `npm run release` | 版本号 + CHANGELOG + tag（维护者用） |
 
@@ -216,6 +229,7 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | 命令 | 作用 |
 |:--|:--|
 | `npm test` | 文章索引器单测 |
+| `npm run check:astro` | Astro 类型检查（`.astro` 文件 + 内容集合），CI 也会执行 |
 | `npm run test:cms` | 浏览器模式 CMS 端到端（需要 Chrome） |
 | `npm run check:base -- --dir dist --base /repo/` | 所有绝对链接都带 base 前缀 |
 | `npm run check:encoding` | 检测源码与内容里的乱码/编码损坏 |
@@ -250,9 +264,11 @@ npm run test:cms              # 浏览器模式 CMS：图标设置 + 头像上�
 
 ## 部署
 
-`npm run build:astro` 是唯一受支持的构建路径：重建文章索引 → 渲染模板 → 同步到 `dist/`。**`dist/` 才是可部署的站点。**（`packages/template-astro/dist/` 只是 gen 的中间目录，不要部署它。）
+`npm run build:astro` 是受支持的**部署**路径：渲染模板 → 同步到 `dist/`。**`dist/` 才是可部署的站点。**（`packages/template-astro/dist/` 只是 gen 的中间目录，不要部署它。）
 
-**`SITE_URL` 是构建期配置，CI 会自动解析。** RSS、`sitemap.xml` 与 `robots.txt` 的 Sitemap 行都用它生成绝对链接。构建时读环境变量 `SITE_URL`，本地开发回退到 `http://localhost:4321`。
+`astro build` 本身也是受支持的入口：文章索引（`data/posts/index.json`）由构建自己重建（`astro.config.mjs` 里的 `chronicle-data-index` 步骤），所以 `npm run build --workspace=@chronicle/template-astro`，或在 `packages/template-astro/` 里直接 `npx astro build`，都能渲染出同样的站点到 `packages/template-astro/dist/`。这个目录用于检查产物；部署仍用同步后的 `dist/`。
+
+**`SITE_URL` 是构建期配置，CI 会自动解析。** RSS、`sitemap.xml` 与 `robots.txt` 的 Sitemap 行都用它生成绝对链接。构建时读环境变量 `SITE_URL`，本地开发回退到 `http://localhost:4321`。`SITE_URL` 与 `BASE_PATH` 都声明在 Astro 的 env schema（`astro.config.mjs` 的 `env.schema`）里：代码可以通过 `astro:env/server` 拿到带类型的值，格式错误的 origin 会让构建失败，而不是把坏链接发上线。
 
 CI 的解析顺序：
 
@@ -292,7 +308,7 @@ git push origin demo                      # 5. 推送即部署（或第 4 步加
 下游仓库可以在不丢内容的前提下拉取框架更新。配置一次，之后一条命令：
 
 ```bash
-git remote add upstream https://github.com/vanvanhasnophi/chronicle-aurora.git
+git remote add upstream https://github.com/vanvanhasnophi/chronicle.git
 npm run update
 ```
 
@@ -305,7 +321,7 @@ git -c core.autocrlf=false show upstream/main:scripts/update-app.sh > /tmp/updat
 bash /tmp/update-app.sh
 ```
 
-`upstream` remote 是必须的——脚本只认名字叫 `upstream` 的 remote。你的 `origin` 指向你自己的拷贝（template 生成的仓库和 fork 都还叫 `chronicle-aurora`），回退到它只会拿仓库跟自己比。缺 `upstream` 时 `npm run update` 会停下并打印添加命令。
+`upstream` remote 是必须的——脚本只认名字叫 `upstream` 的 remote。你的 `origin` 指向你自己的拷贝（template 生成的仓库和 fork 都还叫 `chronicle`），回退到它只会拿仓库跟自己比。缺 `upstream` 时 `npm run update` 会停下并打印添加命令。
 
 `npm run update`（需要 bash：macOS / Linux、WSL，Windows 上的 Git Bash 均可）：
 
@@ -318,11 +334,23 @@ bash /tmp/update-app.sh
 | 路径 | 归属 | 意味着什么 |
 |---|---|---|
 | `data/` | 你 | 内容与设置；`npm run update` 永不触碰 |
-| `.chronicle/` | 你（不入库） | 本地 CMS 状态，按设置 schema 重新生成 |
+| `.chronicle/` | 你（默认不入库） | 本地 CMS 状态，按设置 schema 重新生成；可[主动跟踪 workspace.json](#可选跨设备同步-cms-设置) |
 | `packages/`、`scripts/`、根配置 | 上游 | 你在这里的改动，可能在上游改同一文件时被覆盖 |
 | `packages/template-astro/src/themes/` | 暂时归上游 | 主题还不是受保护目录——在它变成受保护目录之前，配色/字体改动请走 `data/` |
 
 执行前先提交或 stash 你在非 `data/` 区域的改动——脚本发现未提交改动会先询问。更新结束时会打印一条 `git log` 命令，列出上游到底改了什么（目前还没有 CHANGELOG，那份列表就是变更日志）。
+
+### 可选：跨设备同步 CMS 设置
+
+`.chronicle/` 默认被 gitignore，因为它混着设备状态和偏好。如果你希望 CMS 的工作流设置跟着你跨设备走，只跟踪设置文件：
+
+```bash
+# 首次启动 CMS 或 npm run reset:cms 后生成
+git add -f .chronicle/workspace.json
+git commit -m "track CMS settings"
+```
+
+其余内容保持不入库：`state.json`、`backups/`、`parity/`、`gen-cache/` 都是机器/构建状态，原有 ignore 规则仍然有效。注意主题、强调色、字体、语言、预览端口和背景元数据都可能是设备相关的——两台机器改不同键时会出现冲突，按你需要的值解决即可。不要误跟踪凭据或背景二进制文件。
 
 ## 许可证
 

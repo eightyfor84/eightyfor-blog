@@ -1,0 +1,5 @@
+enabled: true
+post:
+  collectionNav:
+    enabled: true
+    alwaysCollapsed: false

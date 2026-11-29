@@ -1,8 +1,11 @@
-# Chronicle Aurora
+# Chronicle
 
-[![Version](https://img.shields.io/badge/version-3.1.1-2f855a)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.0.0-2f855a)](CHANGELOG.md)
+[![Codename](https://img.shields.io/badge/codename-Next%20Tale-2f855a)](#)
 
 [中文](README.zh.md) English
+
+> 4.x is codenamed **Next Tale**.
 
 **Live demo:** [chr.eightyfor.top](https://chr.eightyfor.top) — built from the `demo` branch of this repository. Your copy starts empty: `data/` ships schema defaults and no posts.
 
@@ -13,22 +16,22 @@ Content is YAML + Markdown on the filesystem. [Astro](https://astro.build) SSG �
 ## Features
 
 <p align="center">
-  <img src=".github/assets/demo-desktop.png" alt="Chronicle Aurora desktop" width="70%">
-  <img src=".github/assets/demo-mobile.png" alt="Chronicle Aurora mobile" width="20%">
+  <img src=".github/assets/demo-desktop.png" alt="Chronicle desktop" width="70%">
+  <img src=".github/assets/demo-mobile.png" alt="Chronicle mobile" width="20%">
 </p>
 
 - **Static by default** — every page pre-rendered at build time. Fast, SEO-friendly, low client-side JS required for reading.
 - **Markdown + frontmatter** — write posts in Markdown with YAML metadata. Familiar workflow, clean git diffs.
 - **Dark / light theme** — color system derived from 3 foundation tokens. Toggle via UI or follow system preference.
-- **i18n out of the box** — Chinese and English routes (`/zh/`, `/en/`). Add more languages by adding translation files.
-- **Collection groups** — organize posts into curated guides or series with built-in navigation.
+- **i18n out of the box** — Chinese and English routes (`/zh/`, `/en/`). Per-post translations are sibling files (`index.<lang>.md`); missing translations fall back to the source with an untranslated notice, stale translations are flagged, and `hreflang` only advertises real translations. Lists, cards, search and RSS follow the reader's language too; collections localize their name/description and tags use locale-qualified aliases.
+- **Collection groups** — organize posts into curated guides or series with built-in navigation. Every collection gets its own page at `/<locale>/collection/<slug>/`.
 - **Friends / blogroll** — showcase other sites with avatars, descriptions, and links.
 - **Marp slides** — turn any post into a presentation. Markdown → slide deck with themes and transitions.
 - **Built-in search** — client-side full-text search across all blog posts.
-- **Comments** — support for Staticman, GitHub Issues, Twikoo, or disable entirely. New comments land in a pending folder for review.
+- **Comments** — read-only static JSON threads, or a self-hosted Waline backend with moderation in the Waline admin. No third-party comment script is loaded.
 - **RSS feed** — auto-generated, always up to date.
 - **Responsive layout** — readable on phones, tablets, and desktops.
-- **Image pipeline** — drop images into `data/` directories. Auto-compressed to WebP/AVIF at build time.
+- **Image pipeline** — drop images into `data/` directories. Auto-compressed to WebP/AVIF at build time, with 480/960/1440 px `srcset` variants (the dev server generates them on demand).
 
 ## Structure
 
@@ -38,6 +41,7 @@ packages/template-astro/     — Astro frontend: the rendering layer (theme + pr
 packages/gen/                — Build orchestration: rebuild index → render → atomic sync
 packages/manager/            — Content manager (local-first CMS)
 packages/shared/             — Shared types & utilities
+packages/create-chronicle-blog/ — `npm create chronicle-blog` scaffolder
 .github/assets/              — README screenshots (not part of your site)
 demo/                        — demo content, fetched from the `demo` branch and git-ignored
 .chronicle/                  — local CMS state, generated on first launch and git-ignored
@@ -59,25 +63,29 @@ manager                 — templated CMS: reads a template manifest, not hardwi
 ## Quick Start
 
 ```bash
-# 1. Create your copy from this template, then clone it
+# 0. Create your site from the GitHub template:
 #    GitHub → "Use this template" → your new repository
 git clone https://github.com/<your-username>/<your-repo>.git
 cd <your-repo>
 
-# 2. Install dependencies (npm workspaces — one command installs all packages)
+# Optional: once the npm scaffolder is published:
+# npm create chronicle-blog my-site
+# cd my-site
+
+# 1. Install dependencies (npm workspaces — one command installs all packages)
 npm run init
 
-# 3. Start the dev servers (from the repo root)
+# 2. Start the dev servers (from the repo root)
 npm run dev:astro       # blog template → http://localhost:4321
 npm run dev:cms         # content manager, browser mode → http://localhost:5173
 
-# 4. Build for production (SSG → dist/)
+# 3. Build for production (SSG → dist/)
 npm run build:astro
 
-# 5. Preview the production build (serves dist/)
+# 4. Preview the production build (serves dist/)
 npm run preview
 
-# 6. Stop processes occupying dev ports (5173 CMS / 4321 Astro)
+# 5. Stop processes occupying dev ports (5173 CMS / 4321 Astro)
 npm run stop
 ```
 
@@ -103,17 +111,17 @@ The reset commands stay useful once you have been editing (all accept `--dry-run
 
 | Command | Effect |
 |---|---|
-| `npm run reset:site` | Template settings → schema defaults: `data/site.yml` (home page, appearance, post page), `data/profile.yml`, `data/friends.yml`, `data/collections.yml`, `data/background/background.yml`. Hand-written comments in those files survive. |
-| `npm run reset:cms` | CMS state → defaults: `.chronicle/workspace.json` (backend theme, accent, locale, background meta). |
-| `npm run reset:data` | Deletes content: posts, comments, pending comments, assets, avatar, background media, about page. Keeps the directories and the YAML settings files. |
+| `npm run reset:site` | Template settings → schema defaults: `data/site.yml` (home page, appearance, post page), `data/profile.yml`, `data/plugins/friends/`, `data/plugins/collections/`, `data/background/background.yml`. Hand-written comments in those files survive. |
+| `npm run reset:cms` | CMS state → defaults: `.chronicle/workspace.json` (interface theme, accent, locale, background meta). |
+| `npm run reset:data` | Deletes content: posts, comments, pending comments, assets, avatar, background media. Keeps static pages and the YAML settings files. |
 | `npm run init:clean` | The three above, in that order — back to the "fresh blog" state. |
 | `npm run migrate -- <data.tar.gz>` | Imports a pre-Aurora (legacy) `data/` archive: posts, attachments, assets, about page, plus config JSON → YAML. Backs up to `data.bak/` first; needs `tar`. |
 
-> Everything a reset touches is tracked by git: commit first, review with `git status` / `git diff`, and roll the whole thing back with `git checkout -- data .chronicle` if you don't like the result.
+> `data/` is tracked by git; `.chronicle/` is local by default (see “Optional: track CMS settings across devices” below). Commit first, review with `git status` / `git diff`, and roll the whole thing back with `git checkout -- data` (add `.chronicle/workspace.json` only if you opted in) if you don't like the result.
 
 Then make it yours:
 
-1. **`data/site.yml`** — site name, description, accent colour, home page mode, and the per-plugin sections (`search`, `comments`, `friends`, `collections`, `slides`, `reading-experience`, `ai-enhance`).
+1. **`data/site.yml`** — site name, description, accent colour, home page mode, RSS, analytics and post-page metadata. Plugin behaviour and content live under `data/plugins/<id>/config.yml` and `content.yml`.
 2. **`data/profile.yml`** — author name, bio, links. Avatars go in `data/avatar/` (auto-discovered).
 3. **`SITE_URL`** — one repository variable (Settings → Variables) or a root Pages repo; it feeds RSS, `sitemap.xml` and `robots.txt`. See [Deployment](#deployment).
 4. **Brand assets** — `npm run assets` regenerates the default social card (`public/branding/og-default.png`), the favicon set and `site.webmanifest` from the site name, description and accent colour in `data/site.yml`. To use your own icons, drop `favicon.svg` / `favicon-32.png` / `favicon.ico` / `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` into `data/branding/` (directory as setting, like avatars), or enable **Use Avatar as Icon** in the appearance settings to use `data/avatar/`. Explicit files win over the avatar.
@@ -180,6 +188,7 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 | Command | What it does |
 |:--|:--|
 | `npm run init` | Install every workspace package (one-time setup) |
+| `npm run dev` | Alias of `dev:astro` — the blog template with live reload |
 | `npm run dev:cms` | CMS in the browser → http://localhost:5173 |
 | `npm run dev:astro` | Blog template with live reload → http://localhost:4321 |
 | `npm run stop` | Free the dev ports (5173 / 4321) |
@@ -189,11 +198,12 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 
 | Command | What it does |
 |:--|:--|
+| `npm run build` | Alias of `build:astro` — SSG build → `dist/` |
 | `npm run build:astro` | SSG build → `dist/` — the deployable site |
 | `npm run preview` | Serve the built `dist/` locally |
 | `npm run demo:fetch` | Pull the demo content into the git-ignored `demo/` |
 | `npm run dev:demo` | Dev server rendering `demo/` content |
-| `npm run build:demo` | `demo:fetch` + build → `dist-demo/` |
+| `npm run build:demo` | Build local `demo/` content → `dist-demo/` (run `demo:fetch` first; this command never pulls) |
 | `npm run preview:demo` | Serve `dist-demo/` |
 | `npm run demo:commit` | Commit `demo/` changes onto the `demo` branch (`--push` to publish) |
 
@@ -204,9 +214,12 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 | `npm run update` | Merge upstream framework changes, keeping `data/` and `.chronicle/` |
 | `npm run reset:site` | Reset settings YAML to schema defaults |
 | `npm run reset:cms` | Reset `.chronicle/` CMS state |
-| `npm run reset:data` | Delete content: posts, comments, media, about page |
+| `npm run reset:data` | Delete content: posts, comments, media. Pages and settings stay. |
 | `npm run init:clean` | `reset:site` + `reset:cms` + `reset:data` |
 | `npm run migrate -- <data.tar.gz>` | Import a pre-Aurora `data/` archive (backs up to `data.bak/`) |
+| `npm run migrate:v4 -- --dry-run` | Upgrade `data/` to content model 1: pin the marker and move `__about__` → `pages/about` (dry run; a real run backs the data up first) |
+| `npm run migrate:plugins` | Move legacy plugin config files into `data/plugins/<id>/` (backs up first) |
+| `npm run translation:hash -- <id> [locale]` | Set/refresh a translation's `sourceHash` from the current source body (default `zh-CN`; `--dataDir demo` for demo content) |
 | `npm run assets` | Regenerate brand assets (social card, favicon set, manifest) |
 | `npm run release` | Version bump + changelog + tag (maintainers only) |
 
@@ -215,6 +228,7 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 | Command | What it does |
 |:--|:--|
 | `npm test` | Post indexer unit tests |
+| `npm run check:astro` | Astro type-check (`.astro` files + content collections); also runs in CI |
 | `npm run test:cms` | Browser-mode CMS end-to-end (needs Chrome) |
 | `npm run check:base -- --dir dist --base /repo/` | Every absolute link carries the base path |
 | `npm run check:encoding` | Detect mojibake / broken encoding in sources and content |
@@ -249,9 +263,11 @@ npm run test:cms              # browser-mode CMS: icon setting + avatar upload, 
 
 ## Deployment
 
-`npm run build:astro` is the only supported build path: it rebuilds the post index, renders the template, then syncs everything into `dist/`. **`dist/` is the deployable site.** (`packages/template-astro/dist/` is gen's intermediate directory — don't deploy it.)
+`npm run build:astro` is the supported **deploy** path: it renders the template and syncs everything into `dist/`. **`dist/` is the deployable site.** (`packages/template-astro/dist/` is the generator's intermediate directory — don't deploy it.)
 
-**`SITE_URL` is build-time config, resolved automatically.** RSS, `sitemap.xml` and the `Sitemap:` line in `robots.txt` use it for absolute links. The build reads the `SITE_URL` environment variable and falls back to `http://localhost:4321` for local dev.
+`astro build` is also a supported entry point on its own: the post index (`data/posts/index.json`) is rebuilt by the build itself (the `chronicle-data-index` step in `astro.config.mjs`), so `npm run build --workspace=@chronicle/template-astro` — or a bare `npx astro build` inside `packages/template-astro/` — renders the same site into `packages/template-astro/dist/`. That directory is for inspecting output; deploy the synced `dist/`.
+
+**`SITE_URL` is build-time config, resolved automatically.** RSS, `sitemap.xml` and the `Sitemap:` line in `robots.txt` use it for absolute links. The build reads the `SITE_URL` environment variable and falls back to `http://localhost:4321` for local dev. Both `SITE_URL` and `BASE_PATH` are declared in the Astro env schema (`env.schema` in `astro.config.mjs`): app code can read them typed via `astro:env/server`, and a malformed origin fails the build instead of shipping broken canonical links.
 
 CI fills it in this order:
 
@@ -291,7 +307,7 @@ Use the CMS for your own site (`data/`); demo content stays plain files so it ca
 Downstream repos can pull framework updates without losing content. One-time setup, then one command:
 
 ```bash
-git remote add upstream https://github.com/vanvanhasnophi/chronicle-aurora.git
+git remote add upstream https://github.com/vanvanhasnophi/chronicle.git
 npm run update
 ```
 
@@ -305,7 +321,7 @@ git -c core.autocrlf=false show upstream/main:scripts/update-app.sh > /tmp/updat
 bash /tmp/update-app.sh
 ```
 
-The `upstream` remote is required — only a remote literally named `upstream` is used. Your `origin` points at your own copy (template-generated repos and forks both keep the `chronicle-aurora` name), so falling back to it would only ever compare the repo against itself. If `upstream` is missing, `npm run update` stops and prints the command to add it.
+The `upstream` remote is required — only a remote literally named `upstream` is used. Your `origin` points at your own copy (template-generated repos and forks both keep the `chronicle` name), so falling back to it would only ever compare the repo against itself. If `upstream` is missing, `npm run update` stops and prints the command to add it.
 
 `npm run update` (needs bash: macOS / Linux, WSL, or Git Bash on Windows):
 
@@ -318,11 +334,23 @@ So **`data/` and `.chronicle/` are yours** — upstream never overwrites them.
 | Path | Owner | What that means |
 |---|---|---|
 | `data/` | you | content and settings; `npm run update` never touches it |
-| `.chronicle/` | you (untracked) | local CMS state, regenerated from the settings schema |
+| `.chronicle/` | you (untracked by default) | local CMS state, regenerated from the settings schema; [opt in](#optional-track-cms-settings-across-devices) to track `workspace.json` |
 | `packages/`, `scripts/`, root configs | upstream | edits you make here can be overwritten when upstream touches the same file |
 | `packages/template-astro/src/themes/` | upstream for now | the theme is not a protected directory yet — keep colour/typography changes in `data/` until it is |
 
 Commit or stash your own non-`data/` edits before running it — the script asks for confirmation when it finds any. When the update finishes it prints the `git log` command that lists exactly what upstream changed (there is no CHANGELOG yet, so that list is the changelog).
+
+### Optional: track CMS settings across devices
+
+`.chronicle/` is git-ignored by default because it mixes device state with preferences. If you want CMS workflow settings to follow you between machines, track only the settings file:
+
+```bash
+# generated on the first CMS launch (or by npm run reset:cms)
+git add -f .chronicle/workspace.json
+git commit -m "track CMS settings"
+```
+
+Keep everything else in `.chronicle/` untracked: `state.json`, `backups/`, `parity/` and `gen-cache/` are machine/build state, and the existing ignore rules still apply. Remember that theme, accent, font, locale, preview port and background metadata are device-specific — expect merge conflicts when both machines change different keys, and resolve them by keeping the value you want. Never track credentials or background binaries by accident.
 
 ## Optional AI (BYOK)
 

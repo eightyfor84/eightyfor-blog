@@ -1,0 +1,5 @@
+enabled: true
+search:
+  searchSuggestions: true
+  globalSearch: true
+  fullTextSearch: true
