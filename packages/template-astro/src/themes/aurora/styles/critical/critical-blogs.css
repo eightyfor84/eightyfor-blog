@@ -226,14 +226,6 @@ html.blogs-query-loading .blog-container #featured-section {
   transition: transform 0.2s ease;
 }
 
-.blog-container .sort-btn:hover {
-  color: var(--comp-text-pri);
-  background: var(--comp-bg-hvr);
-}
-
-.blog-container .sort-btn:active {
-  transform: scale(0.94);
-}
 
 .blog-container .sort-btn.is-active svg {
   transform: scale(1.08);
@@ -259,10 +251,6 @@ html.blogs-query-loading .blog-container #featured-section {
   color: var(--featured);
 }
 
-.blog-container #all-posts.is-featured-filter .sort-btn:hover {
-  color: var(--featured);
-  background: var(--featured-bg);
-}
 
 .blog-container #all-posts.is-featured-filter .sort-btn.is-active {
   color: var(--text-on-accent);
@@ -761,25 +749,3 @@ html.blogs-query-loading .blog-container #featured-section {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .blog-container .archive-list.is-updating {
-    animation: none;
-  }
-
-  .blog-container .sort-btn,
-  .blog-container .view-all,
-  .blog-container .back-filter,
-  .blog-container .timeline-toggle,
-  .blog-container #all-posts,
-  .blog-container #all-posts .section-header {
-    transition: none;
-  }
-
-  .blog-container .sort-btn:hover,
-  .blog-container .sort-btn:active,
-  .blog-container .view-all:hover,
-  .blog-container .back-filter:hover,
-  .blog-container .sort-btn.is-active svg {
-    transform: none;
-  }
-}

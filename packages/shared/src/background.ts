@@ -1,0 +1,287 @@
+export type BackgroundLayerType = 'image' | 'video' | 'html'
+export type BackgroundHtmlType = 'texture' | 'fx' | 'overlay' | 'custom'
+export type BackgroundFit = 'cover' | 'contain' | 'fill' | 'tile' | 'custom'
+
+export interface BackgroundLayer {
+  id?: string
+  type: BackgroundLayerType
+  /** Image/video URL (usually /data/background/...). */
+  src?: string
+  /** Static fallback/poster image. */
+  fallback?: string
+  mode?: BackgroundFit
+  posX?: number
+  posY?: number
+  size?: number
+  /** HTML layer visual preset. */
+  preset?: string
+  /** HTML layer texture overlay. */
+  texture?: string
+  /** Blur applied to the HTML layer. */
+  blur?: number
+  /** HTML layer kind. Determines which inspector fields apply. */
+  htmlType?: BackgroundHtmlType
+  /** Preset-specific parameters (colors, angle, intensity, speed, …). */
+  params?: Record<string, string | number>
+  /** Enable the built-in scan highlight for scan-capable textures. */
+  scan?: boolean
+  /** @deprecated use params.color1 */
+  color?: string
+  /** @deprecated use params.color2 */
+  color2?: string
+  /** Layer opacity, 0–100. */
+  opacity?: number
+  /** Custom HTML fragment. */
+  html?: string
+  /** Theme visibility. Defaults to both. */
+  displayMode?: 'both' | 'light' | 'dark'
+  autoplay?: boolean
+  loop?: boolean
+  playbackRate?: number
+}
+
+export interface BackgroundPresetParam {
+  key: string
+  type: 'color' | 'range'
+  label: { en: string; 'zh-CN': string }
+  default: string | number
+  min?: number
+  max?: number
+  step?: number
+  unit?: string
+}
+
+export interface BackgroundPreset {
+  id: string
+  label: { en: string; 'zh-CN': string }
+  params: BackgroundPresetParam[]
+}
+
+export const HTML_PRESETS: BackgroundPreset[] = [
+  { id: 'none', label: { en: 'None', 'zh-CN': '无' }, params: [] },
+  {
+    id: 'aurora',
+    label: { en: 'Aurora', 'zh-CN': '极光' },
+    params: [
+      { key: 'color1', type: 'color', label: { en: 'Color 1', 'zh-CN': '颜色 1' }, default: '#22d3ee' },
+      { key: 'color2', type: 'color', label: { en: 'Color 2', 'zh-CN': '颜色 2' }, default: '#34d399' },
+      { key: 'speed', type: 'range', label: { en: 'Speed', 'zh-CN': '速度' }, default: 1, min: 0.25, max: 3, step: 0.25, unit: '×' },
+    ],
+  },
+  {
+    id: 'nexttale',
+    label: { en: 'Next Tale', 'zh-CN': '新篇' },
+    params: [
+      { key: 'color1', type: 'color', label: { en: 'Color 1', 'zh-CN': '颜色 1' }, default: '#214f4a' },
+      { key: 'color2', type: 'color', label: { en: 'Color 2', 'zh-CN': '颜色 2' }, default: '#8f4a2f' },
+      { key: 'speed', type: 'range', label: { en: 'Speed', 'zh-CN': '速度' }, default: 1, min: 0.25, max: 3, step: 0.25, unit: '×' },
+    ],
+  },
+  {
+    id: 'gradient',
+    label: { en: 'Gradient', 'zh-CN': '渐变' },
+    params: [
+      { key: 'color1', type: 'color', label: { en: 'Color 1', 'zh-CN': '颜色 1' }, default: '#0ea5e9' },
+      { key: 'color2', type: 'color', label: { en: 'Color 2', 'zh-CN': '颜色 2' }, default: '#14b8a6' },
+      { key: 'angle', type: 'range', label: { en: 'Angle', 'zh-CN': '角度' }, default: 135, min: 0, max: 360, step: 1, unit: 'deg' },
+    ],
+  },
+  {
+    id: 'mesh',
+    label: { en: 'Mesh', 'zh-CN': '网格光晕' },
+    params: [
+      { key: 'color1', type: 'color', label: { en: 'Color 1', 'zh-CN': '颜色 1' }, default: '#ff2d95' },
+      { key: 'color2', type: 'color', label: { en: 'Color 2', 'zh-CN': '颜色 2' }, default: '#00e5ff' },
+      { key: 'color3', type: 'color', label: { en: 'Color 3', 'zh-CN': '颜色 3' }, default: '#a855f7' },
+      { key: 'scale', type: 'range', label: { en: 'Scale', 'zh-CN': '缩放' }, default: 100, min: 50, max: 200, step: 5, unit: '%' },
+    ],
+  },
+  {
+    id: 'noise',
+    label: { en: 'Noise', 'zh-CN': '噪点' },
+    params: [
+      { key: 'color', type: 'color', label: { en: 'Color', 'zh-CN': '颜色' }, default: '#94a3b8' },
+      { key: 'density', type: 'range', label: { en: 'Density', 'zh-CN': '密度' }, default: 3, min: 1, max: 12, step: 1, unit: 'px' },
+    ],
+  },
+]
+
+export interface BackgroundTexture {
+  id: string
+  label: { en: string; 'zh-CN': string }
+  params?: BackgroundPresetParam[]
+  /** Texture accepts the built-in scan highlight overlay. */
+  supportsScan?: boolean
+}
+
+export const HTML_TYPES: { id: BackgroundHtmlType; label: { en: string; 'zh-CN': string } }[] = [
+  { id: 'texture', label: { en: 'Texture', 'zh-CN': '纹理' } },
+  { id: 'fx', label: { en: 'FX', 'zh-CN': '特效' } },
+  { id: 'overlay', label: { en: 'Overlay', 'zh-CN': '叠层' } },
+  { id: 'custom', label: { en: 'Custom HTML', 'zh-CN': '自定义 HTML' } },
+]
+
+/** Resolve a preset's parameter defaults, then apply saved overrides. */
+export function resolvePresetParams(presetId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number> {
+  const preset = HTML_PRESETS.find(item => item.id === (presetId || 'none'))
+  return resolveParams(preset?.params || [], params)
+}
+
+export function resolveTextureParams(textureId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number> {
+  const texture = HTML_TEXTURES.find(item => item.id === (textureId || 'none'))
+  return resolveParams(texture?.params || [], params)
+}
+
+/**
+ * Equator-view sphere grid. Camera sits at the sphere centre looking along the
+ * equator; latitude lines curve toward the poles while meridians bow naturally.
+ */
+export function sphereGridSvg(density = 30): string {
+  const cx = 100
+  const cy = 100
+  const maxLon = 72
+  const maxLat = 60
+  const step = Math.max(5, Math.min(30, Math.round(density / 3)))
+  const lonStep = Math.max(4, step)
+  const project = (lat: number, lon: number) => {
+    const phi = lat * Math.PI / 180
+    const lambda = lon * Math.PI / 180
+    const z = Math.cos(phi) * Math.cos(lambda)
+    if (z <= 0.001) return null
+    const x = Math.tan(lambda) / Math.tan(maxLon * Math.PI / 180)
+    const y = (Math.tan(phi) / Math.cos(lambda)) / Math.tan(maxLat * Math.PI / 180)
+    const r2 = x * x + y * y
+    const barrel = 1 + 0.14 * r2
+    return [cx + x * barrel * 100, cy - y * barrel * 100] as const
+  }
+  const paths: string[] = []
+  for (let lat = -45; lat <= 45; lat += step) {
+    const points: string[] = []
+    for (let lon = -84; lon <= 84; lon += 2) {
+      const point = project(lon, lat)
+      if (point) points.push(`${points.length ? 'L' : 'M'}${point[0].toFixed(2)},${point[1].toFixed(2)}`)
+      else if (points.length) break
+    }
+    if (points.length) paths.push(points.join(' '))
+  }
+  for (let lon = -80; lon <= 80; lon += lonStep) {
+    const points: string[] = []
+    for (let lat = -74; lat <= 74; lat += 2) {
+      const point = project(lon, lat)
+      if (point) points.push(`${points.length ? 'L' : 'M'}${point[0].toFixed(2)},${point[1].toFixed(2)}`)
+    }
+    if (points.length) paths.push(points.join(' '))
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="0.7" vector-effect="non-scaling-stroke">${paths.map(d => `<path d="${d}" />`).join('')}</g></svg>`
+}
+
+/** Mask-only version of the sphere grid: white lines, no fill. */
+export function sphereGridMaskUrl(density = 30): string {
+  const svg = sphereGridSvg(density).replace('stroke="currentColor"', 'stroke="white"')
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
+/** Mask-only SVG patterns for scan-capable textures. */
+export function textureMaskUrl(textureId: string | undefined, density?: number): string {
+  if ((textureId || 'none') === 'sphere') return sphereGridMaskUrl(density)
+  const isDots = textureId === 'dots'
+  const isScanlines = textureId === 'scanlines'
+  const fallback = isDots ? 18 : isScanlines ? 4 : 42
+  const size = Math.max(2, Math.round(density || fallback))
+  const pattern = isDots
+    ? `<pattern id="p" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><circle cx="${size / 2}" cy="${size / 2}" r="1.4" fill="white"/></pattern>`
+    : isScanlines
+      ? `<pattern id="p" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><rect width="${size}" height="1" fill="white"/></pattern>`
+      : `<pattern id="p" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><path d="M${size} 0H0V${size}" fill="none" stroke="white" stroke-width="1"/></pattern>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" preserveAspectRatio="none"><defs>${pattern}</defs><rect width="${size}" height="${size}" fill="url(#p)"/></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
+export function textureMaskSize(textureId: string | undefined, density?: number): string {
+  if ((textureId || 'none') === 'sphere') return '100% 100%'
+  const fallback = textureId === 'dots' ? 18 : textureId === 'scanlines' ? 4 : 42
+  const size = Math.max(2, Math.round(density || fallback))
+  return `${size}px ${size}px`
+}
+
+function resolveParams(definitions: BackgroundPresetParam[], params: Record<string, unknown>): Record<string, string | number> {
+  const resolved: Record<string, string | number> = {}
+  for (const param of definitions) resolved[param.key] = param.default
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === 'string' || typeof value === 'number') resolved[key] = value
+  }
+  return resolved
+}
+
+export const HTML_TEXTURES: BackgroundTexture[] = [
+  { id: 'none', label: { en: 'None', 'zh-CN': '无' } },
+  { id: 'grain', label: { en: 'Grain', 'zh-CN': '颗粒' } },
+  { id: 'dots', label: { en: 'Dots', 'zh-CN': '点阵' }, supportsScan: true, params: [{ key: 'density', type: 'range', label: { en: 'Density', 'zh-CN': '密度' }, default: 18, min: 8, max: 80, step: 1, unit: 'px' }, { key: 'rotation', type: 'range', label: { en: 'Rotation', 'zh-CN': '旋转' }, default: 0, min: 0, max: 360, step: 1, unit: 'deg' }] },
+  { id: 'grid', label: { en: 'Grid', 'zh-CN': '网格' }, supportsScan: true, params: [{ key: 'density', type: 'range', label: { en: 'Density', 'zh-CN': '密度' }, default: 42, min: 12, max: 120, step: 1, unit: 'px' }, { key: 'rotation', type: 'range', label: { en: 'Rotation', 'zh-CN': '旋转' }, default: 0, min: 0, max: 360, step: 1, unit: 'deg' }] },
+  { id: 'scanlines', label: { en: 'Scanlines', 'zh-CN': '扫描线' }, supportsScan: true, params: [{ key: 'density', type: 'range', label: { en: 'Density', 'zh-CN': '密度' }, default: 4, min: 2, max: 24, step: 1, unit: 'px' }, { key: 'rotation', type: 'range', label: { en: 'Rotation', 'zh-CN': '旋转' }, default: 0, min: 0, max: 360, step: 1, unit: 'deg' }] },
+]
+
+/** Normalize the layers array from background.yml, keeping at most one video.
+ *  Order is top-first: index 0 is the topmost layer, the last item the bottom. */
+export function normalizeBackgroundLayers(input: unknown): BackgroundLayer[] {
+  if (!Array.isArray(input)) return []
+  const out: BackgroundLayer[] = []
+  let videoSeen = false
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue
+    const layer = raw as Record<string, unknown>
+    const type = layer.type
+    if (type !== 'image' && type !== 'video' && type !== 'html') continue
+    if (type === 'video') {
+      if (videoSeen) continue
+      videoSeen = true
+    }
+    out.push({
+      ...(typeof layer.id === 'string' ? { id: layer.id } : {}),
+      type,
+      ...(type === 'html'
+        ? {
+            htmlType: layer.htmlType === 'texture' || layer.htmlType === 'fx' || layer.htmlType === 'overlay' || layer.htmlType === 'custom'
+              ? layer.htmlType
+              : typeof layer.html === 'string' && layer.html.trim()
+                ? 'custom'
+                : typeof layer.preset === 'string' && layer.preset !== 'none'
+                  ? 'fx'
+                  : typeof layer.texture === 'string' && layer.texture !== 'none'
+                    ? 'texture'
+                    : 'fx',
+          }
+        : {}),
+      ...(typeof layer.src === 'string' ? { src: layer.src } : {}),
+      ...(typeof layer.fallback === 'string' ? { fallback: layer.fallback } : {}),
+      ...(typeof layer.mode === 'string' ? { mode: layer.mode as BackgroundFit } : {}),
+      ...(typeof layer.posX === 'number' ? { posX: layer.posX } : {}),
+      ...(typeof layer.posY === 'number' ? { posY: layer.posY } : {}),
+      ...(typeof layer.size === 'number' ? { size: layer.size } : {}),
+      ...(typeof layer.preset === 'string' ? { preset: layer.preset } : {}),
+      ...(typeof layer.texture === 'string' ? { texture: layer.texture } : {}),
+      ...(typeof layer.blur === 'number' ? { blur: layer.blur } : {}),
+      ...(typeof layer.color === 'string' ? { color: layer.color } : {}),
+      ...(typeof layer.color2 === 'string' ? { color2: layer.color2 } : {}),
+      ...(layer.params && typeof layer.params === 'object' && !Array.isArray(layer.params)
+        ? { params: Object.fromEntries(Object.entries(layer.params).filter(([, v]) => typeof v === 'string' || typeof v === 'number')) as Record<string, string | number> }
+        : {}),
+      ...(typeof layer.opacity === 'number' ? { opacity: layer.opacity } : {}),
+      ...(typeof layer.scan === 'boolean' ? { scan: layer.scan } : {}),
+      ...(typeof layer.html === 'string' ? { html: layer.html } : {}),
+      ...(layer.displayMode === 'light' || layer.displayMode === 'dark' || layer.displayMode === 'both' ? { displayMode: layer.displayMode } : {}),
+      ...(typeof layer.autoplay === 'boolean' ? { autoplay: layer.autoplay } : {}),
+      ...(typeof layer.loop === 'boolean' ? { loop: layer.loop } : {}),
+      ...(typeof layer.playbackRate === 'number' ? { playbackRate: layer.playbackRate } : {}),
+    })
+    const normalized = out[out.length - 1]
+    if (normalized.type === 'html' && normalized.texture === 'scan') {
+      normalized.texture = 'grid'
+      normalized.scan = true
+    }
+    if (normalized.type === 'html' && normalized.texture === 'sphere') {
+      normalized.texture = 'none'
+    }
+  }
+  return out
+}

@@ -7,7 +7,11 @@ interface Props {
   font?: string;
 }
 const { accent, font } = Astro.props;
-const fontStack = font === 'serif' ? 'var(--app-font-stack-serif)' : 'var(--app-font-stack-inter)';
+const fontStack = font === 'serif'
+  ? 'var(--app-font-stack-serif)'
+  : font === 'mono'
+    ? 'var(--app-font-stack-mono)'
+    : 'var(--app-font-stack-inter)';
 ---
 
 <style define:vars={{ accentColor: accent || '#10b981', fontStack }}>

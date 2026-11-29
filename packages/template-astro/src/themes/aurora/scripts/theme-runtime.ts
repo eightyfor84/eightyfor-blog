@@ -68,6 +68,8 @@ function applySettings() {
     // 应用字体
     if (settings.font === 'serif') {
       document.documentElement.style.setProperty('--app-font-stack', 'var(--app-font-stack-serif)');
+    } else if (settings.font === 'mono') {
+      document.documentElement.style.setProperty('--app-font-stack', 'var(--app-font-stack-mono)');
     } else {
       document.documentElement.style.setProperty('--app-font-stack', 'var(--app-font-stack-inter)');
     }

@@ -1,38 +1,41 @@
 <template>
-  <div class="form-row">
-    <label v-if="label">{{ label }}</label>
-    <div style="display:flex; gap:8px; align-items:center; margin: 8px 0;">
-      <video v-if="previewVideoUrl" class="bg-preview bg-preview-video" :src="previewVideoUrl" muted playsinline preload="metadata"></video>
-      <div v-else-if="previewUrl" class="bg-preview" :style="{ backgroundImage: `url(${previewUrl})` }"></div>
-      <button class="secondary" @click.prevent="openEditor">{{ hasMedia ? editLabel||t('backgroundEditor.edit') : addLabel||t('backgroundEditor.add') }}</button>
-      <button v-if="hasMedia" class="secondary" @click.prevent="clearBg">{{clearLabel||t('backgroundEditor.delete') }}</button>
+  <div class="background-studio-shell">
+    <label v-if="label" class="background-studio-shell__label">{{ label }}</label>
+    <div class="background-card">
+      <div class="background-card__preview">
+        <video v-if="previewVideoUrl" class="bg-preview bg-preview-video" :src="previewVideoUrl" muted playsinline preload="metadata"></video>
+        <iframe v-else-if="previewHtml" class="bg-preview bg-preview-html" :srcdoc="previewHtml" sandbox="allow-scripts" title="Custom HTML background"></iframe>
+        <div v-else-if="previewUrl" class="bg-preview" :style="{ backgroundImage: `url(${previewUrl})` }"></div>
+        <div v-else class="background-card__empty">{{ emptyLabel }}</div>
+      </div>
+      <div class="background-card__body">
+        <div class="background-card__actions">
+          <button class="chr-fb-btn chr-fb-btn--primary narrow" @click.prevent="openStudio">{{ hasMedia ? t('backgroundEditor.edit') : t('backgroundEditor.add') }}</button>
+          <button v-if="hasMedia" class="chr-fb-btn narrow" @click.prevent="clearBg">{{ t('backgroundEditor.delete') }}</button>
+        </div>
+      </div>
     </div>
+    <Teleport to="body">
+      <div v-if="saving" class="bg-save-overlay">
+        <div class="bg-save-card">
+          <span class="bg-save-spinner" />
+          <span>{{ t('backgroundEditor.saving') }}</span>
+        </div>
+      </div>
+    </Teleport>
   </div>
-
-  <BackgroundEditorModal
-    v-if="bgEditorOpen"
-    :url="backgroundUrl"
-    :video-url="backgroundVideoUrl"
-    :initial="backgroundMeta"
-    :source-path="backgroundSourcePath"
-    :source-name="backgroundSourceName"
-    :allow-video="allowVideo"
-    @save="onBgSave"
-    @close="bgEditorOpen = false"
-  />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
-import BackgroundEditorModal from '../../BackgroundEditorModal.vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { resolveMediaUrl, isVideoFile, triggerVideoConversionTask } from '../../../utils/backgroundSettings'
-import { readYaml, writeText, deleteFile } from '../../../data/dataAccess'
+import { openBackgroundStudio } from '../../../composables/useBackgroundStudio'
+import { readYaml, uploadFile, writeYaml } from '../../../data/dataAccess'
+import { convertBackgroundVideo } from '../../../utils/backgroundSettings'
+import type { BackgroundLayer } from '@chronicle/shared/src/background'
 
-const { t }= useI18n()
-
-const props = defineProps<{
-  modelValue: Record<string, any> | string
+const { t } = useI18n()
+const props = defineProps<{  modelValue: Record<string, any> | string
   schema: Record<string, any>
   label?: string
   meta?: any
@@ -41,234 +44,188 @@ const props = defineProps<{
   addLabel?: string
   editLabel?: string
   clearLabel?: string
-  /** Video backgrounds are a frontend (site) feature only — the CMS's own
-   *  editor background stays image-only. */
   allowVideo?: boolean
 }>()
 
-const emit = defineEmits<{
-  'update:modelValue': [value: any]
-  'update:meta': [value: any]
-}>()
-
-const bgEditorOpen = ref(false)
-const internalUrl = ref(typeof props.modelValue === 'string' ? props.modelValue : props.modelValue?.url || '')
-const internalVideoUrl = ref('')
-const internalMeta = ref(props.meta || null)
-const internalSourcePath = ref(props.sourcePath || '')
-const internalSourceName = ref(props.sourceName || '')
-const initialized = ref(false)
-
-// On mount: auto-discover background from data/background/ directory
-onMounted(async () => {
-  try {
-    // Read metadata from background.yml
-    const bgYml = await readYaml<Record<string, any>>('data/background/background.yml')
-    if (bgYml) {
-      internalMeta.value = bgYml
-      emit('update:meta', bgYml)
-    }
-    // Auto-discover image + video (both live in data/background/)
-    const { readDir } = await import('../../../data/dataAccess')
-    const files = await readDir('data/background')
-    const imgs = files.filter((f: string) => /\.(jpg|jpeg|png|gif|webp|avif|svg)$/i.test(f) && !f.startsWith('.') && !/_alt\.(jpg|jpeg|png|gif|webp|avif|svg)$/i.test(f))
-    if (imgs.length > 0 && !internalUrl.value) {
-      internalUrl.value = `/data/background/${imgs[0]}`
-      emit('update:modelValue', internalUrl.value)
-    }
-    const vids = files.filter((f: string) => isVideoFile(f) && !f.startsWith('.'))
-    if (vids.length > 0 && !internalVideoUrl.value) {
-      internalVideoUrl.value = `/data/background/${vids[0]}`
-    }
-  } catch {} finally { initialized.value = true }
-})
-
-// Sync from props (schema form may load stale data from site.yml — ignore after init)
-watch(() => props.modelValue, (v) => {
-  if (initialized.value) return // ignore schema form data after our own init
-  const url = typeof v === 'string' ? v : v?.url || ''
-  if (url) internalUrl.value = url
-})
-watch(() => props.meta, (v) => {
-  if (initialized.value) return
-  if (v) internalMeta.value = v
-})
-watch(() => props.sourcePath, (v) => { if (v) internalSourcePath.value = v })
-watch(() => props.sourceName, (v) => { if (v) internalSourceName.value = v })
-
-const backgroundUrl = computed(() => internalUrl.value)
-const backgroundVideoUrl = computed(() => internalVideoUrl.value)
-const backgroundMeta = computed(() => internalMeta.value)
-const backgroundSourcePath = computed(() => internalSourcePath.value)
-const backgroundSourceName = computed(() => internalSourceName.value)
-const previewUrl = computed(() => resolveMediaUrl(internalUrl.value))
-const previewVideoUrl = computed(() => resolveMediaUrl(internalVideoUrl.value))
-const hasMedia = computed(() => !!(previewUrl.value || previewVideoUrl.value))
+const emit = defineEmits<{ 'update:modelValue': [value: any]; 'update:meta': [value: any] }>()
+const saving = ref(false)
+const internalMeta = ref<Record<string, any>>({ ...(props.meta || {}) })
+const layers = computed<BackgroundLayer[]>(() => Array.isArray(internalMeta.value.layers) ? internalMeta.value.layers : [])
 const allowVideo = computed(() => props.allowVideo === true)
 
-function openEditor() { bgEditorOpen.value = true }
+onMounted(async () => {
+  try {
+    const existing = await readYaml<Record<string, any>>('data/background/background.yml')
+    if (existing) {
+      internalMeta.value = { ...existing }
+      if (!Array.isArray(existing.layers)) {
+        const legacyUrl = typeof props.modelValue === 'string'
+          ? props.modelValue
+          : (props.modelValue as any)?.url || ''
+        const legacyLayers: BackgroundLayer[] = []
+        if (existing.customHtml) legacyLayers.push({ type: 'html', preset: 'none', html: String(existing.customHtml) })
+        if (existing.videoUrl) legacyLayers.push({ type: 'video', src: String(existing.videoUrl) })
+        if (legacyUrl) legacyLayers.push({ type: 'image', src: legacyUrl })
+        internalMeta.value = { ...internalMeta.value, layers: legacyLayers }
+      }
+    }
+  } catch { /* keep initial */ }
+})
 
-async function clearBg() {
-  // Delete ALL background image + video files from data/background/
-  await deleteExistingImages()
-  await deleteExistingVideos()
-  internalUrl.value = ''
-  internalVideoUrl.value = ''
-  internalMeta.value = {}
-  internalSourcePath.value = ''
-  internalSourceName.value = ''
-  emit('update:modelValue', '')
-  emit('update:meta', {})
-  await persistBg('')
+const topImage = computed(() => layers.value.find(layer => layer.type === 'image' && layer.src)?.src || '')
+const topVideo = computed(() => layers.value.find(layer => layer.type === 'video' && layer.src)?.src || '')
+const topHtml = computed(() => {
+  const layer = layers.value.find(item => item.type === 'html')
+  if (!layer) return ''
+  return layer.html || ''
+})
+const previewUrl = computed(() => topImage.value)
+const previewVideoUrl = computed(() => topVideo.value)
+const previewHtml = computed(() => topHtml.value)
+const hasMedia = computed(() => layers.value.length > 0)
+const emptyLabel = computed(() => {
+  if (!layers.value.length) return t('backgroundEditor.unset')
+  if (!previewUrl.value && !previewVideoUrl.value && !previewHtml.value) return t('backgroundEditor.noMedia')
+  return ''
+})
+
+const studioInitial = computed(() => ({
+  ...internalMeta.value,
+  layers: layers.value,
+  ...(topImage.value ? { url: topImage.value } : {}),
+  ...(topVideo.value ? { videoUrl: topVideo.value } : {}),
+  ...(topHtml.value ? { customHtml: topHtml.value } : {}),
+}))
+
+async function openStudio() {
+  const result = await openBackgroundStudio({
+    initial: studioInitial.value,
+    allowVideo: allowVideo.value,
+  })
+  if (result) await applyResult(result)
 }
 
-async function copyMediaToBackground(src: string, ext: string): Promise<string> {
-  const dest = 'data/background/background' + ext
+async function clearBg() {
+  internalMeta.value = { ...internalMeta.value, layers: [] }
+  emit('update:modelValue', '')
+  emit('update:meta', internalMeta.value)
+  await persist()
+}
+
+async function applyResult(payload: any) {
+  saving.value = true
   try {
-    const isElec = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
-    if (isElec) {
-      const bridge = (window as any).chronicleElectron
-      const ok = await bridge.copyFile(src.replace(/^\//, ''), dest)
-      return ok ? '/data/background/background' + ext : ''
+    const normalized: BackgroundLayer[] = Array.isArray(payload.layers) ? payload.layers : []
+    const layersWithMedia: BackgroundLayer[] = []
+    for (const layer of normalized) {
+      const next: BackgroundLayer = { ...layer }
+      if (next.type === 'image') {
+        if (next.src) next.src = await prepareImage(next.src)
+        if (next.fallback) next.fallback = await prepareImage(next.fallback)
+      } else if (next.type === 'video') {
+        if (next.src) {
+          const prepared = await prepareVideo(next.src)
+          next.src = prepared.src
+          if (!next.fallback && prepared.poster) next.fallback = prepared.poster
+        }
+        if (next.fallback) next.fallback = await prepareImage(next.fallback)
+      }
+      layersWithMedia.push(next)
+    }
+    internalMeta.value = { ...payload, layers: layersWithMedia, customHtml: '', url: '', videoUrl: '' }
+    emit('update:modelValue', '')
+    emit('update:meta', internalMeta.value)
+    await persist()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function prepareVideo(url: string): Promise<{ src: string; poster?: string }> {
+  const placed = await ensureBackgroundMedia(url, 'video')
+  const converted = await convertBackgroundVideo(placed)
+  if (converted?.videoUrl) return { src: converted.videoUrl, poster: converted.posterUrl }
+  return { src: placed }
+}
+
+async function prepareImage(url: string): Promise<string> {
+  const placed = await ensureBackgroundMedia(url, 'image')
+  if (!placed.startsWith('/data/background/') || /\.(svg|ico)$/i.test(placed)) return placed
+  try {
+    const response = await fetch(placed)
+    const blob = await response.blob()
+    const bitmap = await createImageBitmap(blob)
+    const max = 2400
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return placed
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const compressed = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.86))
+    if (!compressed) return placed
+    const dest = `data/background/image-${Date.now().toString(36)}.webp`
+    const ok = await uploadFile(dest, new File([compressed], 'background.webp', { type: 'image/webp' }))
+    return ok ? `/${dest}` : placed
+  } catch {
+    return placed
+  }
+}
+
+async function persist() {
+  try {
+    const existing = (await readYaml<Record<string, any>>('data/background/background.yml')) || {}
+    const payload = { ...internalMeta.value }
+    delete payload.customHtml
+    delete payload.url
+    delete payload.videoUrl
+    await writeYaml('data/background/background.yml', { ...existing, ...payload })
+  } catch { /* surfaced by schema save */ }
+}
+
+async function ensureBackgroundMedia(url: string, kind: 'image' | 'video'): Promise<string> {
+  if (!url || /^https?:\/\//i.test(url)) return url
+  const existing = url.startsWith('/data/background/') || url.startsWith('data/background/')
+  if (existing) return url.startsWith('/') ? url : `/${url}`
+  const source = url.startsWith('asset://') ? `data/assets/${url.slice(8)}` : url.replace(/^\/+/, '').replace(/^server\//, '')
+  const ext = (source.match(/\.\w+$/)?.[0]) || (kind === 'video' ? '.mp4' : '.jpg')
+  const dest = `data/background/${kind}-${Date.now().toString(36)}${ext}`
+  try {
+    const isElectron = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
+    if (isElectron) {
+      await (window as any).chronicleElectron.copyFile(source, dest)
     } else {
       const resp = await fetch('/api/copy-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source: src, dest }),
+        body: JSON.stringify({ source, dest }),
       })
-      return resp.ok ? '/data/background/background' + ext : ''
+      if (!resp.ok) throw new Error('copy failed')
     }
-  } catch (e) {
-    console.error('[BackgroundEditorField] copyFile failed:', e)
-    return ''
+    return `/${dest}`
+  } catch {
+    return url
   }
 }
 
-async function deleteExistingVideos() {
-  await deleteVideosExcept('')
-}
-
-/** Delete background videos except the one at `keepUrl` (empty = delete all). */
-async function deleteVideosExcept(keepUrl: string) {
-  try {
-    const { readDir } = await import('../../../data/dataAccess')
-    const files = await readDir('data/background')
-    const keepName = keepUrl.split('/').pop() || ''
-    const vids = files.filter((f: string) => isVideoFile(f) && !f.startsWith('.') && f !== keepName)
-    for (const v of vids) {
-      try { await deleteFile(`data/background/${v}`) } catch {}
-    }
-  } catch {}
-}
-
-async function deleteExistingImages() {
-  try {
-    const { readDir } = await import('../../../data/dataAccess')
-    const files = await readDir('data/background')
-    const imgs = files.filter((f: string) => /\.(jpg|jpeg|png|gif|webp|avif|svg)$/i.test(f) && !f.startsWith('.') && !/_alt\.(jpg|jpeg|png|gif|webp|avif|svg)$/i.test(f))
-    for (const v of imgs) {
-      try { await deleteFile(`data/background/${v}`) } catch {}
-    }
-  } catch {}
-}
-
-async function onBgSave(m: any) {
-  const url = m.url || ''
-  const videoUrl = m.videoUrl || ''
-  internalMeta.value = m
-  if (m.sourcePath !== undefined) {
-    internalSourcePath.value = m.sourcePath
-    internalSourceName.value = m.sourceName || ''
-  }
-  bgEditorOpen.value = false
-
-  // 图片/视频互斥：背景要么是图要么是视频，选其一就清掉另一个（含落盘文件）。
-  // 这样「用视频覆盖背景图片」后，原来那张图会被真正删除，而不是残留。
-  if (videoUrl) {
-    // 选择视频：先原样复制到 canonical background.mp4（快、立刻有可用背景），
-    // 再 fire-and-forget 异步压缩 + 抽首帧（进通知中心，成功静默替换，失败报错 + 重试）。
-    await deleteExistingImages()
-    let finalVideo = videoUrl
-    if (!videoUrl.startsWith('/data/background/background.')) {
-      const copiedUrl = await copyMediaToBackground(videoUrl, '.mp4')
-      if (copiedUrl) finalVideo = copiedUrl
-      else {
-        console.warn('[BackgroundEditorField] copyFile returned false — video NOT copied to data/background/')
-        finalVideo = videoUrl
-      }
-    }
-    await deleteVideosExcept(finalVideo)
-    internalVideoUrl.value = finalVideo
-    internalUrl.value = ''
-    triggerVideoConversionTask(finalVideo, t)
-  } else if (url) {
-    // 选择图片 → 清除旧视频；若新图片在目录外，再替换旧图片后复制。
-    await deleteExistingVideos()
-    if (url.startsWith('/data/background/')) {
-      internalUrl.value = url
-    } else {
-      await deleteExistingImages()
-      const ext = (url.match(/\.\w+$/)?.[0]) || '.jpg'
-      const copiedUrl = await copyMediaToBackground(url, ext)
-      if (copiedUrl) internalUrl.value = copiedUrl
-      else {
-        console.warn('[BackgroundEditorField] copyFile returned false — image NOT copied to data/background/')
-        internalUrl.value = url
-      }
-    }
-    internalVideoUrl.value = ''
-  } else {
-    // 两者皆空 → 清空背景。
-    await deleteExistingImages()
-    await deleteExistingVideos()
-    internalUrl.value = ''
-    internalVideoUrl.value = ''
-  }
-
-  emit('update:modelValue', internalUrl.value)
-  emit('update:meta', internalMeta.value)
-  await persistBg(internalUrl.value)
-}
-
-async function persistBg(url: string) {
-  // 合并写 data/background/background.yml：保留非组件字段（frontendBackgroundColorLight/Dark，
-  // 由 useSchemaForm 的 x-file 写入）与手写注释；mode/blur 等组件 meta 更新。
-  const meta = internalMeta.value || {}
-  const { mode, posX, posY, size, blur, overlayLightColor, overlayLightOpacity, overlayDarkColor, overlayDarkOpacity, videoAutoplay, videoLoop, videoPlaybackRate } = meta
-  try {
-    const { readYaml, writeYaml } = await import('../../../data/dataAccess')
-    const existing = (await readYaml<Record<string, any>>('data/background/background.yml')) || {}
-    await writeYaml('data/background/background.yml', {
-      ...existing,
-      mode: mode || 'cover',
-      posX: posX ?? 50,
-      posY: posY ?? 50,
-      size: size ?? 100,
-      blur: blur ?? 0,
-      overlayLightColor: overlayLightColor || '#ffffff',
-      overlayLightOpacity: overlayLightOpacity ?? 0,
-      overlayDarkColor: overlayDarkColor || '#000000',
-      overlayDarkOpacity: overlayDarkOpacity ?? 0,
-      videoAutoplay: videoAutoplay !== false,
-      videoLoop: videoLoop !== false,
-      videoPlaybackRate: Number(videoPlaybackRate ?? 1) || 1,
-    })
-  } catch (e) { console.error('[BackgroundEditorField] persistBg failed', e) }
-}
 </script>
 
 <style scoped>
-.bg-preview {
-  width: 100px;
-  height: 60px;
-  background-size: cover;
-  background-position: center;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-}
-
-.bg-preview-video {
-  object-fit: cover;
-  background: transparent;
-}
+.background-studio-shell { width: 100%; display: grid; gap: .35rem; }
+.background-studio-shell__label { font-size: .8rem; color: var(--comp-text-sec); }
+.background-card { display: flex; align-items: stretch; gap: .7rem; padding: .65rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--app-bg-sec); width: fit-content; max-width: 100%; }
+.background-card__preview { width: 150px; height: 90px; flex: 0 0 150px; border-radius: 8px; overflow: hidden; background: var(--app-bg-pri); display: grid; place-items: center; }
+.background-card__preview .bg-preview { width: 100%; height: 100%; border: none; border-radius: 0; background-size: cover; background-position: center; }
+.bg-preview-html { border: 0; pointer-events: none; }
+.background-card__empty { color: var(--comp-text-sec); font-size: .72rem; text-align: center; padding: .4rem; }
+.background-card__body { display: flex; flex-direction: column; justify-content: center; gap: .45rem; min-width: 0; }
+.background-card__actions { display: flex; gap: .55rem; flex-wrap: nowrap; }
+.background-card__actions button {border-radius: 8px; padding: .4rem .8rem;}
+.bg-preview { width: 100px; height: 60px; background-size: cover; background-position: center; border-radius: 6px; border: 1px solid var(--border-color); }
+.bg-preview-video { object-fit: cover; background: transparent; }
+.bg-save-overlay { position: fixed; inset: 0; z-index: 11000; display: grid; place-items: center; background: rgba(0,0,0,.45); backdrop-filter: blur(6px); }
+.bg-save-card { display: flex; align-items: center; gap: .65rem; padding: .8rem 1.1rem; border-radius: 12px; background: var(--app-bg-sec); border: 1px solid var(--border-color); box-shadow: var(--shadow-elev-2); font-size: .85rem; }
+.bg-save-spinner { width: 16px; height: 16px; border: 2px solid var(--border-color); border-top-color: var(--accent); border-radius: 50%; animation: bg-save-spin .7s linear infinite; }
+@keyframes bg-save-spin { to { transform: rotate(360deg); } }
 </style>

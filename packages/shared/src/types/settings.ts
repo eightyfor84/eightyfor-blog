@@ -2,7 +2,7 @@
  * Chronicle Settings Types
  *
  * Mirrors the server/data/settings.json structure.
- * These settings control both the frontend appearance and backend behavior.
+ * These settings control both the site appearance and the editor UI.
  */
 
 export interface BackgroundImageMeta {
@@ -37,9 +37,7 @@ export type BackgroundImageValue = string | BackgroundImageMeta | null
 export interface FeatureFlags {
   searchSuggestions: boolean
   collectionPage: boolean
-  aboutPage: boolean
   friendsPage: boolean
-  traffic: boolean
 }
 
 export type BuildGranularity = 'full' | 'posts' | 'index'
@@ -49,22 +47,22 @@ export type ScheduledBuildMode = 'daily' | 'weekly' | 'cron'
 export interface ChronicleSettings {
   // Locale
   frontendLocale: string
-  backendLocale: string
+  uiLocale: string
 
   // Font preferences
   frontendFont: string
-  backendFont: string
+  uiFont: string
 
   // Theme
   frontendTheme: string
   frontendAccent: string
-  backendTheme: string
+  uiTheme: string
 
   // Background images
   frontendBackground?: BackgroundImageValue
-  backendBackground?: BackgroundImageValue
+  uiBackground?: BackgroundImageValue
   frontendBackgroundMeta?: string // JSON-serialized BackgroundImageMeta
-  backendBackgroundMeta?: string // JSON-serialized BackgroundImageMeta
+  uiBackgroundMeta?: string | BackgroundImageMeta
 
   // Build scheduling
   scheduledBuildEnabled: boolean
@@ -84,7 +82,7 @@ export interface ChronicleSettings {
 
   // Compression
   frontendBackgroundCompression?: number
-  backendBackgroundCompression?: number
+  uiBackgroundCompression?: number
 
   // Feature flags
   featureFlags: FeatureFlags

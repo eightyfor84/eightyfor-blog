@@ -29,16 +29,25 @@
         "en": "Language & Region",
         "zh": "语言与地区"
       }
+    },
+    "branding": {
+      "label": {
+        "en": "Branding",
+        "zh-CN": "品牌图标"
+      }
+    },
+    "typography": {
+      "label": {
+        "en": "Typography",
+        "zh-CN": "字体"
+      }
     }
   },
   "properties": {
     "appearance": {
       "type": "object",
       "x-widget": "fieldset",
-      "title": {
-        "en": "Appearance",
-        "zh-CN": "外观"
-      },
+      "title": "Appearance",
       "properties": {
         "theme": {
           "type": "string",
@@ -52,10 +61,7 @@
           "x-tab": "template-appearance",
           "x-group": "theme",
           "x-order": 1,
-          "title": {
-            "en": "Default Color Scheme",
-            "zh-CN": "默认主题"
-          },
+          "title": "Default Color Scheme",
           "x-options": [
             {
               "value": "light",
@@ -78,7 +84,11 @@
                 "zh-CN": "跟随系统"
               }
             }
-          ]
+          ],
+          "x-title": {
+            "en": "Default Color Scheme",
+            "zh-CN": "默认主题"
+          }
         },
         "accent": {
           "type": "string",
@@ -88,7 +98,8 @@
           "x-tab": "template-appearance",
           "x-group": "theme",
           "x-order": 2,
-          "title": {
+          "title": "Accent Color",
+          "x-title": {
             "en": "Accent Color",
             "zh-CN": "强调色"
           }
@@ -98,16 +109,14 @@
           "default": "sans",
           "enum": [
             "sans",
-            "serif"
+            "serif",
+            "mono"
           ],
           "x-widget": "select",
           "x-tab": "template-appearance",
-          "x-group": "theme",
-          "x-order": 3,
-          "title": {
-            "en": "Default Font",
-            "zh-CN": "默认字体"
-          },
+          "x-group": "typography",
+          "x-order": 1,
+          "title": "Default Font",
           "x-options": [
             {
               "value": "sans",
@@ -122,8 +131,75 @@
                 "en": "Serif",
                 "zh-CN": "衬线体"
               }
+            },
+            {
+              "value": "mono",
+              "label": {
+                "en": "Monospace",
+                "zh-CN": "等宽字体"
+              }
             }
-          ]
+          ],
+          "x-title": {
+            "en": "Default Font",
+            "zh-CN": "默认字体"
+          }
+        },
+        "fontSources": {
+          "type": "object",
+          "x-widget": "font-sources",
+          "x-tab": "template-appearance",
+          "x-group": "typography",
+          "x-order": 2,
+          "properties": {
+            "sans": {
+              "type": "object",
+              "properties": {
+                "family": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "serif": {
+              "type": "object",
+              "properties": {
+                "family": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "mono": {
+              "type": "object",
+              "properties": {
+                "family": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "title": "Custom Fonts",
+          "x-title": {
+            "en": "Custom Fonts",
+            "zh-CN": "自定义字体"
+          },
+          "description": "Optional custom source for sans, serif and mono. Large font files can seriously degrade site performance.",
+          "x-description": {
+            "en": "Optional custom source for sans, serif and mono. Large font files can seriously degrade site performance.",
+            "zh-CN": "可选的自定义 sans、serif、mono 字体来源。过大的字体文件会严重拖慢网站性能。"
+          }
         },
         "locale": {
           "type": "string",
@@ -142,10 +218,7 @@
           "x-tab": "template-appearance",
           "x-group": "locale",
           "x-order": 1,
-          "title": {
-            "en": "Default Language",
-            "zh-CN": "默认语言"
-          },
+          "title": "Default Language",
           "x-options": [
             {
               "value": "follow",
@@ -203,7 +276,11 @@
                 "zh-CN": "西语 (Español)"
               }
             }
-          ]
+          ],
+          "x-title": {
+            "en": "Default Language",
+            "zh-CN": "默认语言"
+          }
         },
         "defaultPerformanceMode": {
           "type": "string",
@@ -217,14 +294,8 @@
           "x-tab": "template-appearance",
           "x-group": "theme",
           "x-order": 99,
-          "title": {
-            "en": "Performance Mode",
-            "zh-CN": "性能模式"
-          },
-          "description": {
-            "en": "Auto: detect device capability. Full: all effects. Reduced: disable blur/glow/heavy animations for lower-end devices.",
-            "zh-CN": "auto=自动检测设备性能, full=全效果, reduced=禁用模糊/光晕等重效果以适配低端设备"
-          },
+          "title": "Performance Mode",
+          "description": "Auto: detect device capability. Full: all effects. Reduced: disable blur/glow/heavy animations for lower-end devices.",
           "x-options": [
             {
               "value": "auto",
@@ -247,81 +318,120 @@
                 "zh-CN": "流畅"
               }
             }
-          ]
+          ],
+          "x-title": {
+            "en": "Performance Mode",
+            "zh-CN": "性能模式"
+          },
+          "x-description": {
+            "en": "Auto: detect device capability. Full: all effects. Reduced: disable blur/glow/heavy animations for lower-end devices.",
+            "zh-CN": "auto=自动检测设备性能, full=全效果, reduced=禁用模糊/光晕等重效果以适配低端设备"
+          }
         },
         "background": {
           "type": "string",
           "x-widget": "background-editor",
           "x-group": "background",
           "x-order": 0,
-          "title": {
-            "en": "Background Image",
-            "zh-CN": "背景图"
-          },
+          "title": "Background",
           "x-persist": false,
           "x-tab": "template-appearance",
-          "x-allow-video": true
+          "x-allow-video": true,
+          "x-title": {
+            "en": "Background",
+            "zh-CN": "背景"
+          }
         },
         "backgroundMeta": {
           "type": "string",
           "x-widget": "hidden",
           "x-group": "background",
           "x-order": 1,
-          "title": {
+          "title": "Background Meta",
+          "x-persist": false,
+          "x-tab": "template-appearance",
+          "x-title": {
             "en": "Background Meta",
             "zh-CN": "背景元数据"
-          },
-          "x-persist": false,
-          "x-tab": "template-appearance"
+          }
         },
         "baseColorLight": {
           "type": "string",
           "x-widget": "color",
           "x-group": "background",
           "x-order": 14,
-          "title": {
-            "en": "Base Color (Light)",
-            "zh-CN": "基础背景色（浅色）"
-          },
+          "title": "Base Color (Light)",
           "default": "",
           "pattern": "^(|#[0-9a-fA-F]{6})$",
           "x-allow-empty": true,
           "x-tab": "template-appearance",
-          "x-file": "data/background/background.yml"
+          "x-file": "data/background/background.yml",
+          "x-title": {
+            "en": "Base Color (Light)",
+            "zh-CN": "基础背景色（浅色）"
+          }
         },
         "baseColorDark": {
           "type": "string",
           "x-widget": "color",
           "x-group": "background",
           "x-order": 15,
-          "title": {
-            "en": "Base Color (Dark)",
-            "zh-CN": "基础背景色（深色）"
-          },
+          "title": "Base Color (Dark)",
           "default": "",
           "pattern": "^(|#[0-9a-fA-F]{6})$",
           "x-allow-empty": true,
           "x-tab": "template-appearance",
-          "x-file": "data/background/background.yml"
+          "x-file": "data/background/background.yml",
+          "x-title": {
+            "en": "Base Color (Dark)",
+            "zh-CN": "基础背景色（深色）"
+          }
         },
         "useAvatarAsIcon": {
           "type": "boolean",
           "default": false,
           "x-widget": "toggle",
           "x-tab": "template-appearance",
-          "x-group": "theme",
-          "x-order": 4,
-          "title": {
+          "x-group": "branding",
+          "x-order": 2,
+          "title": "Use Avatar as Icon",
+          "description": "When data/branding/ has no icon files, use the profile avatar (data/avatar/) as the favicon and app icon.",
+          "x-title": {
             "en": "Use Avatar as Icon",
             "zh-CN": "用头像作为站点图标"
           },
-          "description": {
+          "x-description": {
             "en": "When data/branding/ has no icon files, use the profile avatar (data/avatar/) as the favicon and app icon.",
             "zh-CN": "当 data/branding/ 下没有图标文件时，把头像（data/avatar/）用作 favicon 与应用图标。"
           }
+        },
+        "brandingIcons": {
+          "type": "object",
+          "x-widget": "branding-editor",
+          "x-tab": "template-appearance",
+          "x-group": "branding",
+          "x-order": 1,
+          "title": "Site icons",
+          "description": "Upload favicon, Apple touch icon, PWA icons and the default OG image. Files are written directly to data/branding/.",
+          "x-title": {
+            "en": "Site icons",
+            "zh-CN": "站点图标"
+          },
+          "x-description": {
+            "en": "Upload favicon, Apple touch icon, PWA icons and the default OG image. Files are written directly to data/branding/.",
+            "zh-CN": "上传 favicon、Apple touch icon、PWA 图标和默认 OG 图片，文件直接写入 data/branding/。"
+          }
         }
       },
-      "x-tab": "template-appearance"
+      "x-tab": "template-appearance",
+      "x-title": {
+        "en": "Appearance",
+        "zh-CN": "外观"
+      }
     }
+  },
+  "x-title": {
+    "en": "Appearance",
+    "zh-CN": "外观"
   }
 }

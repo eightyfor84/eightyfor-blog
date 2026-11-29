@@ -14,6 +14,7 @@
     will-change:transform;contain:layout style;
     transition:left calc(700ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
                bottom calc(600ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
+               translate calc(600ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
                width calc(300ms * var(--transition-duration)) cubic-bezier(0.12,0.9,0.24,1),
                height calc(200ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
                max-height calc(200ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
@@ -24,6 +25,13 @@
   }
   .cb--left .cb__btn  { left:30px;right:auto }
   .cb--right .cb__btn { right:30px;left:auto }
+
+  /* Footer-visible state: lift both bottom corner buttons by the footer height
+     (capped so the button never leaves the viewport). `cb--bottom` marks the two
+     bottom buttons; `translate` keeps transform-based hover/BTT animations. */
+  html.at-bottom .cb--bottom {
+    translate: 0 calc(0px - min(var(--cb-footer-h, 0px), calc(100vh - 120px)));
+  }
 
   .cb__btn.cb--pri { background:var(--comp-bg-accent-ghost);border-color:var(--comp-bg-accent-ghost);color:var(--comp-text-accent-ghost) }
 
@@ -49,6 +57,7 @@
     z-index:1400!important;cursor:default;overflow:hidden;
     transition:left calc(700ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
                bottom calc(600ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
+               translate calc(600ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
                width calc(360ms * var(--transition-duration)) cubic-bezier(0.22,0.3,0.36,1),
                height calc(500ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
                max-height calc(500ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1),
@@ -60,7 +69,7 @@
   .cb__btn.cb--open:hover,.cb__btn.cb--open:active { transform:none!important;filter:none!important;background:var(--comp-bg-blur);border-color:var(--border-color);color:var(--comp-text-pri) }
 
   /* === BTT visibility === */
-  .cb__btn.cb--btt { opacity:0;pointer-events:none;transform:translateY(20px);transition:opacity .15s ease-out,transform .15s ease-out }
+  .cb__btn.cb--btt { opacity:0;pointer-events:none;transform:translateY(20px);transition:opacity .15s ease-out,transform .15s ease-out,translate calc(600ms * var(--transition-duration)) cubic-bezier(0.22,0.9,0.36,1) }
   .cb__btn.cb--btt.cb--btt-visible { opacity:1;pointer-events:auto;transform:none }
 
   /* === Layers === */

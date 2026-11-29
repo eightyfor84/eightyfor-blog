@@ -141,7 +141,7 @@ html.blogs-query-loading .blog-container #featured-section {
   padding: 2px;
   border-radius: 8px;
   border: 1px solid var(--border-color);
-  background: var(--comp-bg);
+  background: var(--comp-bg-glass);
 }
 
 .blog-container .timeline-toggle {
@@ -225,7 +225,7 @@ html.blogs-query-loading .blog-container #featured-section {
 
 .blog-container .sort-btn:hover {
   color: var(--comp-text-pri);
-  background: var(--comp-bg-hvr);
+  background: var(--hover);
 }
 
 .blog-container .sort-btn:active {

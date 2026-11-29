@@ -1,5 +1,5 @@
 /**
- * Chronicle Aurora — Background Settings Utilities
+ * Chronicle — Background Settings Utilities
  *
  * Background images live in dedicated directories:
  *   Frontend: data/background/<any-image>.* + data/background/background.yml
@@ -219,17 +219,44 @@ export async function discoverBackendBgUrlAsync(): Promise<string> {
   return url
 }
 
-/** Async: discover avatar URL by scanning data/avatar/. */
-let _avatarUrlCache: string | null = null
-export async function discoverAvatarUrlAsync(): Promise<string> {
-  const image = await findFirstImage('data/avatar')
-  const url = image ? `/data/avatar/${image}` : ''
-  _avatarUrlCache = url
+/** Async: discover avatar URL by id inside data/avatar/. */
+const _avatarUrlCache = new Map<string, string>()
+
+async function listDirNames(relDir: string): Promise<string[]> {
+  try {
+    const isElectron = !!(typeof window !== 'undefined' && (window as any).chronicleElectron?.isElectron)
+    if (isElectron) return await (window as any).chronicleElectron.readDir(relDir)
+    const resp = await fetch(`/api/files?path=${encodeURIComponent(relDir)}`)
+    if (!resp.ok) return []
+    const list = await resp.json()
+    return Array.isArray(list) ? list.map((f: any) => f.name) : []
+  } catch { return [] }
+}
+
+export async function discoverAvatarUrlAsync(id = 'site'): Promise<string> {
+  const names = await listDirNames('data/avatar')
+  const exts = /\.(jpg|jpeg|png|gif|webp|avif|svg)$/i
+  const direct = names.find((name) => exts.test(name) && !name.startsWith('.') && name.replace(/\.[^.]+$/, '') === id)
+  if (direct) {
+    const url = `/data/avatar/${direct}`
+    _avatarUrlCache.set(id, url)
+    return url
+  }
+  // data/avatar/<id>/<first image>
+  const nested = await listDirNames(`data/avatar/${id}`)
+  const first = nested.find((name) => exts.test(name) && !name.startsWith('.'))
+  const url = first ? `/data/avatar/${id}/${first}` : ''
+  _avatarUrlCache.set(id, url)
   return url
 }
 
-export function discoverAvatarUrl(): string {
-  return _avatarUrlCache || '/data/avatar'
+export function discoverAvatarUrl(id = 'site'): string {
+  return _avatarUrlCache.get(id) || ''
+}
+
+/** Backward-compatible no-id helper. */
+export async function discoverSiteAvatarUrlAsync(): Promise<string> {
+  return discoverAvatarUrlAsync('site')
 }
 
 /**

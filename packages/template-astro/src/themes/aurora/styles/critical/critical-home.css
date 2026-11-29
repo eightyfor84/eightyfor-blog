@@ -147,6 +147,13 @@ h3, .story-card--empty h2 { margin: 0; font-size: 1.2rem; }
   gap:.85rem; padding:1rem; border-radius:14px;
 }
 .stream-card__body { display:grid; gap:.55rem; }
+.stream-card__body p {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow:hidden;
+}
 .stream-card__top { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
 .stream-card h4 { margin:0; font-size:1.2rem; line-height:1.1; }
 

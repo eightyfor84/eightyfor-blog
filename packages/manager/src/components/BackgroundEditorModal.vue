@@ -5,10 +5,16 @@
         <h5>{{ t('backgroundEditor.title') }}</h5>
         <button class="close-btn" v-html="Icons.close" @click="close"></button>
       </div>
+      <div class="bg-editor-tabs">
+        <button :class="{ active: sourceTab === 'image' }" @click.prevent="sourceTab = 'image'">{{ t('backgroundEditor.image') }}</button>
+        <button v-if="allowVideo" :class="{ active: sourceTab === 'video' }" @click.prevent="sourceTab = 'video'">{{ t('backgroundEditor.video') }}</button>
+        <button :class="{ active: sourceTab === 'html' }" @click.prevent="sourceTab = 'html'">{{ t('backgroundEditor.html') }}</button>
+      </div>
       <div class="bg-editor-body">
         <div class="preview-area">
           <div class="preview">
             <div class="preview-inner" :style="previewInnerStyle"></div>
+            <iframe v-if="sourceTab === 'html' && meta.customHtml" class="preview-html" :srcdoc="meta.customHtml" sandbox="allow-scripts" title="Custom HTML background"></iframe>
             <video v-if="currentVideoUrl" class="preview-video" :src="resolveMediaUrl(currentVideoUrl)"
               muted playsinline loop autoplay preload="metadata"></video>
             <div class="overlay" :style="overlayStyle"></div>
@@ -22,6 +28,11 @@
         </div>
         <div class="controls-container">
           <div class="controls">
+            <div v-if="sourceTab === 'html'" class="control-row html-control">
+              <label>{{ t('backgroundEditor.customHtml') }}</label>
+              <textarea v-model="meta.customHtml" rows="9" spellcheck="false" :placeholder="t('backgroundEditor.customHtmlPlaceholder')"></textarea>
+              <p class="control-hint">{{ t('backgroundEditor.customHtmlHint') }}</p>
+            </div>
             <div class="control-row" >
               <label>Mode</label>
               <select v-model="meta.mode" class="inline-select" style="width: 100%;">
@@ -147,6 +158,7 @@ const pickerType = ref<'image' | 'video'>('image')
 const allowVideo = computed(() => props.allowVideo === true)
 const currentUrl = ref(props.url)
 const currentVideoUrl = ref(props.videoUrl || '')
+const sourceTab = ref<'image' | 'video' | 'html'>(props.initial?.customHtml ? 'html' : props.videoUrl ? 'video' : 'image')
 const currentSourcePath = ref(props.sourcePath || props.initial?.sourcePath || '')
 const currentSourceName = ref(props.sourceName || props.initial?.sourceName || '')
 
@@ -165,6 +177,7 @@ const defaultMeta = {
   videoAutoplay: true,
   videoLoop: true,
   videoPlaybackRate: 1,
+  customHtml: '',
   // backward compat
   overlayColor: undefined,
   overlayOpacity: undefined
@@ -207,7 +220,8 @@ function save() {
     // video
     videoAutoplay: meta.videoAutoplay !== false,
     videoLoop: meta.videoLoop !== false,
-    videoPlaybackRate: Number(meta.videoPlaybackRate ?? 1) || 1
+    videoPlaybackRate: Number(meta.videoPlaybackRate ?? 1) || 1,
+    customHtml: sourceTab.value === 'html' ? String(meta.customHtml || '').trim() : ''
   }
 
   // Source fields: prefer picked values; if URL changed but no source, derive from new URL
@@ -234,8 +248,8 @@ function openPicker(type: 'image' | 'video') {
   pickerType.value = type
   isFilePickerOpen.value = true
 }
-
 function handleFilePickerSelect(entry: any) {
+  sourceTab.value = pickerType.value
   console.log('[BgEditorModal] FilePicker @select raw entry:', JSON.stringify({ uploadedUrl: entry?.uploadedUrl, url: entry?.url, sourcePath: entry?.sourcePath, sourceName: entry?.sourceName, name: entry?.name }));
   if (!entry) return
   const picked = Array.isArray(entry) ? entry[0] : entry
@@ -315,7 +329,7 @@ const overlayStyle = computed(() => {
   const c = (previewTheme.value === 'light') ? (meta.overlayLightColor || '#000') : (meta.overlayDarkColor || '#000')
   const o = (previewTheme.value === 'light') ? ((meta.overlayLightOpacity || 0) / 100) : ((meta.overlayDarkOpacity || 0) / 100)
   const blur = Number(meta.blur || 0)
-  const hasMedia = Boolean(currentUrl.value || currentVideoUrl.value)
+  const hasMedia = Boolean(currentUrl.value || currentVideoUrl.value || String(meta.customHtml || '').trim())
 
   // 遮罩容器用 backdrop-filter 模糊其背后的媒体（图片/视频），而不是给媒体本身加 filter。
   const style: Record<string, string> = { background: `rgba(${hexToRgbString(c)}, ${o})` }
@@ -363,6 +377,52 @@ const canEditSize = computed(() => meta.mode === 'custom' || meta.mode === 'tile
   display: flex;
   flex-direction: column;
 }
+
+.bg-editor-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+.bg-editor-tabs button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--comp-text-sec);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+}
+.bg-editor-tabs button.active {
+  color: var(--comp-text-pri);
+  border-color: var(--border-color);
+  background: var(--comp-bg-glass);
+}
+.preview-html {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.html-control textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--app-bg-pri);
+  color: var(--comp-text-pri);
+  padding: .5rem .6rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .78rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.control-hint { margin: 0; color: var(--comp-text-sec); font-size: .72rem; }
 
 .bg-editor-header {
   display: flex;

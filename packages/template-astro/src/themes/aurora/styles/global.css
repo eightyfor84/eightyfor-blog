@@ -38,8 +38,6 @@
   --ai-gradient-soft: linear-gradient(120deg, color-mix(in srgb, var(--ai-grad-1) 18%, transparent), color-mix(in srgb, var(--ai-grad-2) 14%, transparent) 45%, color-mix(in srgb, var(--ai-grad-3) 16%, transparent) 72%, color-mix(in srgb, var(--ai-grad-4) 14%, transparent));
   --ai-glow: 0 0 32px color-mix(in srgb, var(--ai-grad-2) 18%, transparent);
   --featured-bg: color-mix(in srgb, var(--featured) 15%, transparent);
-  --warning: #ff4d50;
-  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
   --code-bg: rgba(255, 0, 0, 0.12);
   --code-text: #ff8585;
   --status-warning: var(--featured);
@@ -186,8 +184,6 @@
   --select-arrow-color: #999;
   --featured: #c58f00;
   --featured-bg: rgba(242, 234, 212, 0.9);
-  --warning: #ff1c20;
-  --warning-bg: rgba(255, 28, 32, 0.15);
   --shadow-elev-1: 0 4px 12px rgba(0, 0, 0, 0.2);
   --shadow-elev-2: 0 4px 12px rgba(0, 0, 0, 0.16);
   --shadow-elev-3: 0 10px 30px rgba(0, 0, 0, 0.25);
@@ -544,6 +540,217 @@ body.backend::after{
   #chr-bg-layer .bg-video.is-ready{
     opacity: 1;
   }
+  #chr-bg-layer .bg-layer{
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+  }
+  html[data-theme="light"] #chr-bg-layer .bg-layer--dark-only,
+  html[data-theme="dark"] #chr-bg-layer .bg-layer--light-only{
+    display: none;
+  }
+  @media (prefers-color-scheme: light){
+    html:not([data-theme="dark"]) #chr-bg-layer .bg-layer--dark-only{ display: none; }
+  }
+  @media (prefers-color-scheme: dark){
+    html:not([data-theme="light"]) #chr-bg-layer .bg-layer--light-only{ display: none; }
+  }
+  #chr-bg-layer .bg-layer-image{
+    background-position: center center;
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+  #chr-bg-layer .bg-layer-fallback{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  #chr-bg-layer .bg-layer-image-src{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  #chr-bg-layer .bg-layer-video video{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  #chr-bg-layer .bg-layer-html{
+    display: grid;
+    place-items: center;
+    transform: scale(1.04);
+  }
+  #chr-bg-layer .bg-html-overlay{
+    background: color-mix(in srgb, var(--bg-html-color, transparent) calc(var(--bg-html-opacity, 0) * 1%), transparent);
+    backdrop-filter: blur(var(--bg-html-blur, 0px));
+    -webkit-backdrop-filter: blur(var(--bg-html-blur, 0px));
+  }
+  #chr-bg-layer .bg-layer-html > .bg-custom-html{ width: 100%; height: 100%; }
+  /* Aurora: two independently animated sheets. The old single element moved
+     both gradients rigidly (one sliding image); different durations + opposite
+     drift make the bands cross, which reads as a morph rather than a pan. */
+  #chr-bg-layer .bg-preset-aurora{
+    background: none;
+  }
+  #chr-bg-layer .bg-preset-aurora::before,
+  #chr-bg-layer .bg-preset-aurora::after{
+    content: '';
+    position: absolute;
+    inset: -30%;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+  }
+  #chr-bg-layer .bg-preset-aurora::before{
+    background-image:
+      linear-gradient(115deg,
+        transparent 12%,
+        color-mix(in srgb, var(--bg-preset-color1) 10%, transparent) 24%,
+        color-mix(in srgb, var(--bg-preset-color1) 28%, transparent) 36%,
+        color-mix(in srgb, var(--bg-preset-color1) 10%, transparent) 48%,
+        transparent 60%),
+      linear-gradient(115deg,
+        transparent 31.6%,
+        color-mix(in srgb, var(--bg-preset-color1) 43.2%, transparent) 36%,
+        transparent 40.4%);
+    animation: chr-aurora-a var(--bg-preset-duration, 18s) ease-in-out infinite alternate;
+  }
+  #chr-bg-layer .bg-preset-aurora::after{
+    background-image:
+      linear-gradient(70deg,
+        transparent 46%,
+        color-mix(in srgb, var(--bg-preset-color2) 10%, transparent) 57%,
+        color-mix(in srgb, var(--bg-preset-color2) 28%, transparent) 68%,
+        color-mix(in srgb, var(--bg-preset-color2) 10%, transparent) 79%,
+        transparent 90%),
+      linear-gradient(70deg,
+        transparent 63.6%,
+        color-mix(in srgb, var(--bg-preset-color2) 32.4%, transparent) 68%,
+        transparent 72.4%);
+    animation: chr-aurora-b calc(var(--bg-preset-duration, 18s) * 47 / 22) ease-in-out infinite alternate;
+    animation-delay: calc(var(--bg-preset-duration, 18s) * -0.2);
+  }
+  #chr-bg-layer .bg-preset-nexttale{
+    overflow: hidden;
+    filter: blur(51px);
+    opacity: .8;
+  }
+  #chr-bg-layer .bg-preset-nexttale .nexttale-line{
+    position: absolute;
+    top: -30%;
+    height: 160%;
+    width: 116px;
+    border-radius: 999px;
+    pointer-events: none;
+    background: linear-gradient(180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--line) 82%, transparent) 18%,
+      color-mix(in srgb, var(--line) 82%, transparent) 82%,
+      transparent 100%);
+    transform: rotate(var(--a));
+    transform-origin: center;
+    animation: nexttale-line var(--bg-preset-duration, 18s) ease-in-out infinite alternate;
+  }
+  #chr-bg-layer .bg-preset-nexttale .nexttale-line-1{ --a: 4deg; left: 6%; --line: var(--bg-preset-color1); animation-duration: calc(var(--bg-preset-duration, 18s) * 1.15); animation-delay: calc(var(--bg-preset-duration, 18s) * -.15); }
+  #chr-bg-layer .bg-preset-nexttale .nexttale-line-2{ --a: -18deg; left: 15%; --line: var(--bg-preset-color1); animation-duration: calc(var(--bg-preset-duration, 18s) * .85); animation-delay: calc(var(--bg-preset-duration, 18s) * -.4); animation-direction: alternate-reverse; }
+  #chr-bg-layer .bg-preset-nexttale .nexttale-line-3{ --a: 18deg; left: 56%; --line: var(--bg-preset-color1); animation-duration: calc(var(--bg-preset-duration, 18s) * 1.35); animation-delay: calc(var(--bg-preset-duration, 18s) * -.25); }
+  #chr-bg-layer .bg-preset-nexttale .nexttale-line-4{ --a: -6deg; left: -30%; top: 27%; width: 160%; height: 104px; --line: var(--bg-preset-color2); background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--line) 82%, transparent) 18%, color-mix(in srgb, var(--line) 82%, transparent) 82%, transparent 100%); animation-duration: calc(var(--bg-preset-duration, 18s) * 1); animation-delay: calc(var(--bg-preset-duration, 18s) * -.55); animation-direction: alternate-reverse; }
+  #chr-bg-layer .bg-preset-nexttale .nexttale-line-5{ --a: 1deg; left: 82%; --line: var(--bg-preset-color2); animation-duration: calc(var(--bg-preset-duration, 18s) * .95); animation-delay: calc(var(--bg-preset-duration, 18s) * -.1); }
+  @keyframes nexttale-line{
+    0%{ transform: translate3d(-2.2%, 0, 0) rotate(var(--a)); }
+    100%{ transform: translate3d(2.2%, -1%, 0) rotate(calc(var(--a) + 1deg)); }
+  }
+  #chr-bg-layer .bg-preset-gradient{
+    background: linear-gradient(var(--bg-preset-angle, 135deg), var(--bg-preset-color1), var(--bg-preset-color2));
+  }
+  #chr-bg-layer .bg-preset-mesh{
+    background:
+      radial-gradient(55% 65% at 16% 22%, color-mix(in srgb, var(--bg-preset-color1) 62%, transparent), transparent 72%),
+      radial-gradient(60% 70% at 86% 14%, color-mix(in srgb, var(--bg-preset-color2) 52%, transparent), transparent 74%),
+      radial-gradient(70% 80% at 76% 88%, color-mix(in srgb, var(--bg-preset-color3) 56%, transparent), transparent 76%),
+      radial-gradient(48% 55% at 42% 58%, color-mix(in srgb, var(--bg-preset-color2) 26%, transparent), transparent 70%),
+      linear-gradient(135deg, color-mix(in srgb, var(--bg-preset-color1) 14%, transparent), color-mix(in srgb, var(--bg-preset-color3) 12%, transparent));
+    transform: scale(var(--bg-preset-scale, 1));
+  }
+  #chr-bg-layer .bg-preset-noise{
+    background:
+      repeating-radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--bg-preset-color1) 8%, transparent) 0 1px, transparent 1px var(--bg-preset-density, 3px));
+  }
+  #chr-bg-layer .bg-texture-grain::after{
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: .35;
+  }
+  #chr-bg-layer .bg-texture-lines{
+    position: absolute;
+    inset: -50%;
+    overflow: hidden;
+    transform: rotate(var(--bg-texture-rotation, 0deg));
+    transform-origin: 50% 50%;
+  }
+  #chr-bg-layer .bg-texture-color{
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--bg-preset-color1) 45%, transparent);
+  }
+  #chr-bg-layer .bg-texture-scan{
+    position: absolute;
+    inset: -50%;
+    background: var(--bg-scan-color, rgba(255,255,255,0.85));
+    transform-origin: 50% 50%;
+    mask-image: linear-gradient(to bottom, transparent 0%, transparent calc(50% - var(--bg-scan-half, 12.5%)), #fff 50%, transparent calc(50% + var(--bg-scan-half, 12.5%)), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent calc(50% - var(--bg-scan-half, 12.5%)), #fff 50%, transparent calc(50% + var(--bg-scan-half, 12.5%)), transparent 100%);
+    mask-size: 100% 100%;
+    -webkit-mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+    -webkit-mask-repeat: no-repeat;
+    animation: chr-scan-sweep var(--bg-scan-duration, 4s) linear infinite;
+  }
+  @keyframes chr-scan-sweep{
+    from{ transform: rotate(calc(-1 * var(--bg-texture-rotation, 0deg))) rotate(calc(-1 * var(--bg-scan-angle, 0deg))) translateY(-100%); }
+    to{ transform: rotate(calc(-1 * var(--bg-texture-rotation, 0deg))) rotate(calc(-1 * var(--bg-scan-angle, 0deg))) translateY(100%); }
+  }
+  @keyframes chr-aurora-a{
+    0%{ transform: translate3d(-12%, -6%, 0) rotate(-5deg) skewX(-12deg) scale(1.02); }
+    50%{ transform: translate3d(3%, 4%, 0) rotate(2.5deg) skewX(6deg) scale(1.14); }
+    100%{ transform: translate3d(12%, -2%, 0) rotate(5deg) skewX(12deg) scale(1.06); }
+  }
+  @keyframes chr-aurora-b{
+    0%{ transform: translate3d(12%, 6%, 0) rotate(5deg) skewX(12deg) scale(1.1); }
+    50%{ transform: translate3d(-3%, -4%, 0) rotate(-2deg) skewX(-6deg) scale(0.98); }
+    100%{ transform: translate3d(-12%, 2%, 0) rotate(-5deg) skewX(-12deg) scale(1.1); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    #chr-bg-layer .bg-preset-aurora::before,
+    #chr-bg-layer .bg-preset-aurora::after,
+    #chr-bg-layer .bg-preset-nexttale::before,
+    #chr-bg-layer .bg-preset-nexttale::after{ animation: none; }
+    #chr-bg-layer .bg-texture-scan{ animation: none; }
+  }
+  html[data-perf="reduced"] #chr-bg-layer .bg-preset-aurora::before,
+  html[data-perf="reduced"] #chr-bg-layer .bg-preset-aurora::after,
+  html[data-perf="reduced"] #chr-bg-layer .bg-preset-nexttale::before,
+  html[data-perf="reduced"] #chr-bg-layer .bg-preset-nexttale::after,
+  html[data-perf="reduced"] #chr-bg-layer .bg-texture-scan{ animation: none !important; }
+  #chr-bg-layer .bg-custom-html{
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    overflow: hidden;
+  }
+  #chr-bg-layer .bg-custom-html > *{
+    width: 100%;
+    height: 100%;
+  }
   #chr-bg-layer .bg-overlay{
     position: absolute;
     inset: 0;
@@ -588,13 +795,32 @@ body.backend::after{
     scroll-behavior: smooth;
     scroll-padding-top: var(--toc-scroll-offset);
   }
-  html.immersive:not(.focus) .main-content{
-    -webkit-mask-image: linear-gradient( to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0.1) calc(var(--top-fade-length) * 0.4), rgba(0,0,0,0.3) calc(var(--top-fade-length) * 0.7), rgba(0,0,0,1) var(--top-fade-length), rgba(0,0,0,1) 100% );
-    mask-image: linear-gradient( to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0.1) calc(var(--top-fade-length) * 0.4), rgba(0,0,0,0.3) calc(var(--top-fade-length) * 0.7), rgba(0,0,0,1) var(--top-fade-length), rgba(0,0,0,1) 100% );
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
+  /* 顶部渐隐（覆盖层）：与 .nav-header 的 at-top 状态绑定；配色与 site-footer 相同
+     （linear-gradient 到 --app-bg-pri）。不要改回给 .main-content 加 mask：mask 和
+     transition:animate 的 view-transition-name 都会建立 backdrop root，杀掉内部
+     backdrop-filter。 */
+  #app .top-fade{
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--top-fade-length, var(--nav-h));
+    z-index: 9000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .25s ease;
+    background: linear-gradient( to bottom,
+      var(--app-bg-pri) 0px,
+      color-mix(in srgb, var(--app-bg-pri) 90%, transparent) calc(var(--top-fade-length, var(--nav-h)) * 0.4),
+      color-mix(in srgb, var(--app-bg-pri) 70%, transparent) calc(var(--top-fade-length, var(--nav-h)) * 0.7),
+      transparent var(--top-fade-length, var(--nav-h))
+    );
+  }
+  #app .nav-header:not(.at-top) ~ .top-fade{
+    opacity: 1;
+  }
+  html.focus #app .top-fade{
+    opacity: 0;
   }
   .main-content.unscrollable{
     overflow: hidden;

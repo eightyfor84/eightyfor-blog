@@ -353,6 +353,11 @@
 
   .home-shell .stream-card__body p{
     font-size: 0.9rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
 
   .home-shell .stream-card__top{

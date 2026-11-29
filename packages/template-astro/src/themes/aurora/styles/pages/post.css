@@ -69,10 +69,9 @@
     }
 
     .post-meta {
-      display: grid;
-      grid-template-columns: repeat(4, auto);
+      display: flex;
+      flex-wrap: wrap;
       gap: 1rem;
-      justify-content: start;
       align-items: center;
       color: var(--app-text-sec);
     }
@@ -89,15 +88,27 @@
     }
 
     .meta-item.warning {
-      color: var(--warning);
+      color: var(--status-warning);
+      background: transparent;
+      opacity: 0.7;
+      /* AI 标记独占一行，不参与 meta 流式排布 */
+      flex-basis: 100%;
+    }
+
+    .meta-item.warning .meta-label {
+      color: var(--status-warning);
+    }
+
+    .meta-item.critical{
+      color: var(--status-error);
       background: transparent;
       opacity: 0.7;
       /* AI 标记独占一行，不参与 meta grid 流式排布 */
       grid-column: 1 / -1;
     }
 
-    .meta-item.warning .meta-label {
-      color: var(--warning);
+    .meta-item.critical .meta-label {
+      color: var(--status-error);
     }
 
     .meta-item svg {
@@ -120,7 +131,7 @@
       display: flex;
       gap: 0.5rem;
       flex-wrap: wrap;
-      grid-column: 1 / -1;
+      flex-basis: 100%;
     }
 
     .toc-inline {
@@ -356,7 +367,7 @@
         display: none;
       }
       .post-meta {
-        grid-template-columns: repeat(3, auto);
+        gap: 0.75rem;
       }
     }
 
@@ -388,4 +399,22 @@
   .toc-float {
     display: none;
   }
+}
+
+/* Translation status note (missing / stale translation) */
+.post-translation-note {
+  margin: 1rem 0;
+  padding: 0.55rem 0.85rem;
+  border: none;
+  border-radius: 10px;
+  background: var(--comp-bg-glass);
+  color: var(--comp-text-sec);
+  opacity: 0.6;
+  font-size: 0.8rem;
+}
+.post-header > .post-translation-note:first-child {
+  margin: 0 0 0.9rem;
+}
+.post-translation-note.stale {
+  border-color: var(--featured);
 }

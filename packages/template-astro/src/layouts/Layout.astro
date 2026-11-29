@@ -2,7 +2,9 @@
 import { ClientRouter } from 'astro:transitions';
 import { withBase, BASE_PATH } from '../utils/basePath';
 import NavHeader from '../components/NavHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import FilePreviewModal from '../components/FilePreviewModal.astro';
+import siteFooterCss from '../components/site-footer.css?raw';
 import { getPluginSlot } from '../plugins';
 import { getLocale, getTranslation } from '../utils/i18n';
 import { resolveFeatureFlags } from '../utils/featureFlags';
@@ -16,7 +18,10 @@ import AuroraThemeVars from '../themes/aurora/components/ThemeVars.astro';
 import AuroraThemeRuntime from '../themes/aurora/components/ThemeRuntime.astro';
 import chronicleMarkdownCss from '@chronicle/shared/src/styles/chronicle-markdown.css?raw';
 
-import { hexToRgbString } from '../utils/colorUtils';
+import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveTextureParams, textureMaskSize, textureMaskUrl, type BackgroundLayer } from '@chronicle/shared/src/background'
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url';
 
 const DEFAULT_THEME = 'aurora';
 const themeManifests = import.meta.glob('../themes/*/manifest.*', {
@@ -66,6 +71,9 @@ const isHome = /^\/(en|zh)\/?$/.test(pathname);
 const isPost = pathname.includes('/post/');
 const isAbout = /^\/(en|zh)\/about\/?$/.test(pathname);
 const isBlogs = /\/(en|zh)\/blogs\/?$/.test(pathname);
+// Standalone Markdown pages (/p/<id>/) and legal pages render .chr-md too;
+// inline the markdown stylesheet for them to avoid a late FOUC/CLS.
+const isStaticPage = /^\/(en|zh)\/(?:p|legal)\//.test(pathname);
 // chronicle-markdown.css is inlined for post/about pages instead of a
 // render-blocking <link>: a separate request for it gated FCP with huge
 // run-to-run variance (observed arrival 138ms–1063ms → lab FCP 1.7s–5.9s).
@@ -87,10 +95,13 @@ const criticalCSS = [
   CSS_LAYERS,
   criticalBaseCss ? `@layer chr-global{${criticalBaseCss}}` : '',
   isHome    ? themeCss(themeManifest.critical.home)    : '',
-  isPost    ? themeCss(themeManifest.critical.post)    : '',
-  (isPost || isAbout) ? chronicleMarkdownCss : '',
+  (isPost || isStaticPage || isAbout) ? themeCss(themeManifest.critical.post) : '',
+  (isPost || isAbout || isStaticPage) ? chronicleMarkdownCss : '',
   isBlogs   ? themeCss(themeManifest.critical.blogs)   : '',
   isAbout   ? themeCss(themeManifest.critical.about)    : '',
+  // Footer layout is part of first paint: without it the footer starts in the
+  // wrong place and the sticky-position script produces a large CLS.
+  siteFooterCss,
   // 模块页型（search/collection/friends）的 critical 由插件页面体经 head slot 注入——内核零预知
 ].join('');
 
@@ -107,22 +118,31 @@ export interface Props {
     url?: string;
     robots?: string;
     noIndex?: boolean;
+    /** hreflang alternates for translated pages (post translations). */
+    alternates?: Array<{ hreflang: string; href: string }>;
+    /** x-default href (usually the source-language URL). */
+    xDefault?: string;
   };
   navTitle?: string;
   navBackHref?: string;
   navBackLabel?: string;
   scrollable?: boolean;
+  /** Hide the global footer (fullscreen plugin views such as slides). */
+  showFooter?: boolean;
   featureFlags?: Record<string, boolean>;
-  disableMainContentTransition?: boolean;
   /** 额外 body 类（插件契约：如合集导航的 has-collection-nav 正文让位）——core 零语义 */
   bodyClass?: string;
 }
 
-const { title, settings, locale: propLocale, meta, navTitle, navBackHref, navBackLabel, scrollable, disableMainContentTransition, bodyClass } = Astro.props;
+const { title, settings, locale: propLocale, meta, navTitle, navBackHref, navBackLabel, scrollable, showFooter = true, bodyClass } = Astro.props;
 const pageMeta = typeof meta === 'string' ? { description: meta } : (meta || {});
 // Icons resolved at build time: data/branding/ overrides, avatar fallback (appearance.useAvatarAsIcon).
 const brandIcons = typeof __BRAND_ICONS__ !== 'undefined' ? __BRAND_ICONS__ : null;
 const featureFlags = resolveFeatureFlags(settings?.featureFlags || Astro.props.featureFlags);
+// The global compact footer replaces the old home card footer for now. It is
+// rendered on every scrollable content page (including the homepage); the
+// full-height app pages (search, 404) opt out through scrollable={false}.
+const showSiteFooter = showFooter !== false && scrollable !== false;
 // 全局搜索弹层槽位：search 插件注册；when.featureFlag='globalSearch' 由 getPluginSlot 门控
 // （与 NavHeader 搜索按钮同 flag，配置关闭 → 弹层与入口一起消失）
 const OverlaySlot = getPluginSlot('global-search-overlay', { featureFlags });
@@ -177,6 +197,19 @@ function toAbsoluteUrl(value: any): string {
 const DEFAULT_OG_IMAGE = '/branding/og-default.png';
 const metaImage = toAbsoluteUrl(pageMeta.image) || toAbsoluteUrl(withBase(DEFAULT_OG_IMAGE));
 
+// hreflang alternates (post translations). Pages pass `meta.alternates` as
+// [{ hreflang, href }] and `meta.xDefault` as a path; only real language
+// variants are listed, so a fallback page is never advertised as a translation.
+const hreflangLinks = Array.isArray(pageMeta.alternates)
+  ? pageMeta.alternates
+      .map((alternate: any) => ({
+        hreflang: String(alternate?.hreflang || '').trim(),
+        href: toAbsoluteUrl(alternate?.href),
+      }))
+      .filter((alternate: any) => alternate.hreflang && alternate.href)
+  : [];
+const xDefaultHref = toAbsoluteUrl(pageMeta.xDefault);
+
 // 从settings获取样式配置
 const theme = settings?.theme || 'follow';
 const rawAccent = settings?.accent || '#10b981';
@@ -215,6 +248,47 @@ const backgroundMetaRaw = settings?.backgroundMeta || null;
 const backgroundColorLight = settings?.baseColorLight || settings?.backgroundColorLight || '';
 const backgroundColorDark = settings?.baseColorDark || settings?.backgroundColorDark || '';
 const font = settings?.font || 'sans';
+const fontSources = (settings?.fontSources || {}) as Record<string, { family?: string; url?: string }>;
+const defaultFontDir = [
+  fileURLToPath(new URL('../../../../data/assets/fonts/', import.meta.url)),
+  join(process.cwd(), '../../data/assets/fonts'),
+  join(process.cwd(), 'data/assets/fonts'),
+  join(process.cwd(), '../data/assets/fonts'),
+].find(dir => existsSync(dir)) || fileURLToPath(new URL('../../../../data/assets/fonts/', import.meta.url));
+const fontExtensions = ['woff2', 'woff', 'ttf', 'otf'];
+function defaultFontUrl(category: string, family: string): string {
+  if (!existsSync(defaultFontDir)) return '';
+  let names: string[] = [];
+  try { names = readdirSync(defaultFontDir); } catch { return ''; }
+  const slug = family.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const candidates = [
+    ...fontExtensions.map(ext => `${category}.${ext}`),
+    ...(slug ? fontExtensions.map(ext => `${slug}.${ext}`) : []),
+  ];
+  const match = candidates.find(name => names.includes(name));
+  return match ? `/assets/fonts/${match}` : '';
+}
+const customFontCss = (() => {
+  const rules: string[] = [];
+  const fallbacks: Record<string, string> = {
+    sans: 'var(--app-font-stack-system)',
+    serif: 'ui-serif, serif',
+    mono: 'monospace',
+  };
+  for (const key of ['sans', 'serif', 'mono'] as const) {
+    const family = String(fontSources[key]?.family || '').trim();
+    const explicitUrl = String(fontSources[key]?.url || '').trim();
+    const url = explicitUrl || (family ? defaultFontUrl(key, family) : '');
+    if (!family || !url) continue;
+    const ext = (url.match(/\.(woff2|woff|ttf|otf)(?:\?|$)/i)?.[1] || 'woff2').toLowerCase();
+    const format = ext === 'woff2' ? 'woff2' : ext === 'woff' ? 'woff' : ext === 'ttf' ? 'truetype' : 'opentype';
+    const safeFamily = family.replace(/["\\]/g, '');
+    const cssVar = key === 'sans' ? '--app-font-stack-inter' : key === 'serif' ? '--app-font-stack-serif' : '--app-font-stack-mono';
+    rules.push(`@font-face{font-family:"${safeFamily}";src:url("${url}") format("${format}");font-display:swap}`);
+    rules.push(`:root{${cssVar}:"${safeFamily}",${fallbacks[key]}}`);
+  }
+  return rules.join('\n');
+})();
 const defaultPerformanceMode = settings?.defaultPerformanceMode || 'auto';
 
 // ── Background layer: resolve build-time CSS values ──
@@ -236,15 +310,16 @@ try {
 const backgroundVideoUrl = typeof settings?.backgroundVideo === 'string'
   ? settings.backgroundVideo
   : '';
+const customBackgroundHtml = String(backgroundMeta?.customHtml || '').trim();
 // Explicit fallback first-frame poster (background_alt.<ext>) — shown as the
 // static bg-image while the video loads (no native `poster` attr, to avoid the
 // cached-refresh poster flash).
 const backgroundPosterUrl = typeof settings?.backgroundPoster === 'string'
   ? settings.backgroundPoster
   : '';
-const videoAutoplay = backgroundMeta?.videoAutoplay !== false;   // default true
-const videoLoop = backgroundMeta?.videoLoop !== false;           // default true
-const videoPlaybackRate = Number(backgroundMeta?.videoPlaybackRate ?? 1) || 1;
+// Per-layer video options live on the video layer. The flat video path below is
+// legacy-only: old configs stored these at the top level, so fold them into the
+// generated layer instead of reading them in the renderer.
 
 // Fallback static image shown first (below the video). With a video, prefer the
 // poster (first frame); otherwise the main background image. It stays permanently
@@ -264,6 +339,99 @@ const fallbackCandidates = backgroundVideoUrl
 const fallbackBgAttr = fallbackCandidates.length > 1
   ? JSON.stringify(fallbackCandidates)
   : (fallbackCandidates[0] || fallbackImageUrl || undefined);
+
+// ── Background layers ───────────────────────────────────────────────
+// Top-first stack: layers[0] is the topmost layer, layers[n-1] the bottom.
+// The renderer walks the array in reverse so the DOM paints bottom → top.
+// At most one video layer is allowed. Legacy flat image/video/customHtml
+// fields are folded into a compatible stack when `layers` is absent.
+const explicitBackgroundLayers = normalizeBackgroundLayers(backgroundMeta?.layers);
+const backgroundLayers: BackgroundLayer[] = explicitBackgroundLayers.length
+  ? explicitBackgroundLayers
+  : [
+      ...(customBackgroundHtml
+        ? [{ type: 'html' as const, preset: 'none', html: customBackgroundHtml }]
+        : []),
+      ...(backgroundVideoUrl
+        ? [{
+            type: 'video' as const,
+            src: backgroundVideoUrl,
+            fallback: backgroundPosterUrl || fallbackImageUrl,
+            autoplay: backgroundMeta?.videoAutoplay !== false,
+            loop: backgroundMeta?.videoLoop !== false,
+            playbackRate: Number(backgroundMeta?.videoPlaybackRate ?? 1) || 1,
+          }]
+        : []),
+      ...(fallbackImageUrl ? [{ type: 'image' as const, src: fallbackImageUrl }] : []),
+    ];
+
+function layerImageFit(layer: BackgroundLayer) {
+  if (layer.mode === 'contain') return 'contain';
+  if (layer.mode === 'fill') return 'fill';
+  return 'cover';
+}
+
+function htmlLayerStyle(layer: BackgroundLayer) {
+  const resolved = resolvePresetParams(layer.preset, layer.params || {});
+  const type = layer.htmlType || 'fx';
+  const fallbackColor = type === 'texture' ? '#94a3b8' : 'transparent';
+  const color1 = type === 'texture'
+    ? String(layer.params?.color1 ?? fallbackColor)
+    : String(resolved.color1 ?? resolved.color ?? layer.color ?? fallbackColor);
+  const color2 = String(resolved.color2 ?? layer.color2 ?? color1);
+  const color3 = String(resolved.color3 ?? color2);
+  const speed = Math.max(0.25, Number(resolved.speed ?? 1));
+  const scan = resolveTextureParams(layer.texture, layer.params || {});
+  const textureRotation = Number(scan.rotation ?? 0);
+  return {
+    opacity: layer.opacity != null ? layer.opacity / 100 : undefined,
+    '--bg-preset-color1': color1 || 'transparent',
+    '--bg-preset-color2': color2 || color1 || 'transparent',
+    '--bg-preset-color3': color3 || color1 || 'transparent',
+    '--bg-preset-angle': `${Number(resolved.angle ?? 135)}deg`,
+    '--bg-preset-density': `${Number(resolved.density ?? 3)}px`,
+    '--bg-preset-scale': String(Number(resolved.scale ?? 100) / 100),
+    '--bg-preset-duration': `${18 / speed}s`,
+    '--bg-scan-angle': `${Number(scan.angle ?? 0)}deg`,
+    '--bg-scan-duration': `${Math.max(1, Number(scan.speed ?? 4))}s`,
+    '--bg-scan-width': `${Number(scan.width ?? 25)}%`,
+    '--bg-scan-half': `${Number(scan.width ?? 25) / 2}%`,
+    '--bg-scan-color': String(layer.params?.scanColor || 'rgba(255,255,255,0.85)'),
+    '--bg-texture-rotation': `${textureRotation}deg`,
+    '--bg-html-color': String(layer.params?.overlayColor || 'transparent'),
+    '--bg-html-opacity': String(layer.params?.overlayOpacity ?? 0),
+    '--bg-html-blur': `${Number(layer.params?.overlayBlur ?? 0)}px`,
+  };
+}
+
+function htmlLayerClasses(layer: BackgroundLayer): string[] {
+  const type = layer.htmlType || 'fx';
+  if (type === 'fx') return [`bg-preset-${layer.preset || 'none'}`];
+  if (type === 'texture') return [`bg-texture-${layer.texture || 'none'}`];
+  if (type === 'overlay') return ['bg-html-overlay'];
+  return ['bg-html-custom'];
+}
+
+function textureUsesMask(layer: BackgroundLayer): boolean {
+  return Boolean(HTML_TEXTURES.find(texture => texture.id === (layer.texture || 'none'))?.supportsScan);
+}
+
+function textureMaskStyle(layer: BackgroundLayer) {
+  const density = Number(resolveTextureParams(layer.texture, layer.params || {}).density || 0);
+  const url = textureMaskUrl(layer.texture, density);
+  const size = textureMaskSize(layer.texture, density);
+  const sphere = layer.texture === 'sphere';
+  return {
+    maskImage: `url("${url}")`,
+    WebkitMaskImage: `url("${url}")`,
+    maskSize: size,
+    WebkitMaskSize: size,
+    maskRepeat: sphere ? 'no-repeat' : 'repeat',
+    WebkitMaskRepeat: sphere ? 'no-repeat' : 'repeat',
+    maskPosition: sphere ? 'center' : '0 0',
+    WebkitMaskPosition: sphere ? 'center' : '0 0',
+  };
+}
 
 const bgMode = backgroundMeta?.mode || 'cover';
 const bgCompression = Number(backgroundMeta?.compressionFactor ?? backgroundMeta?.compression ?? backgroundMeta?.bgCompression ?? backgroundMeta?.scale ?? 1);
@@ -299,29 +467,12 @@ switch (bgMode) {
 
 const bgBlur = Number(backgroundMeta?.blur || 0);
 
-function overlayRgba(color: any, opacity: any): string {
-  const c = String(color || '').trim();
-  if (!c || c === 'transparent') return 'transparent';
-  const opa = (opacity != null ? (Number(opacity) || 0) : 0) / 100;
-  const rgb = hexToRgbString(c);
-  return `rgba(${rgb}, ${opa})`;
-}
-
-const bgOverlayLight = overlayRgba(
-  backgroundMeta?.overlayLightColor || backgroundMeta?.overlayColor,
-  backgroundMeta?.overlayLightOpacity != null ? backgroundMeta?.overlayLightOpacity : backgroundMeta?.overlayOpacity
-);
-const bgOverlayDark = overlayRgba(
-  backgroundMeta?.overlayDarkColor || backgroundMeta?.overlayColor,
-  backgroundMeta?.overlayDarkOpacity != null ? backgroundMeta?.overlayDarkOpacity : backgroundMeta?.overlayOpacity
-);
-
 const hasSurfaceLight = Boolean(backgroundColorLight);
 const hasSurfaceDark = Boolean(backgroundColorDark);
 
 // 遮罩/模糊属于「背景层」而非「图片」——有图或有视频都应生效，否则纯视频背景
 // 会漏掉 background.yml 里配置的 overlay + blur。
-const hasBackgroundMedia = Boolean(fallbackImageUrl || backgroundVideoUrl);
+const hasBackgroundMedia = backgroundLayers.length > 0 || Boolean(fallbackImageUrl || backgroundVideoUrl);
 
 let backgroundCss = '';
 if (fallbackImageUrl) {
@@ -343,10 +494,6 @@ if (hasBackgroundMedia) {
     backgroundCss += `  -webkit-backdrop-filter: blur(${bgBlur}px);\n`;
     backgroundCss += '}\n';
   }
-  backgroundCss += ':root {\n';
-  backgroundCss += `  --frontend-bg-overlay-light: ${bgOverlayLight};\n`;
-  backgroundCss += `  --frontend-bg-overlay-dark: ${bgOverlayDark};\n`;
-  backgroundCss += '}\n';
 }
 if (hasSurfaceLight || hasSurfaceDark) {
   if (hasSurfaceLight) backgroundCss += `:root { --bg-surface-color-light: ${backgroundColorLight}; }\n`;
@@ -386,6 +533,10 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     {metaKeywords ? <meta name="keywords" content={metaKeywords} /> : null}
     {metaRobots ? <meta name="robots" content={metaRobots} /> : null}
     {metaUrl ? <link rel="canonical" href={metaUrl} /> : null}
+    {hreflangLinks.map((alternate: { hreflang: string; href: string }) => (
+      <link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />
+    ))}
+    {xDefaultHref ? <link rel="alternate" hreflang="x-default" href={xDefaultHref} /> : null}
     <meta property="og:site_name" content={siteTitle} />
     <meta property="og:title" content={metaTitle} />
     <meta property="og:description" content={metaDescription} />
@@ -489,6 +640,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     <style is:inline set:html={criticalTokens}></style>
 
     <!-- 主题 SSR 变量（accent / 字体栈 / 视图过渡辅助） -->
+    {customFontCss ? <style is:inline set:html={customFontCss}></style> : null}
     <ThemeVars accent={accent} font={font} />
 
     <!-- Critical CSS skeleton (geometry + colours — tokens are inline above) -->
@@ -540,11 +692,47 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     </svg>
     <!-- 背景层 - 使用transition:persist保持跨页面持久化 -->
     <div id="chr-bg-layer" transition:persist="background-layer" data-bg-image={fallbackBgAttr}>
-      <div class="bg-image"></div>
       <div class="bg-surface"></div>
-      {backgroundVideoUrl ? (
-        <video class="bg-video" muted loop={videoLoop} playsinline preload="none" src={backgroundVideoUrl} data-autoplay={videoAutoplay ? '1' : '0'} data-playback-rate={String(videoPlaybackRate)}></video>
-      ) : null}
+      {[...backgroundLayers].reverse().map((layer) => {
+        const themeClass = layer.displayMode === 'light' ? 'bg-layer--light-only' : layer.displayMode === 'dark' ? 'bg-layer--dark-only' : '';
+        if (layer.type === 'image') {
+          return (
+            <div class:list={['bg-layer', 'bg-layer-image', themeClass]} data-bg-src={layer.src || ''} style={{ opacity: layer.opacity != null ? layer.opacity / 100 : undefined }}>
+              {layer.src || layer.fallback ? <img class="bg-layer-image-src" src={layer.src || layer.fallback} alt="" style={{ objectFit: layerImageFit(layer) }} /> : null}
+            </div>
+          );
+        }
+        if (layer.type === 'video') {
+          return (
+            <div class:list={['bg-layer', 'bg-layer-video', themeClass]} style={{ opacity: layer.opacity != null ? layer.opacity / 100 : undefined }}>
+              {layer.fallback ? <img class="bg-layer-fallback" src={layer.fallback} alt="" /> : null}
+              <video
+                muted
+                loop={layer.loop !== false}
+                playsinline
+                preload="none"
+                src={layer.src}
+                data-autoplay={layer.autoplay !== false ? '1' : '0'}
+                data-playback-rate={String(layer.playbackRate ?? 1)}
+              />
+            </div>
+          );
+        }
+        return (
+          <div class:list={['bg-layer', 'bg-layer-html', themeClass, ...htmlLayerClasses(layer)]} style={htmlLayerStyle(layer)}>
+            {(layer.htmlType || 'fx') === 'texture' && textureUsesMask(layer) ? (
+              <div class="bg-texture-lines" style={textureMaskStyle(layer)}>
+                <div class="bg-texture-color" />
+                {layer.scan ? <div class="bg-texture-scan" /> : null}
+              </div>
+            ) : null}
+            {(layer.htmlType || 'fx') === 'custom' && layer.html ? <div class="bg-custom-html" set:html={layer.html} /> : null}
+            {(layer.htmlType || 'fx') === 'fx' && layer.preset === 'nexttale'
+              ? [1, 2, 3, 4, 5].map(n => <span class={`nexttale-line nexttale-line-${n}`} />)
+              : null}
+          </div>
+        );
+      })}
       <div class="bg-overlay"></div>
     </div>
 
@@ -553,15 +741,14 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     <div id="app">
       <NavHeader currentPath={Astro.url.pathname} locale={locale} articleTitle={navTitle} articleBackHref={navBackHref} articleBackLabel={navBackLabel} featureFlags={featureFlags} defaultPerformanceMode={defaultPerformanceMode} siteName={siteTitle} />
 
-      {disableMainContentTransition ? (
-        <div class={`main-content ${scrollable === false ? 'unscrollable' : ''}`}>
-          <slot />
-        </div>
-      ) : (
-        <div class={`main-content ${scrollable === false ? 'unscrollable' : ''}`} transition:animate="fade">
-          <slot />
-        </div>
-      )}
+      <div class={`main-content ${scrollable === false ? 'unscrollable' : ''}`}>
+        <slot />
+        {showSiteFooter ? <SiteFooter locale={locale} settings={settings} featureFlags={featureFlags} t={t} /> : null}
+      </div>
+      {/* 顶部渐隐：独立覆盖层。不要把 mask 加回 .main-content，也不要给它加
+          transition:animate（会生成 view-transition-name）——两者都会建立
+          backdrop root，让内部所有 backdrop-filter 只能采样容器自身。 */}
+      <div class="top-fade" aria-hidden="true"></div>
     </div>
 
     <FilePreviewModal />
@@ -586,7 +773,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
         // 限流：并发上限 + 冷却
         let _inflight = 0;
         let _lastFetch = 0;
-        let _debounceTimer = null;
+        let _debounceTimer: ReturnType<typeof setTimeout> | null = null;
         let _pendingUrl = '';
         const CONCURRENCY_LIMIT = 2;
         const MIN_INTERVAL_MS = 300;
