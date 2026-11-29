@@ -11,7 +11,7 @@
 
 import { computed, type ComputedRef } from 'vue'
 
-export type PageKind = 'post' | 'about'
+export type PageKind = 'post' | 'about' | 'page'
 
 export interface EditorProfile {
   kind: PageKind
@@ -54,10 +54,16 @@ const ABOUT_PROFILE: EditorProfile = {
   primaryAction: 'save',
 }
 
+const PAGE_PROFILE: EditorProfile = {
+  ...ABOUT_PROFILE,
+  kind: 'page',
+}
+
 export function useEditorProfile(options: EditorProfileOptions) {
   const { editorQueryId, isCloudEditing } = options
 
   const profile = computed<EditorProfile>(() => {
+    if (editorQueryId.value?.startsWith('__page__:')) return PAGE_PROFILE
     if (editorQueryId.value === '__about__') return ABOUT_PROFILE
 
     // 常规文章
@@ -68,6 +74,7 @@ export function useEditorProfile(options: EditorProfileOptions) {
   })
 
   const isAbout = computed(() => profile.value.kind === 'about')
+  const isPage = computed(() => profile.value.kind === 'page')
 
-  return { profile, isAbout }
+  return { profile, isAbout, isPage }
 }

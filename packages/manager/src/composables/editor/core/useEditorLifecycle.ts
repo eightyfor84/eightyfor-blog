@@ -14,6 +14,7 @@
  */
 import { ref, watch, type Ref, type ComputedRef } from 'vue'
 import type { SavedFm } from '../markdown/useFrontmatter'
+import { isLegacyFeaturedTag, stripLegacyFeaturedTag } from '@chronicle/shared/src/tags'
 import {
   localFileToApiFormat,
   cloudDetailToApiPost,
@@ -28,6 +29,7 @@ import {
   // allocateId removed — slug derived from content on first save
   fetchPost,
   fetchAbout,
+  fetchPage,
   getDraft,
   getHistory,
   saveDraft,
@@ -53,8 +55,10 @@ export interface EditorSessionOptions {
   postDate: Ref<string>
   postUpdated: Ref<string>
   postTags: Ref<string[]>
+  postFeatured: Ref<boolean>
   postSlug: Ref<string>
   postFont: Ref<string>
+  postLang: Ref<string>
   postAuthor: Ref<string>
   postAIGenerated: Ref<boolean>
   slideshowConfig: Ref<Record<string, any>>
@@ -90,7 +94,7 @@ export function useEditorSession(options: EditorSessionOptions) {
   const {
     editorType, editorQueryId, editorBasePath, route, router, t, showToast,
     postId, postTitle, isDefaultTitle, postStatus, postDate, postUpdated,
-    postTags, postSlug, postFont, postAuthor, postAIGenerated, slideshowConfig,
+    postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated, slideshowConfig,
     localValue, savedContent, savedFm, buildSavedFm,
     readAuthorFromDetail, readAiGeneratedFromDetail,
     currentFileHandle, currentFilePath,
@@ -190,6 +194,7 @@ export function useEditorSession(options: EditorSessionOptions) {
     metadata: {
       title: string; date: string; tags: string[]; author: string
       aiGenerated: boolean; font: string; type: 'article' | 'slides'
+      lang?: string
       slideshow: Record<string, any>
       postId: string | null; postStatus: string
       fileHandle?: any
@@ -208,9 +213,13 @@ export function useEditorSession(options: EditorSessionOptions) {
     postStatus.value = metadata.postStatus as any
     postDate.value = metadata.date || ''
     postUpdated.value = ''
-    postTags.value = metadata.tags || []
+    // Tags keep their own list; the legacy featured/精选 tag becomes the boolean.
+    const loadedTags: string[] = Array.isArray(metadata.tags) ? metadata.tags : []
+    postTags.value = stripLegacyFeaturedTag(loadedTags)
+    postFeatured.value = metadata.featured === true || loadedTags.some(isLegacyFeaturedTag)
     postSlug.value = ''
     postFont.value = metadata.type === 'slides' ? 'sans' : (metadata.font || 'sans')
+    postLang.value = metadata.type === 'slides' ? '' : (metadata.lang || '')
     postAuthor.value = metadata.author || ''
     postAIGenerated.value = metadata.aiGenerated || false
     try {
@@ -251,6 +260,7 @@ export function useEditorSession(options: EditorSessionOptions) {
     initEditor({
       title: '', date: '', tags: [], author: '', aiGenerated: false,
       font: 'sans', type: params.type, slideshow: {},
+      lang: '',
       postId: pid, postStatus: pstatus,
     }, initContent)
     return { id: pid, type: params.type }
@@ -262,7 +272,7 @@ export function useEditorSession(options: EditorSessionOptions) {
    * @returns { type } 供编排器同步 URL（可能与 URL 不同）
    */
   async function openPost(params: {
-    source: 'cloud' | 'local' | 'about'
+    source: 'cloud' | 'local' | 'about' | 'page'
     id?: string; text?: string; filename?: string; handle?: any
   }): Promise<{ type: 'article' | 'slides' }> {
     let apiPost: ApiPost
@@ -291,6 +301,12 @@ export function useEditorSession(options: EditorSessionOptions) {
     } else if (params.source === 'local') {
       if (!params.text) throw new Error('openPost local requires text')
       apiPost = localFileToApiFormat(params.text, params.filename || 'untitled.md', params.handle)
+    } else if (params.source === 'page') {
+      if (!params.id) throw new Error('openPost page requires id')
+      const data = await fetchPage(params.id)
+      if (!data) throw new Error('PAGE_NOT_FOUND')
+      apiPost = aboutToApiPost(data)
+      apiPost.id = `__page__:${params.id}`
     } else {
       const data = await fetchAbout()
       if (!data) throw new Error('Failed to load about')

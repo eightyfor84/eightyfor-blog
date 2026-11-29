@@ -32,7 +32,7 @@ import {
   renderMermaidBlocksInMarkdown,
 } from './useStaticRenderer'
 import { createCloudSave } from '../cloud/useCloudSave'
-import { savePost, saveDraft as _saveDraft, clearDraft as _clearDraft, saveAbout } from '../cloud/useCloudRelay'
+import { savePost, saveDraft as _saveDraft, clearDraft as _clearDraft, saveAbout, savePage } from '../cloud/useCloudRelay'
 import type { DraftMeta } from '../cloud/useCloudRelay'
 import { buildExportPackage, readAssetBytes, resolveSlideImageUrls } from '../../../utils/exportBundle'
 import { neutralizeForPrint } from '../../../utils/printSanitize'
@@ -53,14 +53,17 @@ export interface EditorFileOptions {
   postDate: Ref<string>
   postUpdated: Ref<string>
   postTags: Ref<string[]>
+  postFeatured: Ref<boolean>
   postSlug: Ref<string>
   postFont: Ref<string>
+  postLang?: Ref<string>
   postAuthor: Ref<string>
   postAIGenerated: Ref<boolean>
   slideshowConfig: Ref<Record<string, any>>
   // ── 编辑模式 ──
   isCloudEditing: ComputedRef<boolean>
   isAboutMode: ComputedRef<boolean>
+  isPageMode: ComputedRef<boolean>
   // ── 认证 ──
   // ── Frontmatter 工具函数 ──
   buildSavedFm: () => SavedFm
@@ -97,8 +100,8 @@ export interface EditorFileOptions {
 export function useEditorFile(options: EditorFileOptions) {
   const {
     editorType, editorBasePath, localValue, postTitle, isDefaultTitle, postId, postStatus,
-    postDate, postUpdated, postTags, postSlug, postFont, postAuthor, postAIGenerated,
-    slideshowConfig, isCloudEditing, isAboutMode,
+    postDate, postUpdated, postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated,
+    slideshowConfig, isCloudEditing, isAboutMode, isPageMode,
     buildSavedFm, normalizeBody, activeModal, showToast, t, currentFileHandle, currentFilePath, savedContent, savedFm,
     route, router, locale, assetMap,
     escapeHtml, CHRONICLE_FM_KEYS, stringifyFrontmatter,
@@ -142,9 +145,11 @@ export function useEditorFile(options: EditorFileOptions) {
       author: postAuthor.value || '',
       aiGenerated: postAIGenerated.value || false,
       status: postStatus.value === 'local' ? 'draft' : postStatus.value,
+      ...(postFeatured.value ? { featured: true } : {}),
     }
     if (editorType.value !== 'slides') {
       fm.font = postFont.value || 'sans'
+      if (postLang.value) fm.lang = postLang.value
     }
     // Slug lives in the directory name, NOT in frontmatter.
     // Derived on save by deriveSlug() / doImport() — not auto-filled into input.
@@ -471,6 +476,24 @@ export function useEditorFile(options: EditorFileOptions) {
     console.log('[doSave] action:', action, 'postId:', postId.value, 'isCloudEditing:', isCloudEditing.value)
     console.log('[doSave] isAboutMode:', isAboutMode.value, 'hasPreSave:', !!preSave, 'postStatus:', postStatus.value)
     console.log('[doSave] activeModal:', activeModal.value)
+    // ══ Generic page — write body back, preserving page frontmatter ══
+    if (isPageMode.value) {
+      isSaving.value = true
+      try {
+        const pageId = String(postId.value || '').replace(/^__page__:/, '')
+        if (!pageId) throw new Error('Missing page id')
+        const content = buildFileContent()
+        const ok = await savePage(pageId, content)
+        if (!ok) throw new Error('Save failed')
+        savedContent.value = normalizeBody(localValue.value)
+        activeModal.value = 'none'
+        showToast(t('editor.saved') as string, { status: 'success', position: 'bottom-center', shape: 'capsule' })
+      } catch (e: any) {
+        showToast((e?.message || t('editor.saveFailed')) as string, { status: 'error', position: 'bottom-center', shape: 'capsule' })
+      } finally { isSaving.value = false }
+      return
+    }
+
     // ══ About 页面 — 同仓库保存流程，写 data/__about/index.md ══
     if (isAboutMode.value) {
       console.log('[doSave] → about branch')

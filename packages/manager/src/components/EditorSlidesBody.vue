@@ -21,7 +21,7 @@
     <!-- Split area: editor + preview, sized against remaining space after thumbnails -->
     <div class="split-area" ref="splitAreaRef">
       <!-- Center: Code editor -->
-      <div v-show="showEditor" class="pane editor-pane" :style="editorStyle">
+      <div v-if="showEditor" class="pane editor-pane" :style="editorStyle">
         <CmEditor ref="editorRef" v-model="localContent" :disabled="props.disabled" :placeholder="placeholder"
           :fontClass="fontClass" @cursorChange="onCursorChange"
           @changeRange="(r: { from: number; to: number }) => slideState.onContentChange(r.from, r.to)" />
@@ -88,6 +88,7 @@ import { parseSlides } from '@chronicle/shared/src/utils'
 import type { ParsedSlide } from '@chronicle/shared/src/utils'
 import { renderPreview } from '../utils/markdownPreview'
 import { Icons } from '../utils/icons'
+import { viewGroups } from './editor/viewToolbar'
 import * as MarpCore from '@marp-team/marp-core'
 import { chronicleLightTheme, chronicleDarkTheme } from '../composables/editor/slides/chronicleThemes'
 import { resolveMarpCore } from '../composables/editor/slides/useMarpEngine'
@@ -533,13 +534,6 @@ function getToolbarConfig() {
           },
           {
             tools: [
-              { type: 'button', id: 'mode-slideshow', label: 'Slideshow', icon: Icons.slideshow, action: 'layout:slideshow' },
-              { type: 'button', id: 'mode-split', label: 'Split', icon: Icons.columns, action: 'layout:split' },
-              { type: 'button', id: 'mode-edit', label: 'Edit', icon: Icons.edit, action: 'layout:edit' },
-            ]
-          },
-          {
-            tools: [
               { type: 'spacer' },
               { type: 'button', id: 'export', label: 'Export', icon: Icons.save, action: 'export' },
               { type: 'button', id: 'wordcount', label: '', icon: '', action: 'stats', isStats: true },
@@ -605,17 +599,32 @@ function getToolbarConfig() {
               { type: 'button', id: 'toggle-outline', label: 'Outline', icon: Icons.list, action: 'toggleOutline' },
             ]
           },
-          {
-            tools: [
-              { type: 'button', id: 'mode-slideshow', label: 'Slideshow', icon: Icons.slideshow, action: 'layout:slideshow' },
-              { type: 'button', id: 'mode-split', label: 'Split', icon: Icons.columns, action: 'layout:split' },
-              { type: 'button', id: 'mode-edit', label: 'Edit', icon: Icons.edit, action: 'layout:edit' },
-            ]
-          },
+          ...viewGroups({ slideshow: true }),
           {
             tools: [
               { type: 'button', id: 'preview-single', label: 'Single', icon: Icons.singlePage, action: 'preview:single' },
               { type: 'button', id: 'preview-all', label: 'All', icon: Icons.rows, action: 'preview:all' },
+            ]
+          },
+          {
+            tools: [
+              { type: 'button', id: 'columns-new', label: 'New view', icon: Icons.plus, action: 'columns:new' },
+              { type: 'button', id: 'columns-close', label: 'Close all views', icon: Icons.close, action: 'columns:close' },
+            ]
+          }
+        ]
+      },
+      {
+        id: 'multilingual', label: 'Multilingual', icon: Icons.globe,
+        groups: [
+          {
+            tools: [
+              { type: 'button', id: 'columns-new', label: 'New view', icon: Icons.plus, action: 'columns:new' },
+            ]
+          },
+          {
+            tools: [
+              { type: 'button', id: 'languages-manage', label: 'Languages', icon: Icons.globe, action: 'languages:manage' },
             ]
           }
         ]
@@ -963,3 +972,4 @@ defineExpose({
   transition: width 0.15s, background 0.15s, box-shadow 0.15s;
 }
 </style>
+

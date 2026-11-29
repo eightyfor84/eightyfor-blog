@@ -24,7 +24,7 @@ export interface CloudRouteActions {
   }): Promise<{ id: string | null; type: 'article' | 'slides' }>
 
   openPost(params: {
-    source: 'cloud' | 'local' | 'about'
+    source: 'cloud' | 'local' | 'about' | 'page'
     id?: string
     text?: string
     filename?: string
@@ -63,6 +63,13 @@ export async function resolveEditorRoute(ctx: CloudRouteContext): Promise<boolea
   } = ctx
 
   if (!queryId) return false
+
+  if (queryId.startsWith('__page__:')) {
+    const pageId = queryId.slice('__page__:'.length)
+    await openPost({ source: 'page', id: pageId })
+    router.replace(editorPath(editorBasePath, 'article') + '?id=' + encodeURIComponent(queryId))
+    return true
+  }
 
   if (queryId === '__about__') {
     await openPost({ source: 'about' })

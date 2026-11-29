@@ -8,6 +8,8 @@
 
 import { readJson, writeJson, readText, writeText, readDir, mkdir, uploadFile as writeFileData, safeFileName } from '../../../data/dataAccess'
 import { slugify, uniqueSlug } from '@chronicle/shared/src/utils'
+import { buildPostIndexFile, normalizePostIndex, postIndexById } from '@chronicle/shared/src/postIndex'
+import YAML from 'yaml'
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -25,11 +27,14 @@ export interface ServerFile { name: string; url: string; path: string; thumb: st
 // ═══════════════════════════════════════════════════════════════
 
 async function getIndex(): Promise<Record<string, any>> {
-  return (await readJson('data/posts/index.json')) ?? {}
+  // indexVersion 2 file (`{ indexVersion, posts: [...] }`); the CMS works on an
+  // id→entry view, so legacy and current shapes read the same way.
+  return postIndexById(normalizePostIndex(await readJson('data/posts/index.json')))
 }
 
-async function saveIndex(idx: Record<string, any>): Promise<void> {
-  await writeJson('data/posts/index.json', idx)
+async function saveIndex(map: Record<string, any>): Promise<void> {
+  const entries = Object.entries(map).map(([id, entry]) => ({ ...entry, id }))
+  await writeJson('data/posts/index.json', buildPostIndexFile(entries))
 }
 
 function deriveSlug(content: string): string {
@@ -81,6 +86,15 @@ export async function savePost(
       console.log('[savePost] mkdir done')
     }
 
+    // About page is not a post and never belongs in posts/index.json.
+    if (id === '__about__') {
+      const aboutPath = 'data/pages/about/index.md'
+      await mkdir('data/pages/about')
+      const ok = await writeText(aboutPath, payload.content)
+      if (!ok) { console.error('[savePost] writeText FAILED for', aboutPath); return null }
+      return { id, status: payload.status }
+    }
+
     console.log('[savePost] reading index.json')
     const idx = await getIndex()
     console.log('[savePost] index entries:', Object.keys(idx).length)
@@ -91,6 +105,7 @@ export async function savePost(
       tags: payload.content.match(/^tags:\s*(.+)$/m)?.[1]?.trim()?.split(',').map(s => s.trim()).filter(Boolean) || [],
       status: payload.content.match(/^status:\s*(.+)$/m)?.[1]?.trim() || payload.status,
       summary: payload.content.match(/^summary:\s*(.+)$/m)?.[1]?.trim() || '',
+      featured: /^featured:\s*true\s*$/m.test(payload.content),
     }
     console.log('[savePost] index entry updated:', JSON.stringify(idx[id]))
 
@@ -114,24 +129,79 @@ export async function savePost(
 
 export async function fetchAbout(): Promise<{ content: string; lastModified: string } | null> {
   try {
-    let content = await readText('data/__about__/index.md')
-    // Vite returns SPA index.html as fallback for missing files — detect it
+    let content = await readText('data/pages/about/index.md')
+    // Pre-4.0 fallback: data/__about__/index.md
     if (!content || content.startsWith('<!DOCTYPE') || content.startsWith('<')) {
-      await mkdir('data/__about__')
+      content = await readText('data/__about__/index.md')
+    }
+    if (!content || content.startsWith('<!DOCTYPE') || content.startsWith('<')) {
       content = '---\ntitle: About\ndate: ' + new Date().toISOString().split('T')[0] + '\nstatus: published\n---\n\n'
-      await writeText('data/__about__/index.md', content)
-      console.log('[fetchAbout] created data/__about__/index.md')
+      await mkdir('data/pages/about')
+      await writeText('data/pages/about/index.md', content)
+      console.log('[fetchAbout] created data/pages/about/index.md')
     }
     return { content, lastModified: new Date().toISOString() }
   } catch { return null }
 }
 
 export async function saveAbout(content: string): Promise<boolean> {
-  console.log('[saveAbout] writing to data/__about__/index.md, length:', content?.length ?? 0)
+  console.log('[saveAbout] writing to data/pages/about/index.md, length:', content?.length ?? 0)
   try {
-    await mkdir('data/__about__')
-    return await writeText('data/__about__/index.md', content)
+    await mkdir('data/pages/about')
+    return await writeText('data/pages/about/index.md', content)
   } catch (e) { console.error('[saveAbout] failed:', e); return false }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Generic page editor
+// ═══════════════════════════════════════════════════════════════
+
+const PAGE_FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
+
+export async function resolvePageFile(id: string): Promise<{ path: string; type: 'article' | 'html' } | null> {
+  const candidates = [
+    { path: `data/pages/${id}/index.md`, type: 'article' as const },
+    { path: `data/pages/${id}/index.html`, type: 'html' as const },
+    { path: `data/pages/${id}.md`, type: 'article' as const },
+    { path: `data/pages/${id}.html`, type: 'html' as const },
+  ]
+  for (const candidate of candidates) {
+    const content = await readText(candidate.path)
+    if (content !== null && content !== undefined) return candidate
+  }
+  return null
+}
+
+export async function fetchPage(id: string): Promise<{ id: string; content: string; type: 'article' | 'html' } | null> {
+  try {
+    const file = await resolvePageFile(id)
+    if (!file) return null
+    const content = await readText(file.path)
+    if (content === null || content === undefined) return null
+    return { id, content, type: file.type }
+  } catch { return null }
+}
+
+/** Save only the body; page frontmatter (title/type/visibility) is preserved. */
+export async function savePage(id: string, content: string): Promise<boolean> {
+  try {
+    const file = await resolvePageFile(id)
+    if (!file) return false
+    const existing = (await readText(file.path)) || ''
+    const incoming = String(content || '')
+    const incomingMatch = incoming.match(PAGE_FRONTMATTER_RE)
+    const body = (incomingMatch ? incoming.slice(incomingMatch[0].length) : incoming).replace(/^\r?\n+/, '')
+
+    if (file.type === 'html') return await writeText(file.path, body)
+
+    const existingMatch = existing.match(PAGE_FRONTMATTER_RE)
+    let meta: Record<string, any> = {}
+    try {
+      meta = existingMatch ? (YAML.parse(existingMatch[1]) || {}) : {}
+    } catch { meta = {} }
+    const frontmatter = YAML.stringify(meta, { lineWidth: -1 }).trimEnd()
+    return await writeText(file.path, `---\n${frontmatter}\n---\n\n${body}`)
+  } catch { return false }
 }
 
 function dk(id: string) { return `chronicle_draft_${id}` }
@@ -158,7 +228,7 @@ export async function copyToPost(slug: string, file: File): Promise<string | nul
   const dotIdx = rawName.lastIndexOf('.')
   const baseName = safeFileName(dotIdx > 0 ? rawName.slice(0, dotIdx) : rawName)
   const ext = dotIdx > 0 ? rawName.slice(dotIdx) : ''
-  const base = slug === '__about__' ? 'data/__about__' : `data/posts/${slug}`
+  const base = slug === '__about__' ? 'data/pages/about' : `data/posts/${slug}`
 
   // Ensure unique name in destination
   let safeName = baseName + ext

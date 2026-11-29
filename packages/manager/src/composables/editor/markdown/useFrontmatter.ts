@@ -35,6 +35,7 @@ export interface ApiPost {
   updatedAt: string
   tags: string[]
   font: string
+  lang?: string
   author: string
   aiGenerated: boolean
   status: 'local' | 'draft' | 'published'
@@ -90,6 +91,7 @@ export function localFileToApiFormat(
     updatedAt: '',
     tags: meta.tags || [],
     font: meta.font || 'sans',
+    lang: meta.lang || '',
     author: meta.author || '',
     aiGenerated: meta.aiGenerated === true,
     status: 'local',
@@ -143,11 +145,13 @@ export function cloudDetailToApiPost(detail: Record<string, any>): ApiPost {
   const { marp: bodyMarp, cleanBody: bodyContent } = extractMarpKeys(rawContent, CHRONICLE_FM_KEYS, DISCARD_FM_KEYS)
   Object.assign(marp, bodyMarp)
 
-  const type = detectType(rawMeta)
+  // Parse frontmatter before deciding the type: server indexes may omit
+  // `type`/`marp` while the file itself still declares `marp: true`.
+  const fmParsed = parseFrontmatter(rawContent).meta
+  const type = detectType({ ...rawMeta, ...fmParsed, ...bodyMarp })
 
   // Parse frontmatter from content — the source of truth.
   // Index.json fields are only fallback when frontmatter is missing.
-  const fmParsed = parseFrontmatter(rawContent).meta
 
   return {
     id: detail.id || null,
@@ -157,6 +161,7 @@ export function cloudDetailToApiPost(detail: Record<string, any>): ApiPost {
     tags: Array.isArray(fmParsed.tags) ? fmParsed.tags
       : Array.isArray(detail.tags) ? detail.tags : [],
     font: fmParsed.font || detail.font || 'sans',
+    lang: fmParsed.lang || detail.lang || detail.meta?.lang || '',
     author: fmParsed.author || detail.author || detail.meta?.author || '',
     aiGenerated: fmParsed.aiGenerated === true ||
       detail.aiGenerated === true || detail.aiGenerated === 'true' || detail.aiGenerated === '1',
@@ -214,6 +219,7 @@ export function resolveEditorPayload(apiPost: ApiPost): {
   metadata: {
     title: string; date: string; tags: string[]; author: string
     aiGenerated: boolean; font: string; type: 'article' | 'slides'
+    lang?: string
     slideshow: Record<string, any>
     postId: string | null; postStatus: ApiPost['status']
     fileHandle?: any
@@ -237,6 +243,7 @@ export function resolveEditorPayload(apiPost: ApiPost): {
       author: apiPost.author,
       aiGenerated: apiPost.aiGenerated,
       font: apiPost.font,
+      lang: apiPost.lang || '',
       type: apiPost.type as 'article' | 'slides',
       slideshow: apiPost.slideshow || {},
       postId: apiPost.id,
@@ -275,7 +282,9 @@ export interface SavedFm {
   tags: string[]
   author: string
   aiGenerated: boolean
+  featured?: boolean
   font?: string
+  lang?: string
   slideshow?: Record<string, any>
   status?: string
 }
@@ -287,7 +296,7 @@ export interface SavedFm {
  */
 export const CHRONICLE_FM_KEYS = new Set([
   'title', 'date', 'updatedAt', 'tags', 'font', 'author',
-  'aiGenerated', 'type', 'slideshow',
+  'aiGenerated', 'featured', 'type', 'slideshow',
   'summary', 'status',
 ])
 
@@ -388,6 +397,7 @@ export function buildLocalDetail(
     status: 'local' as const,
     tags: meta.tags || [],
     font: meta.font || 'sans',
+    lang: meta.lang || '',
     author: meta.author || '',
     aiGenerated: meta.aiGenerated || false,
     type,
@@ -478,9 +488,11 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
   const postStatus = ref<'local' | 'draft' | 'published' | 'building'>('local')
   const postTags = ref<string[]>([])
   const postFont = ref<string>('sans')
+  const postLang = ref<string>('')
   const postAuthor = ref<string>('')
   const slideshowConfig = ref<Record<string, any>>({})
   const postAIGenerated = ref<boolean>(false)
+  const postFeatured = ref<boolean>(false)
   const postDate = ref<string>('')
   const postUpdated = ref<string>('')
   const postSlug = ref<string>('')
@@ -510,10 +522,7 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
 
   function removeTag(tag: string) { postTags.value = postTags.value.filter((t) => t !== tag) }
 
-  function toggleFeatured() {
-    if (postTags.value.includes('featured')) removeTag('featured')
-    else postTags.value.push('featured')
-  }
+  function toggleFeatured() { postFeatured.value = !postFeatured.value }
 
   // ── 脏检测基线 ──
 
@@ -523,7 +532,9 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
       tags: [...postTags.value],
       author: postAuthor.value,
       aiGenerated: postAIGenerated.value,
+      featured: postFeatured.value,
       font: editorType.value === 'slides' ? undefined : postFont.value,
+      lang: editorType.value === 'slides' ? undefined : postLang.value,
       slideshow: editorType.value === 'slides' ? { ...slideshowConfig.value } : undefined,
       status: postStatus.value,
     }
@@ -540,7 +551,9 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
       JSON.stringify(postTags.value.slice().sort()) !== JSON.stringify((s.tags || []).slice().sort()) ||
       postAuthor.value !== s.author ||
       postAIGenerated.value !== s.aiGenerated ||
+      postFeatured.value !== (s.featured === true) ||
       (!isSlides && postFont.value !== (s.font || 'sans')) ||
+      (!isSlides && postLang.value !== (s.lang || '')) ||
       (isSlides && JSON.stringify(slideshowConfig.value || {}) !== JSON.stringify(s.slideshow || {})) ||
       postStatus.value !== (s.status || 'draft')
     )
@@ -548,7 +561,7 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
 
   return {
     postTitle, isDefaultTitle, postDate, postUpdated,
-    postTags, postSlug, postFont, postAuthor, postAIGenerated,
+    postTags, postSlug, postFont, postLang, postAuthor, postAIGenerated, postFeatured,
     slideshowConfig, tagInput,
     postId, postStatus,
     savedContent, savedFm,

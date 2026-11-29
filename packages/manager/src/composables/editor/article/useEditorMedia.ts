@@ -141,7 +141,7 @@ export function useEditorMedia(options: EditorMediaOptions) {
     // Public assets → asset://, private post assets → filename (relative), external → as-is
     let markdownPath: string
     const assetMatch = path.match(/(?:^|\/)data\/assets\/(.+)$/)
-    const privateMatch = path.match(/(?:^|\/)data\/(?:posts\/[^/]+|__about__)\/(.+)$/)
+    const privateMatch = path.match(/(?:^|\/)data\/(?:posts\/[^/]+|pages\/about)\/(.+)$/)
     if (assetMatch) {
       markdownPath = `asset://${assetMatch[1]}`
     } else if (privateMatch) {

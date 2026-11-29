@@ -55,7 +55,10 @@
             <div class="ribbon-tabs" ref="tabsRef" :data-overflow="tabsOverflow">
                 <template v-if="!tabsOverflow">
                     <button v-for="tab in ribbonTabs" :key="tab.id" class="ribbon-tab"
-                        :class="{ active: activeTab === tab.id }" @click="activeTab = tab.id">
+                        :class="{ active: activeTab === tab.id, 'is-disabled': tab.disabled }"
+                        :aria-disabled="tab.disabled || undefined"
+                        :title="tab.disabled ? t('editor.tab.workspaceOnly') : ''"
+                        @click="!tab.disabled && (activeTab = tab.id)">
                         <span class="icon-svg tab-icon" v-html="tab.icon"></span> {{ t(tab.label) }} 
                     </button>
                 </template>
@@ -68,8 +71,9 @@
                         <div v-if="tabMenuOpen" class="dropdown-backdrop" @click="tabMenuOpen = false"></div>
                         <Transition name="dropdown">
                         <div v-if="tabMenuOpen" class="more-dropdown">
-                            <button v-for="tab in ribbonTabs" :key="tab.id" :class="{ active: activeTab === tab.id }"
-                                @click="activeTab = tab.id; tabMenuOpen = false">
+                            <button v-for="tab in ribbonTabs" :key="tab.id" :class="{ active: activeTab === tab.id, 'is-disabled': tab.disabled }"
+                                :aria-disabled="tab.disabled || undefined" :title="tab.disabled ? t('editor.tab.workspaceOnly') : ''"
+                                @click="!tab.disabled && (activeTab = tab.id); !tab.disabled && (tabMenuOpen = false)">
                                 <span class="icon-svg more-icon" v-html="tab.icon"></span> {{ t(tab.label) }}
                             </button>
                         </div>
@@ -136,6 +140,9 @@
                     <div v-if="showSaveMenu" class="dropdown-backdrop" @click="showSaveMenu = false"></div>
                     <Transition name="dropdown">
                     <div v-if="showSaveMenu" class="more-dropdown save-dropdown">
+                        <button v-if="editorType === 'article' && (sourceDirty || translationDirty)" @click="saveAllDocuments(); showSaveMenu = false">
+                            <span class="icon-svg more-icon" v-html="Icons.save"></span> {{ t('editor.saveAll') || 'Save all' }}
+                        </button>
                         <button @click="saveAs(); showSaveMenu = false">
                             <span class="icon-svg more-icon" v-html="Icons.save"></span> {{ t('editor.saveAs') }}
                         </button>
@@ -176,16 +183,26 @@
         </div>
 
         <!-- Editor Body: dynamic by route type -->
-        <div class="editor-body-wrapper">
-          <EditorArticleBody v-if="editorType === 'article'" :key="'article-' + bodyKey" ref="editorBodyRef" v-model="localValue"
-            :disabled="!dataReady" :font-class="fontClass"
-            :placeholder="t('editor.placeholder')" :layout-mode="(layout as any)" />
-          <EditorSlidesBody v-else :key="'slides-' + bodyKey" ref="editorBodyRef" v-model="localValue"
-            :disabled="!dataReady" :font-class="fontClass"
-            :placeholder="t('editor.placeholder')" :layout-mode="(layout as any)" />
-        </div>
-
-        <!-- Group 1: File Menu Modal -->
+        <EditorDocumentWorkspace
+          :key="'editor-' + editorType + '-' + bodyKey"
+          ref="sourceBodyRef"
+          v-model="localValue"
+          :post-id="postId || ''"
+          :format="editorType"
+          :shape="postShape"
+          :layout="layout as any"
+          :font-class="fontClass"
+          :placeholder="t('editor.placeholder')"
+          :disabled="!dataReady"
+          :source-locale="sourceLocale"
+          :source-dirty="sourceDirty"
+          :translations-enabled="canOpenTranslations"
+          :content-kind="isPageMode || isAboutMode ? 'page' : 'post'"
+          @save-source="saveSourceDocument()"
+          @revert-source="revertSourceFromDisk()"
+          @dirty-change="translationDirty = $event"
+          @layout-change="onWorkspaceLayoutChange"
+        />
         <div v-if="activeModal === 'file'" class="modal-overlay">
             <div class="modal-content file-menu-modal">
                 <div class="sidebar file-menu-sidebar">
@@ -218,9 +235,6 @@
                                     <button class="primary-btn" @click="createNew('article')">{{ t('editor.createNewArticle') }}</button>
                                     <button class="primary-btn" @click="createNew('slides')">{{ t('editor.createNewSlides') }}</button>
                                 </div>
-                            </div>
-                            <div class="warning-box" style="margin-top:8px;">
-                                {{ t('editor.file.createOnlineHint') }}
                             </div>
                         </div>
 
@@ -378,7 +392,11 @@
                     <input v-model="postTitle" class="modal-input" :placeholder="t('editor.titlePlaceholder')" />
                 </div>
                 <div class="form-group">
-                    <label>Slug</label>
+                    <label>{{ t('editor.languageLabel') }}</label>
+                    <LanguageSelect v-model="postLang" :placeholder="t('editor.languagePlaceholder')" />
+                </div>
+                <div class="form-group">
+                    <label>{{ t('editor.slugLabel') }}</label>
                     <input v-model="postSlug" class="modal-input" :class="{ 'input-error': slugError }" @focus="slugError = false" :placeholder="!postId ? slugify(postTitle || tempTitle || 'untitled') : ''" :disabled="!!postId" />
                 </div>
                 <div class="form-group">
@@ -388,7 +406,7 @@
                             <input v-model="tagInput" class="modal-input small-input"
                                 :placeholder="t('editor.addTagPlaceholder')" @keyup.enter="addTag" />
                             <button class="secondary-btn small-btn" @click="addTag">{{ t('editor.addTag') }}</button>
-                            <button class="secondary-btn small-btn" :class="{ active: postTags.includes('featured') }"
+                            <button class="secondary-btn small-btn" :class="{ active: postFeatured }"
                                 @click="toggleFeatured" :title="$t('tag.featured')">
                                 {{ $t('tag.featured') }}
                             </button>
@@ -435,6 +453,29 @@
         </div>
     </div>
 
+    <!-- Language management -->
+    <div v-if="activeModal === 'languages'" class="modal-overlay">
+        <div class="modal-content small-modal">
+            <div class="modal-header">
+                <h3>{{ t('editor.languageManager.title') }}</h3>
+                <button class="close-btn" @click="activeModal = 'none'">
+                    <span class="icon-svg" v-html="Icons.close"></span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div v-if="!languageDocs.length" class="muted">{{ t('editor.languageManager.empty') }}</div>
+                <div v-for="doc in languageDocs" :key="doc.locale" class="language-row">
+                    <span>{{ doc.locale }}</span>
+                    <span class="muted">{{ doc.title }}<template v-if="doc.dirty"> · {{ t('editor.languageManager.unsaved') }}</template></span>
+                    <button type="button" class="secondary-btn small-btn" @click="deleteLanguageDocument(doc.locale)">{{ t('editor.languageManager.delete') }}</button>
+                </div>
+                <div class="modal-actions">
+                    <button class="primary-btn" @click="activeModal = 'none'">{{ t('editor.done') || 'Done' }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- About page: simple save confirmation -->
     <div v-if="activeModal === 'aboutSave'" class="modal-overlay">
         <div class="modal-content small-modal">
@@ -473,6 +514,10 @@
                         @keyup.enter="doImport()" autofocus />
                 </div>
                 <div class="form-group">
+                    <label>{{ t('editor.languageLabel') }}</label>
+                    <LanguageSelect v-model="postLang" :placeholder="t('editor.languagePlaceholder')" />
+                </div>
+                <div class="form-group">
                     <label>Slug</label>
                     <input v-model="postSlug" class="modal-input" :class="{ 'input-error': slugError }"
                         @focus="slugError = false"
@@ -486,7 +531,7 @@
                                 :placeholder="t('editor.addTagPlaceholder')" @keyup.enter="addTag" />
                             <button class="secondary-btn small-btn" @click="addTag">{{ t('editor.addTag') }}</button>
                             <button class="secondary-btn small-btn"
-                                :class="{ active: postTags.includes('featured') }" @click="toggleFeatured"
+                                :class="{ active: postFeatured }" @click="toggleFeatured"
                                 :title="$t('tag.featured')">
                                 {{ $t('tag.featured') }}
                             </button>
@@ -711,10 +756,11 @@ import useToast from '../composables/useToast.ts'
 import { triggerBuild } from '../composables/useAstroBuild.ts'
 
 import CheckRow from './ui/CheckRow.vue'
+import LanguageSelect from './ui/LanguageSelect.vue'
 import FilePicker from './FilePicker.vue'
-import EditorArticleBody from './EditorArticleBody.vue'
-import EditorSlidesBody from './EditorSlidesBody.vue'
 import FilePreviewModal from './FilePreviewModal.vue'
+import EditorDocumentWorkspace from './editor/EditorDocumentWorkspace.vue'
+import { readText } from '../data/dataAccess'
 import ToolDropdown from './slides/ToolDropdown.vue'
 
 import { useModal } from '../composables/editor/core/useModalStack'
@@ -765,10 +811,40 @@ const editorQueryId = computed<string | undefined>(() => {
 })
 const isCloudEditing = computed(() => !!editorQueryId.value)
 const isAboutMode = computed(() => editorQueryId.value === '__about__')
+const isPageMode = computed(() => !!editorQueryId.value?.startsWith('__page__:'))
+const canOpenTranslations = computed(() => !!postId.value)
+const postShape = ref<'folder' | 'flat'>('folder')
+const sourceLocale = ref('zh-CN')
 
 // ── Editor profile — 按页面类型封装 UI 差异 ──
 const { profile, isAbout } = useEditorProfile({ editorQueryId, isCloudEditing })
 const activeModal = ref('none')
+const languageDocs = ref<Array<{ locale: string; title: string; dirty: boolean; stale: boolean }>>([])
+function openLanguageManager() {
+  languageDocs.value = sourceBodyRef.value?.getDocuments?.() || []
+  activeModal.value = 'languages'
+}
+async function deleteLanguageDocument(locale: string) {
+  if (!window.confirm(t('editor.languageManager.confirmDelete', { locale }))) return
+  await sourceBodyRef.value?.deleteTranslation?.(locale)
+  languageDocs.value = sourceBodyRef.value?.getDocuments?.() || []
+}
+async function revertSourceFromDisk() {
+  const file = currentFilePath.value
+  if (!file) return
+  const raw = (await readText(file)) || ''
+  const parsed = parseFrontmatter(raw)
+  localValue.value = normalizeBody(parsed.content)
+  postTitle.value = String(parsed.meta.title || '')
+  postStatus.value = (parsed.meta.status || 'draft') as any
+  postDate.value = String(parsed.meta.date || '')
+  postTags.value = Array.isArray(parsed.meta.tags) ? parsed.meta.tags : []
+  postFont.value = String(parsed.meta.font || 'sans')
+  postLang.value = String(parsed.meta.lang || '')
+  postAuthor.value = String(parsed.meta.author || '')
+  savedContent.value = normalizeBody(parsed.content)
+  savedFm.value = buildSavedFm()
+}
 const showSaveMenu = ref(false)
 
 // ── 单例 ToolDropdown ──
@@ -824,7 +900,7 @@ provide('skeletonShowDirectEntry', skeletonShowDirectEntry)
 // ══════════════════════════════════════════════════════
 const {
   postTitle, isDefaultTitle, postDate, postUpdated,
-  postTags, postSlug, postFont, postAuthor, postAIGenerated, slideshowConfig,
+  postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated, slideshowConfig,
   tagInput, postId, postStatus,
   savedContent, savedFm, fmChanged,
   buildSavedFm, addTag, removeTag, toggleFeatured,
@@ -833,6 +909,37 @@ const {
   localFileToApiFormat, extractEditorFm,
   isSlidesMeta, buildLocalDetail, CHRONICLE_FM_KEYS,
 } = useEditorFrontmatter({ editorType, t })
+
+watch(postLang, (value) => { sourceLocale.value = value || 'zh-CN' }, { immediate: true })
+watch(postId, async (id) => {
+  if (!id) return
+  if (id === '__about__' || id.startsWith('__page__:')) {
+    if (editorType.value !== 'article') return
+    const pageId = id === '__about__' ? 'about' : id.slice('__page__:'.length)
+    const folderRaw = await readText(`data/pages/${pageId}/index.md`)
+    const flatRaw = await readText(`data/pages/${pageId}.md`)
+    postShape.value = folderRaw != null ? 'folder' : flatRaw != null ? 'flat' : 'folder'
+    const raw = folderRaw ?? flatRaw
+    if (raw) {
+      const meta = parseFrontmatter(raw).meta
+      if (meta.lang) postLang.value = String(meta.lang)
+    }
+    return
+  }
+  if (id.startsWith('__') || editorType.value !== 'article') return
+  const candidates = [`data/posts/${id}/index.md`, `data/posts/${id}.md`]
+  for (const file of candidates) {
+    const raw = await readText(file)
+    if (!raw) continue
+    postShape.value = file.endsWith('/index.md') ? 'folder' : 'flat'
+    const meta = parseFrontmatter(raw).meta
+    if (meta.lang) {
+      postLang.value = String(meta.lang)
+      savedFm.value = buildSavedFm()
+    }
+    break
+  }
+}, { immediate: true })
 
 // ── 作者输入：多值 tag 风格 + 「本人」一键（$site$ 占位符）──
 const authorInput = ref('')
@@ -869,7 +976,9 @@ const bodyChanged = computed(() => {
   if (editorType.value === 'slides') return localValue.value !== savedContent.value
   return normalizeBody(localValue.value) !== savedContent.value
 })
-const isDirty = computed(() => fmChanged.value || bodyChanged.value)
+const sourceDirty = computed(() => fmChanged.value || bodyChanged.value)
+const translationDirty = ref(false)
+const isDirty = computed(() => sourceDirty.value || translationDirty.value)
 const isNewAndClean = computed(() =>
   !isDirty.value && !isSaving.value && !isBuilding.value &&
   (postStatus.value === 'local' || postStatus.value === 'draft') &&
@@ -887,7 +996,8 @@ const {
 } = useEditorView({ editorType, postFont, isDirty, isSaving, isBuilding, isNewAndClean, locale, t, route })
 
 // ═══ Editor body ref ═══
-const editorBodyRef = ref<IEditorBody | ISlidesBody | null>(null)
+const sourceBodyRef = ref<IEditorBody | ISlidesBody | null>(null)
+const editorBodyRef = computed<any>(() => sourceBodyRef.value)
 const canUndo = computed(() => !!(editorBodyRef.value as any)?.canUndo)
 const canRedo = computed(() => !!(editorBodyRef.value as any)?.canRedo)
 
@@ -982,6 +1092,16 @@ const {
   activeModal,
   openMediaModal: () => openMediaModal(),
   openExportModal: () => { openFileMenu(); fileTab.value = 'export' },
+  onColumnsNew: () => {
+    sourceBodyRef.value?.addViewPicker?.()
+  },
+  onColumnsClose: () => {
+    sourceBodyRef.value?.closeAll?.()
+  },
+  onLanguagesManage: openLanguageManager,
+  translationsEnabled: canOpenTranslations,
+  onLayoutPreset: applyLayoutPreset,
+  isLayoutPresetActive,
   t,
 })
 
@@ -990,6 +1110,15 @@ const {
 // ══════════════════════════════════════════════════════
 const currentFileHandle = ref<any>(null)
 const currentFilePath = ref<string | null>(null)
+watch([dataReady, currentFilePath], async ([ready, file]) => {
+  if (!ready || !file || editorType.value !== 'article') return
+  const raw = (await readText(file)) || ''
+  const meta = parseFrontmatter(raw).meta
+  if (meta.lang && String(meta.lang) !== postLang.value) {
+    postLang.value = String(meta.lang)
+    savedFm.value = buildSavedFm()
+  }
+}, { immediate: true })
 
 const {
   isSaving: _isSavingFO, isBuilding: _isBuildingFO, lastSavedTime,
@@ -1002,9 +1131,10 @@ const {
 } = useEditorFile({
   editorType, editorBasePath, localValue,
   postTitle, isDefaultTitle, postId, postStatus: postStatus as any,
-  postDate, postUpdated, postTags, postSlug, postFont, postAuthor, postAIGenerated,
+  postDate, postUpdated, postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated,
   slideshowConfig,
   isCloudEditing, isAboutMode,
+  isPageMode,
   buildSavedFm, normalizeBody,
   activeModal, showToast, t,
   currentFileHandle, currentFilePath,
@@ -1038,7 +1168,7 @@ const {
   editorType, editorQueryId, editorBasePath, route, router, t, showToast,
   postId, postTitle, isDefaultTitle,
   postStatus: postStatus as any, postDate, postUpdated,
-  postTags, postSlug, postFont, postAuthor, postAIGenerated, slideshowConfig,
+  postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated, slideshowConfig,
   localValue, savedContent, savedFm,
   buildSavedFm, readAuthorFromDetail, readAiGeneratedFromDetail,
   currentFileHandle, currentFilePath,
@@ -1121,7 +1251,42 @@ function toggleStatus() {
 }
 
 // ═══ Split save button ═══
-function handleSplitSave() {
+let sourceSavePromise: Promise<boolean> | null = null
+let sourceSavePending = false
+
+async function saveSourceDocument(): Promise<boolean> {
+  if (sourceSavePromise) {
+    sourceSavePending = true
+    return sourceSavePromise
+  }
+  sourceSavePromise = (async () => {
+    if (isCloudEditing.value) {
+      const action = postStatus.value === 'published' ? 'publish' : 'draft'
+      await doSave(action)
+      return true
+    }
+    return await saveLocalDirect()
+  })()
+  const result = await sourceSavePromise
+  sourceSavePromise = null
+  if (sourceSavePending) {
+    sourceSavePending = false
+    void saveSourceDocument()
+  }
+  return result
+}
+
+async function saveAllDocuments() {
+  if (sourceDirty.value) {
+    const ok = await saveSourceDocument()
+    if (!ok) return
+  }
+  await sourceBodyRef.value?.saveAllTranslations?.(localValue.value)
+}
+
+async function handleSplitSave() {
+  const handled = await sourceBodyRef.value?.saveActive?.(localValue.value)
+  if (handled) return
   console.log('[handleSplitSave] isCloudEditing:', isCloudEditing.value, 'postStatus:', postStatus.value, 'postId:', postId.value)
   if (isCloudEditing.value) {
     // Repo: save preserving current status
@@ -1131,7 +1296,7 @@ function handleSplitSave() {
   } else {
     // Local: save to file
     console.log('[handleSplitSave] → local save')
-    void saveLocalDirect()
+    void saveSourceDocument()
   }
 }
 
@@ -1156,8 +1321,8 @@ async function doImport() {
   if (custom && slugRe.test(custom) && custom.replace(/-/g, '').length >= 3) {
     slug = custom
   }
-  const { readJson } = await import('../data/dataAccess')
-  const idx: Record<string, any> = (await readJson('data/posts/index.json')) ?? {}
+  const { readPostIndex } = await import('../data/postIndex')
+  const idx = await readPostIndex()
   if (idx[slug]) {
     let n = 2
     while (idx[`${slug}-${n}`]) n++
@@ -1321,6 +1486,25 @@ function onEditorKeydown(e: KeyboardEvent) {
   }
 }
 
+function isLayoutPresetActive(mode: 'split' | 'edit' | 'preview' | 'slideshow') {
+  if (layout.value !== mode) return false
+  return !!(sourceBodyRef.value?.isLayoutMode?.(mode) ?? sourceBodyRef.value?.isCanonicalLayout?.(mode))
+}
+
+function applyLayoutPreset(mode: 'split' | 'edit' | 'preview' | 'slideshow') {
+  if (isLayoutPresetActive(mode)) return
+  const layoutChanged = layout.value !== mode
+  layout.value = mode
+  // If the stored layout already equals `mode` but the workspace is not in
+  // that layout (e.g. "Close all views" left only a picker), the prop watcher
+  // will not fire. Apply the preset directly in that case.
+  if (!layoutChanged) sourceBodyRef.value?.applyLayout?.(mode)
+}
+
+function onWorkspaceLayoutChange(mode: 'split' | 'edit' | 'preview') {
+  if (layout.value !== mode) layout.value = mode
+}
+
 onMounted(() => {
   initLoad()
   nc.registerAction('retry-build', () => { triggerAstroBuild(postId.value || '') })
@@ -1367,6 +1551,7 @@ onUnmounted(() => {
 }
 
 .blog-editor {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: var(--app-height);
@@ -1436,6 +1621,13 @@ onUnmounted(() => {
 .ribbon-tab:hover {
     border-bottom-color: var(--comp-text-sec);
     color: var(--app-text-pri);
+}
+
+.ribbon-tab:disabled,
+.ribbon-tab.is-disabled {
+    opacity: .35;
+    cursor: not-allowed;
+    border-bottom-color: transparent;
 }
 
 .ribbon-tab.active {
@@ -1959,24 +2151,6 @@ onUnmounted(() => {
     pointer-events: none;
 }
 
-/* editor workspace + pane + search-float styles moved to EditorArticleBody.vue */
-
-.modal-content {
-    background: var(--comp-bg-sec);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-
-    /* Adaptive Size */
-    width: auto;
-    min-width: 350px;
-    max-width: 90vw;
-    height: auto;
-
-    display: flex;
-    flex-direction: column;
-    box-shadow: var(--shadow-elev-2);
-    overflow: hidden;
-}
 
 .modal-math-textarea {
     font-family: var(--app-font-stack-mono);
@@ -2136,6 +2310,7 @@ onUnmounted(() => {
     border: none;
     padding: 8px 16px;
     cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .primary-btn:hover {
@@ -2212,31 +2387,7 @@ onUnmounted(() => {
     border: 1px solid var(--status-success);
 }
 
-.toolbar-btn.danger-btn {
-    color: var(--status-error);
-}
 
-.toolbar-btn.danger-btn:hover:not(:disabled) {
-    background: var(--status-error-bg);
-    color: var(--status-error);
-}
-
-.small-modal {
-    max-width: 500px;
-    width: 90%;
-}
-
-.modal-content {
-    background: var(--app-bg-sec);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    box-shadow: var(--shadow-elev-2);
-    padding: 0;
-    width: 80%;
-    max-width: 900px;
-    display: flex;
-    flex-direction: column;
-}
 
 .form-group {
     margin-bottom: 12px;
@@ -2288,16 +2439,41 @@ onUnmounted(() => {
 }
 
 .secondary-btn {
-    background: transparent;
-    border: 1px solid var(--border-color);
+    background: var(--comp-bg-blur-hvr);
     color: var(--comp-text-pri);
     padding: 8px 16px;
     cursor: pointer;
+    border: none;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
 
 .secondary-btn:hover {
     background: var(--hover);
 }
+
+.danger-btn {
+    background: var(--comp-bg-blur-hvr);
+    color: var(--status-error);
+    padding: 8px 16px;
+    cursor: pointer;
+    border: none;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.danger-btn:hover:not(:disabled) {
+    background: var(--status-error-bg);
+}
+
+.primary-btn.danger-btn{
+    background: var(--status-error);
+    color: #fff;
+}
+
+.primary-btn.danger-btn:hover:not(:disabled) {
+    background: var(--status-error);
+    filter: brightness(0.92);
+}
+
 
 /* Table Grid Styles */
 .table-grid-container {
@@ -2465,7 +2641,6 @@ onUnmounted(() => {
 
 .file-menu-sidebar {
     width: 200px;
-    background: var(--app-bg-sec);
     margin: .2rem;
     box-shadow: none;
     border: none;
@@ -2478,22 +2653,25 @@ onUnmounted(() => {
     padding: 6px 12px;
     background: transparent;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: 6px;
+    border: 1px solid transparent;
     margin-bottom: 4px;
     display: flex;
     align-items: center;
     color: var(--comp-text-pri);
     font-size: 14px;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .sidebar-btn:hover {
     background: var(--hover);
     color: var(--app-text-pri);
+    border-color: transparent;
 }
 
 .sidebar-btn.active {
     background: var(--comp-bg-accent-blur);
-    border: 1px solid var(--comp-bg-accent);
+    border-color: var(--comp-bg-accent);
 }
 
 .sidebar-btn.active:hover {
@@ -2566,18 +2744,19 @@ onUnmounted(() => {
 
 .post-item {
     padding: 12px;
-    background: var(--comp-bg-glass);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
+    background: var(--comp-bg-blur-hvr);
+    border: 1px solid transparent;
+    border-radius: 10px;
     cursor: pointer;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    transition: background 0.2s;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .post-item:hover {
     background: var(--comp-bg-glass-hvr);
+    border-color: var(--border-color);
 }
 
 .post-title {
@@ -2597,7 +2776,7 @@ onUnmounted(() => {
 
 .post-status {
     font-size: 0.75em;
-    border-radius: 3px;
+    border-radius: 4px;
     padding: 2px 6px;
     text-transform: uppercase;
     margin-right: 10px;
@@ -2789,6 +2968,7 @@ input[type="radio"] {
 
 /* ── Editor body wrapper ───────────────────────────── */
 .editor-body-wrapper {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -2796,4 +2976,93 @@ input[type="radio"] {
   overflow: hidden;
 }
 
+.editor-body-wrapper--columns {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.language-row { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid var(--border-color); font-size: .82rem; }
+.language-row > span:first-child { min-width: 70px; font-weight: 600; }
+.language-row > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Refreshed modal surface ─────────────────────────────── */
+.modal-overlay {
+    padding: 0;
+    background: color-mix(in srgb, #000 58%, transparent);
+    backdrop-filter: blur(10px) saturate(.9);
+}
+.modal-content {
+    --modal-width: 720px;
+    width: var(--modal-width);
+    max-width: 92vw;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--border-color) 78%, transparent);
+    background: color-mix(in srgb, var(--app-bg-sec) 92%, transparent);
+    box-shadow: 0 28px 90px rgba(0, 0, 0, .32), 0 2px 8px rgba(0, 0, 0, .18);
+    backdrop-filter: blur(24px) saturate(1.08);
+    overflow: hidden;
+    font-size: .9rem;
+}
+.small-modal { --modal-width: 480px; }
+.large-modal { --modal-width: 900px; }
+.modal-content.file-menu-modal { --modal-width: 920px; height: 620px; }
+.modal-header {
+    height: auto;
+    padding: 14px 18px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 58%, transparent);
+    background: transparent;
+}
+.modal-header h3 { font-size: .98rem; font-weight: 650; letter-spacing: -.01em; }
+.close-btn { width: 28px; height: 28px; border-radius: 8px; align-items: center; justify-content: center; }
+.close-btn:hover { color: var(--comp-text-pri); }
+.modal-body { padding: 16px 18px; }
+.modal-actions {
+    margin-top: 14px;
+    padding-top: 14px;
+    gap: 8px;
+}
+.modal-actions .primary-btn,
+.modal-actions .secondary-btn,
+.modal-actions .danger-btn,
+.modal-footer .primary-btn,
+.modal-footer .secondary-btn,
+.modal-footer .danger-btn {
+    min-height: 34px;
+    padding: 0 15px;
+    font-size: .9rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+}
+
+.modal-actions .secondary-btn:not(:hover),
+.modal-footer .secondary-btn:not(:hover),
+.modal-actions .danger-btn:not(.primary-btn):not(:hover),
+.modal-footer .danger-btn:not(.primary-btn):not(:hover){
+    background: transparent;
+}
+
+.modal-content .form-group { margin-bottom: 12px; }
+.modal-content .form-group > label { font-size: .8rem; font-weight: 600; color: var(--comp-text-sec); margin-bottom: 4px; display: block; }
+.modal-content .modal-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--comp-bg-inset);
+    color: var(--comp-text-pri);
+    padding: .34rem .52rem;
+    font: inherit;
+    font-size: .9rem;
+}
+.modal-content .modal-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.modal-content :deep(.language-select input) { padding: .34rem .52rem; font-size: .9rem; border-radius: 8px; }
+.modal-content .tags-input-container { gap: 6px; }
+.modal-content .small-input { font-size: .8rem; }
 </style>

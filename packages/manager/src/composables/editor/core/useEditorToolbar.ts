@@ -30,16 +30,24 @@ export interface EditorToolbarOptions {
   openMediaModal: () => void
   /** 打开文件菜单的导出标签页（来自 useFileMenu） */
   openExportModal: () => void
+  onColumnsNew?: () => void
+  onColumnsClose?: () => void
+  onLanguagesManage?: () => void
+  translationsEnabled?: Ref<boolean>
+  onLayoutPreset?: (mode: LayoutMode) => void
+  isLayoutPresetActive?: (mode: LayoutMode) => boolean
   t: (key: string, options?: Record<string, any>) => string
 }
 
 export interface RibbonTool { type: 'button' | 'spacer'; id?: string; label?: string; icon?: string; action?: string; isStats?: boolean; onClick?: (e: MouseEvent) => void; popover?: DropdownPreset | (() => DropdownPreset); popoverOnSelect?: (action: string) => void }
-export interface RibbonTabDef { id: string; label: string; icon: string; groups: Array<{ tools: RibbonTool[] }> }
+export interface RibbonTabDef { id: string; label: string; icon: string; groups: Array<{ tools: RibbonTool[] }>; disabled?: boolean }
 
 export function useEditorToolbar(options: EditorToolbarOptions) {
   const {
     editorBodyRef, editorType, postFont, localValue, isCloudEditing,
-    layout, activeModal, openMediaModal, openExportModal, t,
+    layout, activeModal, openMediaModal, openExportModal, t, onColumnsNew, onColumnsClose, onLanguagesManage,
+    translationsEnabled,
+    onLayoutPreset, isLayoutPresetActive,
   } = options
 
   // ══════════════════════════════════════════════════════
@@ -61,21 +69,24 @@ export function useEditorToolbar(options: EditorToolbarOptions) {
         ribbonTabs.value = (config.tabs as RibbonTabDef[]).map(tab => ({
           ...tab,
           label: `editor.tab.${tab.id}` || tab.label,
+          disabled: tab.id === 'multilingual' && !(translationsEnabled?.value ?? isCloudEditing.value),
         }))
-        if (!ribbonTabs.value.find(t => t.id === activeTab.value)) {
-          activeTab.value = ribbonTabs.value[0]?.id || ''
+        if (!ribbonTabs.value.find(t => t.id === activeTab.value && !t.disabled)) {
+          activeTab.value = ribbonTabs.value.find(t => !t.disabled)?.id || ''
         }
       }
     })
   }
   watch(editorType, loadToolbarConfig)
+  watch(isCloudEditing, loadToolbarConfig)
+  watch(() => translationsEnabled?.value, loadToolbarConfig)
 
   /**
    * 判断工具栏按钮是否处于激活状态。
    * 支持 layout: / font: / preview: / toggleOutline 前缀。
    */
   function isToolActive(action: string): boolean {
-    if (action.startsWith('layout:')) return layout.value === action.slice(7)
+    if (action.startsWith('layout:')) return isLayoutPresetActive?.(action.slice(7) as LayoutMode) ?? layout.value === action.slice(7)
     if (action.startsWith('font:')) return postFont.value === action.slice(5)
     if (action === 'preview:single') return (editorBodyRef.value as any)?.previewMode === 'single'
     if (action === 'preview:all') return (editorBodyRef.value as any)?.previewMode === 'all'
@@ -106,7 +117,10 @@ export function useEditorToolbar(options: EditorToolbarOptions) {
    */
   function handleToolAction(action: string) {
     if (action.startsWith('layout:')) {
-      layout.value = action.slice(7) as LayoutMode
+      const mode = action.slice(7) as LayoutMode
+      if (isLayoutPresetActive?.(mode)) return
+      if (onLayoutPreset) onLayoutPreset(mode)
+      else layout.value = mode
     } else if (action.startsWith('font:')) {
       postFont.value = action.slice(5)
     } else if (action === 'openMediaModal') {
@@ -153,8 +167,16 @@ export function useEditorToolbar(options: EditorToolbarOptions) {
       }
     } else if (action === 'insertDetails') {
       insertDetails()
+    } else if (action === 'insertProfileCard') {
+      insertProfileCard()
     } else if (action === 'stats') {
       activeModal.value = 'stats'
+    } else if (action === 'columns:new') {
+      onColumnsNew?.()
+    } else if (action === 'columns:close') {
+      onColumnsClose?.()
+    } else if (action === 'languages:manage') {
+      onLanguagesManage?.()
     } else if (action === 'export') {
       openExportModal()
     } else {
@@ -162,7 +184,7 @@ export function useEditorToolbar(options: EditorToolbarOptions) {
       ;(editorBodyRef.value as any)?.handleToolAction?.(action)
     }
     // 插入/修改操作后导航到光标
-    const navActions = ['insertCode', 'insertTodo', 'insertQuote', 'insertDetails', 'openMathModal', 'insertFootnote', 'openLinkModal', 'openTableModal']
+    const navActions = ['insertCode', 'insertTodo', 'insertQuote', 'insertDetails', 'insertProfileCard', 'openMathModal', 'insertFootnote', 'openLinkModal', 'openTableModal']
     if (navActions.includes(action)) {
       (editorBodyRef.value as any)?.scrollToCursor?.()
     }
@@ -181,6 +203,34 @@ export function useEditorToolbar(options: EditorToolbarOptions) {
     // 光标落在 summary 与结束标签之间：空块时停在那条空行上。
     const cursorOffset = open.length + selected.length - (selected ? 0 : 1)
     editorBodyRef.value?.insertAtCursor?.(text, cursorOffset)
+  }
+
+  /** Insert an editable profile card at the cursor. */
+  function insertProfileCard() {
+    const name = t('editor.profileCard.name') || 'Your Name'
+    const role = t('editor.profileCard.role') || 'Role or tagline'
+    const bio = t('editor.profileCard.bio') || 'A short bio.'
+    const website = t('editor.profileCard.website') || 'Website'
+    const email = t('editor.profileCard.email') || 'Email'
+    const safeName = name.replace(/"/g, '&quot;')
+    const html = `\n<div class="profile-card">
+  <div class="profile-card__header">
+    <div class="profile-card__avatar">
+      <img src="/assets/avatar.jpg" alt="${safeName}" width="72" height="72" sizes="72px" />
+    </div>
+    <div class="profile-card__identity">
+      <div class="profile-card__name">${name}</div>
+      <div class="profile-card__role">${role}</div>
+    </div>
+  </div>
+  <p class="profile-card__bio">${bio}</p>
+  <div class="profile-card__links">
+    <a class="profile-card__link" href="https://example.com">${website}</a>
+    <a class="profile-card__link" href="mailto:hello@example.com">${email}</a>
+  </div>
+</div>
+`
+    editorBodyRef.value?.insertAtCursor?.(html)
   }
 
   // ══════════════════════════════════════════════════════
