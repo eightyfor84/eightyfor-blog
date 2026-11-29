@@ -1,0 +1,28 @@
+---
+// Legacy alias: /about/ → /{lang}/p/about/. About is a normal static page now.
+import { dataSource } from '../../data';
+
+export const prerender = true;
+
+export function getStaticPaths() {
+  const about = dataSource.getPages().find((page) => page.id === 'about' && page.visibility === 'visible');
+  return about ? [{ params: { lang: 'zh' } }, { params: { lang: 'en' } }] : [];
+}
+
+const lang = Astro.params.lang === 'zh' ? 'zh' : 'en';
+const target = `/${lang}/p/about/`;
+---
+
+<html lang={lang === 'zh' ? 'zh-CN' : 'en'}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>Redirecting…</title>
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+  </head>
+  <body>
+    <script is:inline define:vars={{ target }}>
+      window.location.replace(target + window.location.search + window.location.hash);
+    </script>
+  </body>
+</html>

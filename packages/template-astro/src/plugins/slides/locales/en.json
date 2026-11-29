@@ -1,0 +1,23 @@
+{
+  "slides": {
+    "backToBlogs": "Back to blogs",
+    "postInfo": "Post info",
+    "author": "Author",
+    "created": "Created",
+    "updated": "Updated",
+    "collection": "Collection",
+    "tags": "Tags",
+    "previous": "Previous (←)",
+    "next": "Next (→)",
+    "slideOverview": "Slide overview",
+    "zoomOut": "Zoom out (Ctrl+scroll)",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in (Ctrl+scroll)",
+    "fitWidth": "Fit to width",
+    "browse": "Browse",
+    "browseTitle": "Browse all slides",
+    "present": "Present",
+    "presentTitle": "Present one slide",
+    "slide": "Slide {n}"
+  }
+}

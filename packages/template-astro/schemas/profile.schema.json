@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:profile",
+  "title": {
+    "en": "Profiles",
+    "zh-CN": "档案"
+  },
+  "x-lang": "en",
+  "x-version": "2.2.0",
+  "x-migrations": [],
+  "type": "object",
+  "x-nav": {
+    "group": "template",
+    "tabs": {
+      "": {
+        "label": {
+          "en": "Profiles",
+          "zh-CN": "档案"
+        },
+        "icon": "user",
+        "order": 4
+      }
+    }
+  },
+  "x-groups": {
+    "profile": {
+      "title": {
+        "en": "Profile",
+        "zh-CN": "Profile"
+      },
+      "order": 1
+    }
+  },
+  "required": [
+    "kind",
+    "name"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "person",
+        "project"
+      ],
+      "default": "person",
+      "x-widget": "select",
+      "x-group": "profile",
+      "x-order": 1,
+      "title": {
+        "en": "Kind",
+        "zh-CN": "类型"
+      },
+      "x-options": [
+        {
+          "value": "person",
+          "label": {
+            "en": "Person",
+            "zh-CN": "个人"
+          }
+        },
+        {
+          "value": "project",
+          "label": {
+            "en": "Project",
+            "zh-CN": "项目"
+          }
+        }
+      ]
+    },
+    "name": {
+      "type": "string",
+      "default": "Chronicle",
+      "minLength": 1,
+      "maxLength": 60,
+      "x-widget": "input",
+      "x-group": "profile",
+      "x-order": 2,
+      "title": {
+        "en": "Name",
+        "zh-CN": "名称"
+      }
+    },
+    "avatar": {
+      "type": "string",
+      "x-widget": "image-picker",
+      "x-target-dir": "data/avatar",
+      "x-group": "profile",
+      "x-order": 3,
+      "title": {
+        "en": "Avatar",
+        "zh-CN": "头像"
+      }
+    },
+    "bio": {
+      "type": "string",
+      "maxLength": 300,
+      "x-widget": "textarea",
+      "x-group": "profile",
+      "x-order": 4,
+      "title": {
+        "en": "Bio",
+        "zh-CN": "简介"
+      },
+      "default": ""
+    },
+    "loc": {
+      "type": "string",
+      "maxLength": 100,
+      "x-widget": "input",
+      "x-group": "profile",
+      "x-order": 5,
+      "title": {
+        "en": "Location (optional)",
+        "zh-CN": "位置（可选）"
+      },
+      "default": ""
+    },
+    "link": {
+      "type": "string",
+      "format": "uri",
+      "x-widget": "input",
+      "x-group": "profile",
+      "x-order": 6,
+      "title": {
+        "en": "Link",
+        "zh-CN": "链接"
+      },
+      "default": ""
+    },
+    "accounts": {
+      "type": "array",
+      "x-widget": "link-list",
+      "x-group": "profile",
+      "x-order": 7,
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 1,
+            "title": {
+              "en": "Platform",
+              "zh-CN": "平台"
+            }
+          },
+          "handle": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 2,
+            "title": {
+              "en": "Handle",
+              "zh-CN": "账号"
+            }
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "x-widget": "input",
+            "x-order": 3,
+            "title": {
+              "en": "URL",
+              "zh-CN": "URL"
+            }
+          }
+        }
+      },
+      "title": {
+        "en": "Accounts",
+        "zh-CN": "账号"
+      }
+    },
+    "attributes": {
+      "type": "object",
+      "default": {},
+      "x-group": "profile",
+      "x-order": 9,
+      "title": {
+        "en": "Attributes",
+        "zh-CN": "扩展属性"
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "default": {},
+      "x-group": "profile",
+      "x-order": 10,
+      "title": {
+        "en": "Translations",
+        "zh-CN": "翻译"
+      }
+    }
+  }
+}

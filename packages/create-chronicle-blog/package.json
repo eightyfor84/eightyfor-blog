@@ -1,0 +1,30 @@
+{
+  "name": "create-chronicle-blog",
+  "version": "4.0.0",
+  "description": "Scaffold a Chronicle blog (Astro + local-first CMS) in seconds",
+  "type": "module",
+  "bin": {
+    "create-chronicle-blog": "./bin.mjs"
+  },
+  "files": [
+    "bin.mjs",
+    "lib.mjs",
+    "starter",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/scaffold.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "keywords": [
+    "astro",
+    "blog",
+    "cms",
+    "chronicle",
+    "scaffold",
+    "create"
+  ],
+  "license": "MIT"
+}

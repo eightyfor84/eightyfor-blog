@@ -1,0 +1,23 @@
+{
+  "slides": {
+    "backToBlogs": "返回博客",
+    "postInfo": "文章信息",
+    "author": "作者",
+    "created": "创建于",
+    "updated": "更新于",
+    "collection": "合集",
+    "tags": "标签",
+    "previous": "上一页 (←)",
+    "next": "下一页 (→)",
+    "slideOverview": "幻灯片概览",
+    "zoomOut": "缩小 (Ctrl+滚轮)",
+    "zoom": "缩放",
+    "zoomIn": "放大 (Ctrl+滚轮)",
+    "fitWidth": "适应宽度",
+    "browse": "浏览",
+    "browseTitle": "浏览全部幻灯片",
+    "present": "放映",
+    "presentTitle": "单页放映",
+    "slide": "第 {n} 页"
+  }
+}

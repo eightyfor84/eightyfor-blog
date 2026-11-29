@@ -1,0 +1,60 @@
+# Chronicle site configuration — written by the CMS settings pages; hand-written comments and untouched keys are preserved
+
+# Content model version — the data layout this site is written in, independent of
+# the app version. Bumped only with a migration; see docs/versioning.md.
+contentModel: 1
+
+# ── 主板基础（非插件）──
+
+homepage:
+  siteName: Chronicle
+  siteDescription: Chronicle — a local-first, git-backed Jamstack blog.
+  icpNumber: ""
+  homepageMode: split
+  cardFlowMaxWidth: 1200
+  cardColumns: []
+  recentUpdates:
+    aggregateDays: 7
+    staleDays: 30
+  footer:
+    links: []
+  singleColumnHomepage: false
+  cardVisibility:
+    author: true
+    taxonomy: true
+    activity: true
+appearance:
+  theme: follow
+  accent: "#10b981"
+  font: sans
+  locale: follow
+  defaultPerformanceMode: auto
+  fontSources:
+    sans:
+      family: ""
+      url: ""
+    serif:
+      family: ""
+      url: ""
+    mono:
+      family: ""
+      url: ""
+  useAvatarAsIcon: false
+  brandingIcons: {}
+rss: true
+analytics:
+  enabled: false
+  backend: ""
+  gaMeasurementId: ""
+  cloudflareToken: ""
+  umamiServerUrl: ""
+  umamiWebsiteId: ""
+  plausibleServerUrl: ""
+  plausibleDomain: ""
+  baiduId: ""
+post:
+  meta:
+    metaUpdated: true
+    metaStats: true
+    metaAiBadge: true
+    showTags: true

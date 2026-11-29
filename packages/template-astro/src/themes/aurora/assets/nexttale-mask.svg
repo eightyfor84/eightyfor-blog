@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" preserveAspectRatio="xMidYMid slice">
+  <g stroke="#ffffff" stroke-linecap="round" fill="none">
+    <line x1="200" y1="-40" x2="89" y2="690" stroke-width="116" opacity="0.52"/>
+    <line x1="223" y1="-40" x2="601" y2="690" stroke-width="108" opacity="0.48"/>
+    <line x1="935" y1="-40" x2="557" y2="690" stroke-width="108" opacity="0.46"/>
+    <line x1="-40" y1="166" x2="1240" y2="66" stroke-width="104" opacity="0.52"/>
+    <line x1="1002" y1="-40" x2="1002" y2="690" stroke-width="116" opacity="0.62"/>
+  </g>
+</svg>

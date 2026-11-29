@@ -1,0 +1,50 @@
+---
+import { withBase } from '../utils/basePath';
+import { defaultSizes, isResponsiveRaster, responsiveSrcset } from '../utils/responsiveImage';
+/**
+ * ChronicleImage — adaptive <img> / <picture> component.
+ *
+ * - External URLs (http/https)      → plain <img>
+ * - Internal raster (jpg|jpeg|png)   → <picture> with AVIF + WebP srcsets
+ *                                      (480w / 960w / 1440w variants)
+ * - Internal GIF                    → <picture> with format switching only
+ * - Internal SVG / other            → plain <img>
+ *
+ * Usage:
+ *   <ChronicleImage src="/data/avatar/avatar.jpg" alt="Me" class="avatar" width="64" height="64" />
+ *   <ChronicleImage src="https://example.com/photo.jpg" alt="External" />
+ */
+const { src, alt = '', class: cls = '', sizes } = Astro.props;
+// Root-relative images follow the deploy base path too (BASE_PATH).
+const imageSrc = withBase(String(src || ''));
+const IS_EXTERNAL = /^https?:\/\//i.test(String(src));
+const IS_RASTER = /\.(jpg|jpeg|png|gif)$/i.test(String(src));
+const IS_RESPONSIVE = !IS_EXTERNAL && isResponsiveRaster(String(src));
+const sizesAttr = String(sizes || defaultSizes((Astro.props as any).width));
+
+// Collect all remaining props to forward to <img>
+const imgProps: Record<string, unknown> = {};
+for (const [k, v] of Object.entries(Astro.props)) {
+  if (k !== 'src' && k !== 'alt' && k !== 'class' && k !== 'sizes') {
+    imgProps[k] = v;
+  }
+}
+---
+
+{
+  IS_RESPONSIVE ? (
+    <picture>
+      <source srcset={responsiveSrcset(imageSrc, 'avif')} type="image/avif" sizes={sizesAttr} />
+      <source srcset={responsiveSrcset(imageSrc, 'webp')} type="image/webp" sizes={sizesAttr} />
+      <img src={imageSrc} alt={alt} class={cls} {...imgProps} />
+    </picture>
+  ) : !IS_EXTERNAL && IS_RASTER ? (
+    <picture>
+      <source srcset={imageSrc.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif')} type="image/avif" />
+      <source srcset={imageSrc.replace(/\.(jpg|jpeg|png|gif)$/i, '.webp')} type="image/webp" />
+      <img src={imageSrc} alt={alt} class={cls} {...imgProps} />
+    </picture>
+  ) : (
+    <img src={imageSrc} alt={alt} class={cls} {...imgProps} />
+  )
+}

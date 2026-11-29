@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:friends",
+  "title": {
+    "en": "Friends",
+    "zh-CN": "友链管理"
+  },
+  "x-lang": "en",
+  "x-version": "2.0.4",
+  "x-migrations": [],
+  "type": "object",
+  "x-nav": {
+    "group": "template",
+    "tabs": {
+      "": {
+        "label": {
+          "en": "Friends",
+          "zh-CN": "友链管理"
+        },
+        "icon": "users",
+        "order": 5
+      }
+    }
+  },
+  "properties": {
+    "cards": {
+      "type": "array",
+      "x-widget": "card-list",
+      "x-card-title-key": "name",
+      "x-card-image-key": "avatar",
+      "x-card-subtitle-key": "intro",
+      "x-order": 2,
+      "items": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "profile": {
+            "type": "string",
+            "x-widget": "profile-picker",
+            "x-order": 0,
+            "title": {
+              "en": "Profile",
+              "zh-CN": "Profile"
+            },
+            "description": {
+              "en": "Identity comes from the selected profile.",
+              "zh-CN": "身份信息来自所选 Profile。"
+            }
+          },
+          "intro": {
+            "type": "string",
+            "maxLength": 200,
+            "x-widget": "textarea",
+            "x-order": 3,
+            "title": {
+              "en": "Intro override",
+              "zh": "简介覆盖"
+            },
+            "description": {
+              "en": "Leave empty to use the profile bio.",
+              "zh-CN": "留空则使用 Profile 简介。"
+            }
+          },
+          "featured": {
+            "type": "boolean",
+            "default": false,
+            "x-widget": "toggle",
+            "x-order": 5,
+            "title": {
+              "en": "Featured",
+              "zh": "精选"
+            },
+            "description": {
+              "en": "Show this card first, regardless of drag order.",
+              "zh-CN": "将该卡片置顶显示，不受拖拽顺序影响。"
+            }
+          },
+          "visible": {
+            "type": "boolean",
+            "default": true,
+            "x-widget": "toggle",
+            "x-order": 6,
+            "title": {
+              "en": "Visible",
+              "zh": "可见"
+            },
+            "description": {
+              "en": "Turn off to hide this card from the friends page.",
+              "zh-CN": "关闭后该卡片不会显示在友链页。"
+            }
+          },
+          "storyPostId": {
+            "type": "string",
+            "x-widget": "post-picker",
+            "x-order": 8,
+            "title": {
+              "en": "Story Post",
+              "zh": "关联文章"
+            }
+          },
+          "name": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 20,
+            "x-advanced": true,
+            "title": {
+              "en": "Legacy name",
+              "zh": "旧名称"
+            }
+          },
+          "avatar": {
+            "type": "string",
+            "x-widget": "image-picker",
+            "x-order": 21,
+            "x-advanced": true,
+            "title": {
+              "en": "Legacy avatar",
+              "zh": "旧头像"
+            }
+          },
+          "link": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 22,
+            "x-advanced": true,
+            "title": {
+              "en": "Legacy home URL",
+              "zh": "旧主页"
+            }
+          }
+        }
+      },
+      "title": {
+        "en": "Friend Cards",
+        "zh-CN": "友链卡片"
+      },
+      "default": []
+    },
+    "friendsGlobalStyle": {
+      "type": "string",
+      "default": "left-sm",
+      "enum": [
+        "left-sm",
+        "left-lg",
+        "top-lg"
+      ],
+      "x-widget": "select",
+      "x-chronicle-class": "card-toggle",
+      "x-preview-type": "card-style",
+      "x-order": 1,
+      "title": {
+        "en": "Card Global Style",
+        "zh-CN": "卡片全局样式"
+      },
+      "x-options": [
+        {
+          "value": "left-sm",
+          "label": {
+            "en": "Left Small",
+            "zh-CN": "左小图"
+          }
+        },
+        {
+          "value": "left-lg",
+          "label": {
+            "en": "Left Large",
+            "zh-CN": "左大图"
+          }
+        },
+        {
+          "value": "top-lg",
+          "label": {
+            "en": "Top Large",
+            "zh-CN": "上大图"
+          }
+        }
+      ],
+      "description": {
+        "en": "Global card layout (stored in plugin config)",
+        "zh-CN": "卡片全局布局（存入插件配置）"
+      }
+    }
+  },
+  "x-groups": {}
+}

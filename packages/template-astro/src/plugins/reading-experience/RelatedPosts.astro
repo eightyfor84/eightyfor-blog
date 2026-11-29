@@ -1,0 +1,59 @@
+---
+import stylesUrl from './styles/related-posts.css?url';
+import { withBase } from '../../utils/basePath';
+import { dataSource } from '../../data';
+import { getPostExtension } from '../../data/extensions';
+import { getTranslation, type Locale } from '../../utils/i18n';
+import { hasCapability } from '../../plugins';
+import { collectionMemberships } from '@chronicle/shared/src/postIndex';
+
+interface Props { post: any; locale: Locale; lang: string }
+const { post, locale, lang } = Astro.props as Props;
+const t = (key: string) => getTranslation(locale, key);
+
+// Collection-based related scoring only when the collections nav capability exists.
+const collectionCapable = hasCapability('getCollections');
+const myCollectionPaths = new Set(
+  collectionMemberships(getPostExtension<any>(post, 'collections'))
+    .map((membership) => String(membership?.path || ''))
+    .filter(Boolean),
+);
+const all = dataSource.getPublishedPosts(locale) as any[];
+const others = all.filter((p: any) => String(p.id) !== String(post.id));
+const myTags = new Set((post.tags || []).map((x: string) => String(x)));
+const scored = others
+  .map((p: any) => {
+    let score = 0;
+    for (const tag of p.tags || []) if (myTags.has(String(tag))) score += 2;
+    const pPaths = collectionMemberships(getPostExtension<any>(p, 'collections'))
+      .map((membership) => String(membership?.path || ''))
+      .filter(Boolean);
+    if (collectionCapable && myCollectionPaths.size > 0 && pPaths.some((path) => myCollectionPaths.has(path))) score += 3;
+    return { p, score };
+  })
+  .sort((a: any, b: any) => b.score - a.score || (String(a.p.date) < String(b.p.date) ? 1 : -1));
+const strong = scored.filter((x: any) => x.score > 0).map((x: any) => x.p);
+const fill = scored.filter((x: any) => x.score === 0).map((x: any) => x.p);
+const related = [...strong, ...fill].slice(0, 3);
+---
+
+<link rel="stylesheet" href={stylesUrl} />
+
+{related.length > 0 && (
+  <section class="related-posts">
+    <h2 class="related-title">{t('postPage.relatedPosts')}</h2>
+    <div class="related-grid">
+      {related.map((p: any) => (
+        <a class="related-card mtl-surface interactive interactive--hl interactive--motion" href={`${withBase(`/${lang}`)}/post/${encodeURIComponent(p.id)}`}>
+          <span class="related-card-title">{p.title}</span>
+          <span class="related-card-date">{new Date(p.date).toLocaleDateString(locale)}</span>
+          {(p.tags || []).length > 0 && (
+            <span class="related-card-tags">{(p.tags || []).slice(0, 3).join(' · ')}</span>
+          )}
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+

@@ -1,0 +1,11 @@
+{
+  "friends": {
+    "title": "友链",
+    "viewStory": "查看故事",
+    "learnMore": "点击了解更多",
+    "empty": "暂未添加友链"
+  },
+  "nav": {
+    "friends": "友链"
+  }
+}

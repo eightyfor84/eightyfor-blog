@@ -1,0 +1,9 @@
+# Chronicle — Site Background (images/videos are auto-discovered from this directory; metadata for rendering)
+mode: cover # Cover mode: cover / contain / fixed
+posX: 50 # Horizontal position (0-100)
+posY: 50 # Vertical position (0-100)
+size: 100 # Size (1-200)
+blur: 0 # Blur (0-100)
+baseColorLight: '' # Light-mode base background color (empty = theme default)
+baseColorDark: '' # Dark-mode base background color (empty = theme default)
+layers: []

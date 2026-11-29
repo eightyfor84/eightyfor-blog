@@ -1,0 +1,15 @@
+# Chronicle — profiles
+# `profiles.site` is the site owner. Author frontmatter `$site$` expands to it.
+# Avatars are auto-discovered from data/avatar/<id>.* when `avatar` is empty.
+
+profiles:
+  site:
+    kind: person
+    name: Chronicle
+    avatar: ''
+    bio: ''
+    loc: ''
+    link: ''
+    accounts: []
+    attributes: {}
+    i18n: {}

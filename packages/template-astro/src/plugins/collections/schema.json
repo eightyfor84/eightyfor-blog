@@ -1,0 +1,289 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:collections",
+  "title": {
+    "en": "Collections",
+    "zh-CN": "合集管理"
+  },
+  "x-lang": "en",
+  "x-version": "2.0.2",
+  "x-migrations": [],
+  "type": "object",
+  "x-chronicle-class": "collection-tree",
+  "x-nav": {
+    "group": "template",
+    "tabs": {
+      "": {
+        "label": {
+          "en": "Collections",
+          "zh-CN": "合集管理"
+        },
+        "icon": "folder-tree",
+        "order": 4
+      }
+    }
+  },
+  "x-groups": {
+    "collectionsTree": {
+      "label": {
+        "en": "Collections",
+        "zh-CN": "合集树"
+      },
+      "order": 1
+    },
+    "postCollectionNav": {
+      "label": {
+        "en": "Collection Navigation",
+        "zh-CN": "合集导航"
+      },
+      "order": 2,
+      "toggle": "enabled"
+    }
+  },
+  "properties": {
+    "collections": {
+      "type": "array",
+      "x-widget": "collection-editor",
+      "x-group": "collectionsTree",
+      "x-order": 1,
+      "title": {
+        "en": "Collections",
+        "zh-CN": "合集"
+      },
+      "description": {
+        "en": "Collection tree (data in collections.yml)",
+        "zh-CN": "合集树（数据存 collections.yml）"
+      },
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "slug"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "x-widget": "input",
+            "x-order": 1,
+            "title": {
+              "en": "Name",
+              "zh": "名称"
+            }
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "minLength": 1,
+            "maxLength": 60,
+            "x-widget": "input",
+            "x-order": 2,
+            "title": {
+              "en": "Slug",
+              "zh": "别名"
+            }
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "x-widget": "textarea",
+            "x-order": 3,
+            "title": {
+              "en": "Description",
+              "zh": "描述"
+            }
+          },
+          "cover": {
+            "type": "string",
+            "x-widget": "image-picker",
+            "x-order": 4,
+            "title": {
+              "en": "Cover",
+              "zh": "封面"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "x-widget": "node-tree",
+            "x-order": 5,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "post",
+                      "x-widget": "hidden"
+                    },
+                    "id": {
+                      "type": "string",
+                      "x-widget": "post-picker"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "group",
+                      "x-widget": "hidden"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "x-widget": "input"
+                    },
+                    "children": {
+                      "type": "array",
+                      "x-widget": "node-tree",
+                      "items": {
+                        "$ref": "#/items/properties/nodes/items"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "title": {
+              "en": "Nodes",
+              "zh": "节点"
+            }
+          },
+          "primary": {
+            "type": "boolean",
+            "default": false,
+            "x-widget": "toggle",
+            "x-order": 6,
+            "title": {
+              "en": "Primary collection",
+              "zh": "主合集"
+            },
+            "description": {
+              "en": "The default collection when a post belongs to several. Only one collection should be primary.",
+              "zh": "文章属于多个合集时的默认合集；全站只应有一个主合集。"
+            }
+          },
+          "completed": {
+            "type": "boolean",
+            "default": false,
+            "x-widget": "toggle",
+            "x-order": 7,
+            "title": {
+              "en": "Completed",
+              "zh": "已完结"
+            },
+            "description": {
+              "en": "The series is finished.",
+              "zh": "这个系列已经完结。"
+            }
+          },
+          "appendMode": {
+            "type": "string",
+            "enum": [
+              "end",
+              "start"
+            ],
+            "default": "end",
+            "x-widget": "select",
+            "x-order": 8,
+            "title": {
+              "en": "Append new posts",
+              "zh": "新文章追加位置"
+            },
+            "description": {
+              "en": "Where the CMS inserts a newly added post.",
+              "zh": "CMS 新增文章时插入到合集的哪个位置。"
+            }
+          },
+          "i18n": {
+            "type": "object",
+            "x-order": 9,
+            "title": {
+              "en": "Localized name and description",
+              "zh": "多语言名称与描述"
+            },
+            "description": {
+              "en": "Per-locale display name/description. The canonical `name` stays the identity for memberships and slugs.",
+              "zh": "按语言覆盖显示名称/描述；`name` 仍是合集归属与 slug 的稳定标识。"
+            },
+            "properties": {
+              "en": {
+                "type": "object",
+                "title": "English",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "title": "Name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "x-widget": "textarea",
+                    "title": "Description"
+                  }
+                }
+              },
+              "zh-CN": {
+                "type": "object",
+                "title": "中文",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "title": "名称"
+                  },
+                  "description": {
+                    "type": "string",
+                    "x-widget": "textarea",
+                    "title": "描述"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "post": {
+      "type": "object",
+      "x-widget": "fieldset",
+      "x-order": 2,
+      "properties": {
+        "collectionNav": {
+          "type": "object",
+          "x-widget": "fieldset",
+          "x-group": "postCollectionNav",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "x-widget": "toggle",
+              "title": {
+                "en": "Enable Collection Navigation",
+                "zh-CN": "启用合集导航"
+              }
+            },
+            "alwaysCollapsed": {
+              "type": "boolean",
+              "default": false,
+              "x-widget": "toggle",
+              "title": {
+                "en": "Always Collapsed",
+                "zh-CN": "始终折叠"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

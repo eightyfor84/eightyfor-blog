@@ -1,0 +1,11 @@
+profiles:
+  site:
+    kind: person
+    name: Chronicle
+    avatar: ""
+    bio: ""
+    loc: ""
+    link: ""
+    accounts: []
+    attributes: {}
+    i18n: {}

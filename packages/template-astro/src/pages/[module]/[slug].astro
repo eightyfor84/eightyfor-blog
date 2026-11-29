@@ -1,0 +1,51 @@
+---
+// Generic root redirect for nested plugin pages:
+// /<module>/<slug> → /<locale>/<module>/<slug>.
+import { getAllPluginNestedPages, passesPluginGate } from '../../plugins';
+import { dataSource } from '../../data';
+
+export const prerender = true;
+
+export function getStaticPaths() {
+  return getAllPluginNestedPages()
+    .filter((page) => passesPluginGate(page.when, { dataSource }))
+    .map((page) => ({ params: { module: page.route, slug: page.slug } }));
+}
+
+const { module, slug } = Astro.params;
+const target = `/${module}/${encodeURIComponent(String(slug ?? ''))}`;
+const zhTarget = `/zh${target}`;
+---
+
+<html lang="en" data-base={import.meta.env.BASE_URL}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>Redirecting…</title>
+    <noscript><meta http-equiv="refresh" content={`0; url=${zhTarget}`} /></noscript>
+  </head>
+  <body>
+    <script define:vars={{ target }}>
+      (function () {
+        var path = String(target || '').replace(/^\/+/, '');
+        var base = String(document.documentElement.dataset.base || '/').replace(/\/+$/, '');
+        var zh = false;
+        try {
+          var pref = localStorage.getItem('locale') || '';
+          if (pref === 'zh-CN' || pref === 'zh') zh = true;
+          else if (pref === 'en') zh = false;
+          else {
+            var m = document.cookie.match(/(?:^|; )locale=([^;]+)/);
+            var cp = m ? m[1] : '';
+            if (cp === 'zh-CN' || cp === 'zh') zh = true;
+            else if (cp === 'en') zh = false;
+            else zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
+          }
+        } catch (e) {
+          zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
+        }
+        window.location.replace(base + (zh ? '/zh/' : '/en/') + path + window.location.search);
+      })();
+    </script>
+  </body>
+</html>
