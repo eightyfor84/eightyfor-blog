@@ -22,6 +22,10 @@ function findBash() {
     process.env['ProgramFiles(x86)'],
     process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs'),
   ].filter(Boolean)
+  // Git may be installed on another drive (D:\Program Files\Git); derive its
+  // root from the actual git executable rather than assuming C:.
+  const gitExec = spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout?.trim()
+  if (gitExec) roots.push(path.resolve(gitExec, '..', '..', '..', '..'))
   for (const base of roots) {
     for (const candidate of [
       path.join(base, 'Git', 'bin', 'bash.exe'),
