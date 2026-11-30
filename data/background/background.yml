@@ -12,7 +12,8 @@ layers:
       scanColor: "#0008"
       speed: 8
       color1: "#00000020"
-      rotation: 180
+      rotation: 0
+      angle: 180
     scan: true
     html: ""
     displayMode: light
@@ -25,7 +26,8 @@ layers:
       scanColor: "#fff8"
       speed: 8
       color1: "#ffffff20"
-      rotation: 180
+      rotation: 0
+      angle: 180
     scan: true
     html: ""
     displayMode: dark
