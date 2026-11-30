@@ -33,7 +33,7 @@
     "branding": {
       "label": {
         "en": "Branding",
-        "zh-CN": "品牌图标"
+        "zh-CN": "品牌资产"
       }
     },
     "typography": {
@@ -198,7 +198,7 @@
           "description": "Optional custom source for sans, serif and mono. Large font files can seriously degrade site performance.",
           "x-description": {
             "en": "Optional custom source for sans, serif and mono. Large font files can seriously degrade site performance.",
-            "zh-CN": "可选的自定义 sans、serif、mono 字体来源。过大的字体文件会严重拖慢网站性能。"
+            "zh-CN": "可选的自定义无衬线体、衬线体、等宽字体来源。过大的字体文件会严重拖慢网站性能。"
           }
         },
         "locale": {
@@ -325,7 +325,7 @@
           },
           "x-description": {
             "en": "Auto: detect device capability. Full: all effects. Reduced: disable blur/glow/heavy animations for lower-end devices.",
-            "zh-CN": "auto=自动检测设备性能, full=全效果, reduced=禁用模糊/光晕等重效果以适配低端设备"
+            "zh-CN": "自动：根据设备性能自动调整特效呈现。全效果：显示所有动画、模糊、光晕等效果。流畅：禁用模糊/光晕等重效果以适配低端设备。"
           }
         },
         "background": {
@@ -368,7 +368,7 @@
           "x-file": "data/background/background.yml",
           "x-title": {
             "en": "Base Color (Light)",
-            "zh-CN": "基础背景色（浅色）"
+            "zh-CN": "底色（浅色）"
           }
         },
         "baseColorDark": {
@@ -384,7 +384,7 @@
           "x-file": "data/background/background.yml",
           "x-title": {
             "en": "Base Color (Dark)",
-            "zh-CN": "基础背景色（深色）"
+            "zh-CN": "底色（深色）"
           }
         },
         "useAvatarAsIcon": {
