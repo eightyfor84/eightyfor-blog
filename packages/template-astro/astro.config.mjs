@@ -333,6 +333,59 @@ export default defineConfig({
       };
     })(),
 
+    // ── Lazy global search overlay ──────────────────────────────
+    // The overlay is ~7 KB on every page even when closed. Extract its markup
+    // once per locale into /search-overlay.<lang>.html and inject it on demand.
+    // The component's existing script, search bootstrap and CSS stay global.
+    (function chronicleLazyGlobalSearch() {
+      return {
+        name: 'chronicle-lazy-global-search',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const fragments = new Map();
+            const loader = `<script type="module" src="${BASE_PATH}search-overlay-loader.js"></script>`;
+            const extractOverlay = (html) => {
+              const start = html.search(/<div\b[^>]*class="[^"]*\bglobal-search-overlay\b[^"]*"[^>]*>/);
+              if (start < 0) return '';
+              let depth = 0;
+              for (let i = start; i < html.length;) {
+                const div = html.indexOf('<div', i);
+                const close = html.indexOf('</div>', i);
+                if (close < 0) return '';
+                if (div >= 0 && div < close) { depth += 1; i = div + 4; continue }
+                depth -= 1;
+                i = close + 6;
+                if (depth === 0) return html.slice(start, i);
+              }
+              return '';
+            };
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readFileSync(abs, 'utf-8');
+                const overlay = extractOverlay(html);
+                if (!overlay) continue;
+                const lang = html.match(/<html\b[^>]*\blang="([^"]+)"/i)?.[1] || 'en';
+                if (!fragments.has(lang)) fragments.set(lang, overlay);
+                html = html.replace(overlay, '');
+                if (!html.includes('search-overlay-loader.js')) {
+                  html = html.replace(/<\/body>/i, `${loader}</body>`);
+                }
+                writeFileSync(abs, html, 'utf-8');
+              }
+            };
+            walk(outDir);
+            for (const [lang, fragment] of fragments) {
+              writeFileSync(join(outDir, `search-overlay.${lang}.html`), fragment, 'utf-8');
+            }
+          },
+        },
+      };
+    })(),
+
     // ── Defer Astro CSS: move component CSS off the critical path ──
     // Astro bundles all component <style> blocks into /_astro/*.css <link> tags
     // in <head>. These are render-blocking by default. This integration

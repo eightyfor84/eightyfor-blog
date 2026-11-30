@@ -206,8 +206,10 @@ const {
     }
   }, true);
 
-  // Consume query handed off by the /search route's head redirect.
+  // Consume query handed off by the /search route's head redirect. The lazy
+  // loader owns this when the overlay markup was stripped from the page.
   try {
+    if (!getOverlay()) throw new Error('overlay not mounted');
     const raw = sessionStorage.getItem('chronicle:search-pending');
     if (raw) {
       sessionStorage.removeItem('chronicle:search-pending');
@@ -218,7 +220,7 @@ const {
         view: detail.view || '',
       });
     }
-  } catch { /* ignore pending state */ }
+  } catch { /* let the lazy loader consume the pending search */ }
 
   // Overlay is transient — close it on soft navigation (no persist).
   document.addEventListener('astro:after-swap', () => {
