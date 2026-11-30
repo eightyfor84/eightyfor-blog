@@ -112,7 +112,7 @@ async function handleClear() {
   const dir = targetDir.value
   const url = props.modelValue
   if (dir && url) {
-    const filePath = url.startsWith('asset://') ? `data/assets/${url.slice(8)}` : url.replace(/^\//, '')
+    const filePath = url.startsWith('asset://') ? `data/assets/${decodeLocalPath(url.slice(8))}` : decodeLocalPath(url.replace(/^\//, ''))
     try {
       const isElec = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
       if (isElec) {
@@ -127,14 +127,22 @@ async function handleClear() {
 
 function openPicker() { isFilePickerOpen.value = true }
 
+/** Decode a URL path once; malformed percent sequences are kept as-is. */
+function decodeLocalPath(value: string): string {
+  try { return decodeURIComponent(value) } catch { return value }
+}
+
 async function handleFilePickerSelect(entry: any) {
   if (!entry) return
   const picked = Array.isArray(entry) ? entry[0] : entry
   let url = picked.uploadedUrl || picked.url
   if (!url) return
 
-  // Resolve asset:// → file path for copy
-  const filePath = url.startsWith('asset://') ? `data/assets/${url.slice(8)}` : url.replace(/^\//, '')
+  // Resolve asset:// → file path for copy. FilePicker encodes Chinese names
+  // (`%E4%B8%AD...`); the server expects the decoded filesystem path.
+  const filePath = url.startsWith('asset://')
+    ? `data/assets/${decodeLocalPath(url.slice(8))}`
+    : decodeLocalPath(url.replace(/^\//, ''))
 
   // Auto-copy to target directory if configured. Normalise the filename even
   // when the selected file already lives in that directory (for example the
@@ -146,14 +154,15 @@ async function handleFilePickerSelect(entry: any) {
     ? `${avatarId.value}${ext}`
     : `avatar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}${ext}`
   const desiredPath = `${dir}/${desiredName}`
-  const currentFile = props.modelValue ? props.modelValue.replace(/^\//, '') : ''
+  const currentFile = props.modelValue ? decodeLocalPath(props.modelValue.replace(/^\//, '')) : ''
   if (dir && !/^https?:\/\//i.test(url) && filePath !== desiredPath) {
     try {
       const isElec = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
       if (isElec) {
         await (window as any).chronicleElectron.copyFile(filePath, desiredPath)
       } else {
-        await fetch('/api/copy-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: filePath, dest: desiredPath, replaceAll: dir !== 'data/avatar', removeSource: filePath === currentFile }) })
+        const response = await fetch('/api/copy-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: filePath, dest: desiredPath, replaceAll: dir !== 'data/avatar', removeSource: filePath === currentFile }) })
+        if (!response.ok) throw new Error(`copy failed: ${response.status}`)
       }
       url = `/${desiredPath}`
     } catch (_) {}
