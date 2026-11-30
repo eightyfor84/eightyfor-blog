@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import './style.css'
+import './styles/utilities.css'
 import './styles/file-browser.css'
 import 'katex/dist/katex.min.css'
 import App from './App.vue'

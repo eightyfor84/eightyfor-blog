@@ -9,7 +9,7 @@
     <!-- 抽屉 — 右侧滑入 -->
     <aside :class="['nc-drawer', { open: visible }]">
       <div class="nc-drawer-header">
-        <h2 class="nc-drawer-title">{{t('notification.drawer.title')}}</h2>
+        <h2 class="nc-drawer-title font-semibold">{{t('notification.drawer.title')}}</h2>
         <button class="nc-btn-clear" @click="clearResolved">
           {{t('notification.drawer.clearAll')}}
         </button>
@@ -170,7 +170,6 @@ body.is-electron .nc-drawer {
 .nc-drawer-title {
   margin: 0;
   font-size: 1.05rem;
-  font-weight: 600;
 }
 .nc-btn-clear {
   padding: 4px 12px;

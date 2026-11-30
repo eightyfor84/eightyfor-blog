@@ -2,7 +2,7 @@
   <div class="slides-pane-content">
     <input
       v-if="title !== undefined && view === 'edit'"
-      class="slides-pane-content__title"
+      class="slides-pane-content__title font-bold"
       :value="title"
       :placeholder="titlePlaceholder"
       @input="$emit('update:title', ($event.target as HTMLInputElement).value)"
@@ -64,7 +64,7 @@ defineExpose({
 
 <style scoped>
 .slides-pane-content { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; overflow: hidden; }
-.slides-pane-content__title { flex: 0 0 auto; width: 100%; box-sizing: border-box; border: none; outline: none; background: transparent; color: var(--comp-text-pri); font: inherit; font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; padding: .35rem 16px .45rem; }
+.slides-pane-content__title { flex: 0 0 auto; width: 100%; box-sizing: border-box; border: none; outline: none; background: transparent; color: var(--comp-text-pri); font: inherit; font-size: 1.45rem; letter-spacing: -.02em; padding: .35rem 16px .45rem; }
 .slides-pane-content__title::placeholder { color: var(--comp-text-sec); opacity: .4; }
 .slides-pane-content > :deep(.slides-body) { flex: 1; min-height: 0; }
 </style>

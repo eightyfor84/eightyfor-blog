@@ -1,0 +1,30 @@
+/* Tailwind-style utility layer for the CMS.
+   Keep these visual-neutral: no colors, shadows or theme-specific type. */
+
+.font-normal {
+  font-weight: 400;
+  font-variation-settings: 'wght' 400;
+}
+.font-medium {
+  font-weight: 500;
+  font-variation-settings: 'wght' 500;
+}
+.font-semibold {
+  font-weight: 600;
+  font-variation-settings: 'wght' 600;
+}
+.font-bold {
+  font-weight: 700;
+  font-variation-settings: 'wght' 700;
+}
+.font-extrabold {
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+}
+
+.min-w-0 { min-width: 0; }
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

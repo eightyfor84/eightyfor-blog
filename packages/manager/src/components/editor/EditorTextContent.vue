@@ -2,7 +2,7 @@
   <div class="text-content" @focusin="$emit('focus')" @focusout="$emit('blur')">
     <input
       v-if="title !== undefined"
-      class="text-content__title"
+      class="text-content__title font-bold"
       :value="title"
       :placeholder="titlePlaceholder"
       @input="$emit('update:title', ($event.target as HTMLInputElement).value)"
@@ -40,6 +40,6 @@ defineExpose({ editorRef, getScrollDom })
 <style scoped>
 .text-content { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; overflow: hidden; }
 .text-content :deep(.cm-editor) { flex: 1; min-height: 0; height: 100%; }
-.text-content__title { flex: 0 0 auto; width: 100%; box-sizing: border-box; border: none; outline: none; background: transparent; color: var(--comp-text-pri); font: inherit; font-size: 1.65rem; font-weight: 700; font-variation-settings: 'wght' 700; letter-spacing: -.02em; padding: .35rem 16px .5rem; }
-.text-content__title::placeholder { color: var(--comp-text-sec); opacity: .4; font-weight: 600; }
+.text-content__title { flex: 0 0 auto; width: 100%; box-sizing: border-box; border: none; outline: none; background: transparent; color: var(--comp-text-pri); font: inherit; font-size: 1.65rem; letter-spacing: -.02em; padding: .35rem 16px .5rem; }
+.text-content__title::placeholder { color: var(--comp-text-sec); opacity: .4; font-weight: 600;  font-variation-settings: 'wght' 600;}
 </style>
