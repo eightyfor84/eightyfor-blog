@@ -47,16 +47,7 @@ const effectiveAlwaysExpanded = alwaysExpanded !== undefined ? alwaysExpanded : 
       data-inline-selector={inlineSelector}
       data-baseline-offset={String(baselineOffset)}
     >
-      <ul>
-        {toc.map((item) => (
-          <li class={`toc-float-item toc-level-${item.level}`} data-toc-id={item.id}>
-            <a href={`#${item.id}`} class="toc-link">
-              <span class="toc-text">{item.text}</span>
-              <span class="toc-line"></span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <ul></ul>
     </nav>
   )}
 </div>
@@ -71,6 +62,34 @@ const effectiveAlwaysExpanded = alwaysExpanded !== undefined ? alwaysExpanded : 
     if (!root) return;
     const nav = root.querySelector('.toc-float') as HTMLElement;
     if (!nav) return;
+
+    // The list is intentionally rendered client-side from the TOC JSON. This
+    // removes a duplicate copy of every heading from the server HTML while the
+    // inline TOC remains available without JavaScript.
+    if (!nav.querySelector('li')) {
+      try {
+        const items = JSON.parse(document.getElementById('chronicle-toc-data')?.textContent || '[]') as Array<{ id: string; text: string; level: number }>;
+        const list = nav.querySelector('ul');
+        if (list) {
+          for (const item of items) {
+            const li = document.createElement('li');
+            li.className = `toc-float-item toc-level-${item.level}`;
+            li.dataset.tocId = item.id;
+            const link = document.createElement('a');
+            link.href = `#${item.id}`;
+            link.className = 'toc-link';
+            const text = document.createElement('span');
+            text.className = 'toc-text';
+            text.textContent = item.text;
+            const line = document.createElement('span');
+            line.className = 'toc-line';
+            link.append(text, line);
+            li.append(link);
+            list.append(li);
+          }
+        }
+      } catch { /* leave the floating TOC hidden if data is unavailable */ }
+    }
 
     if (root.dataset.mountToBody === 'true' && root.parentElement !== document.body) {
       document.body.appendChild(root);

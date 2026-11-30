@@ -16,7 +16,7 @@ import { theme as auroraTheme } from '../themes/aurora/manifest';
 import AuroraThemeInit from '../themes/aurora/components/ThemeInit.astro';
 import AuroraThemeVars from '../themes/aurora/components/ThemeVars.astro';
 import AuroraThemeRuntime from '../themes/aurora/components/ThemeRuntime.astro';
-import chronicleMarkdownCss from '@chronicle/shared/src/styles/chronicle-markdown.css?raw';
+import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
 
 import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveTextureParams, textureMaskSize, textureMaskUrl, type BackgroundLayer } from '@chronicle/shared/src/background'
 import { existsSync, readdirSync } from 'node:fs'
@@ -71,15 +71,11 @@ const isHome = /^\/(en|zh)\/?$/.test(pathname);
 const isPost = pathname.includes('/post/');
 const isAbout = /^\/(en|zh)\/about\/?$/.test(pathname);
 const isBlogs = /\/(en|zh)\/blogs\/?$/.test(pathname);
-// Standalone Markdown pages (/p/<id>/) and legal pages render .chr-md too;
-// inline the markdown stylesheet for them to avoid a late FOUC/CLS.
+// Standalone Markdown pages (/p/<id>/) and legal pages render .chr-md too.
 const isStaticPage = /^\/(en|zh)\/(?:p|legal)\//.test(pathname);
-// chronicle-markdown.css is inlined for post/about pages instead of a
-// render-blocking <link>: a separate request for it gated FCP with huge
-// run-to-run variance (observed arrival 138ms–1063ms → lab FCP 1.7s–5.9s).
-// The built file is only ~21KB raw; inlining removes the request entirely.
-// Order: after criticalPost, so its .chr-md rules keep winning the cascade
-// (same as the old link-after-inline-style behavior).
+// The full Markdown stylesheet is fetched asynchronously for content pages.
+// The inline critical post shell keeps the article geometry stable until it
+// arrives; this trades repeated HTML for a cacheable CSS request.
 const criticalTokens = themeCss(themeManifest.tokens);
 
 // 级联层序（低 → 高）：chr-global（base 手写镜像 + global 异步本体，同名合并）< chr-component（组件默认）
@@ -96,7 +92,6 @@ const criticalCSS = [
   criticalBaseCss ? `@layer chr-global{${criticalBaseCss}}` : '',
   isHome    ? themeCss(themeManifest.critical.home)    : '',
   (isPost || isStaticPage || isAbout) ? themeCss(themeManifest.critical.post) : '',
-  (isPost || isAbout || isStaticPage) ? chronicleMarkdownCss : '',
   isBlogs   ? themeCss(themeManifest.critical.blogs)   : '',
   isAbout   ? themeCss(themeManifest.critical.about)    : '',
   // Footer layout is part of first paint: without it the footer starts in the
@@ -645,6 +640,22 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <!-- Critical CSS skeleton (geometry + colours — tokens are inline above) -->
     <style is:inline set:html={criticalCSS}></style>
+
+    {/* Full Markdown typography is below the fold on content pages. Load it
+        async and keep the inline critical post shell above for first paint. */}
+    {(isPost || isAbout || isStaticPage) && (
+      <>
+        <link
+          rel="stylesheet"
+          href={chronicleMarkdownCssUrl}
+          media="print"
+          onload="this.media='all'"
+        />
+        <noscript>
+          <link rel="stylesheet" href={chronicleMarkdownCssUrl} />
+        </noscript>
+      </>
+    )}
 
     <!-- 主题异步样式（global/utilities）：独立 <link>，defer-css 集成改写为异步加载 -->
     {globalCssUrl ? <link rel="stylesheet" href={globalCssUrl} /> : null}
