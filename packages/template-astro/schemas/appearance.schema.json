@@ -395,14 +395,14 @@
           "x-group": "branding",
           "x-order": 2,
           "title": "Use Avatar as Icon",
-          "description": "When data/branding/ has no icon files, use the site profile avatar (data/avatar/site.*) as the favicon and app icon.",
+          "description": "When data/branding/ has no icon files, use the site profile avatar (data/avatar/site.*); if no site avatar exists, use the first image in data/avatar/ as the favicon and app icon.",
           "x-title": {
             "en": "Use Avatar as Icon",
             "zh-CN": "用头像作为站点图标"
           },
           "x-description": {
-            "en": "When data/branding/ has no icon files, use the site profile avatar (data/avatar/site.*) as the favicon and app icon.",
-            "zh-CN": "当 data/branding/ 下没有图标文件时，使用站主头像（data/avatar/site.*）作为 favicon 与应用图标。"
+            "en": "When data/branding/ has no icon files, use the site profile avatar (data/avatar/site.*); if no site avatar exists, use the first image in data/avatar/ as the favicon and app icon.",
+            "zh-CN": "当 data/branding/ 下没有图标文件时，优先使用站主头像（data/avatar/site.*）；如果没有 site 头像，则使用 data/avatar/ 里的第一张图片作为 favicon 与应用图标。"
           }
         },
         "brandingIcons": {
