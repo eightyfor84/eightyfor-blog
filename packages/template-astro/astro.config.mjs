@@ -128,10 +128,11 @@ function resolveBrandIcons() {
   try {
     const files = readdirSync(avatarDir)
       .filter((file) => /\.(svg|png|jpe?g|webp|avif|gif)$/i.test(file) && !file.startsWith('.'));
-    // The site profile avatar is data/avatar/site.<ext>. Never pick an
-    // arbitrary avatar.* file: other profiles can live in the same directory.
+    // Prefer the site profile avatar (data/avatar/site.*); if it does not
+    // exist, fall back to the first image for older single-avatar sites.
     const siteAvatar = files.find((file) => parse(file).name === 'site');
-    if (siteAvatar) avatar = `/data/avatar/${siteAvatar}`;
+    const chosen = siteAvatar || files[0];
+    if (chosen) avatar = `/data/avatar/${chosen}`;
   } catch { /* no avatar directory */ }
 
   const useAvatar = (siteConfig.appearance?.useAvatarAsIcon === true || siteConfig.useAvatarAsIcon === true) && Boolean(avatar);

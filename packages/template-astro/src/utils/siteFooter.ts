@@ -48,12 +48,28 @@ export function buildSiteFooterLinks({
   locale,
   t,
 }: FooterLinkSource): FooterLink[] {
+  // RSS is enabled independently of custom footer links and always leads the
+  // bottom bar.
+  const rssLink: FooterLink | null = featureFlags?.rss !== false
+    ? {
+        label: t('home.rssSubscribe'),
+        href: withBase('/rss.xml'),
+        attrs: {
+          rel: 'alternate nofollow',
+          type: 'application/rss+xml',
+          target: '_blank',
+          title: t('home.rssSubscribe'),
+        },
+      }
+    : null;
+
   // 4.x: footer links are fully user-defined. Invalid targets are skipped
   // rather than emitting a dead link.
   if (footerLinks) {
     const pagesById = new Map(pages.map((page) => [page.id, page]));
     const postIds = new Set(posts.map((post) => post.id));
     const links: FooterLink[] = [];
+    if (rssLink) links.push(rssLink);
     for (const link of footerLinks) {
       const localized = link.labels && typeof link.labels === 'object'
         ? link.labels[locale] || link.labels[locale === 'zh-CN' ? 'zh' : locale]
@@ -63,6 +79,7 @@ export function buildSiteFooterLinks({
       if (!label || !value) continue;
       if (link.target === 'external') {
         if (!/^(https?:\/\/|mailto:)/i.test(value)) continue;
+        if (rssLink && value === rssLink.href) continue;
         links.push({
           label,
           href: value,
@@ -90,18 +107,7 @@ export function buildSiteFooterLinks({
   const aboutPage = pages.find((page) => page.id === 'about');
   const privacyPage = pages.find((page) => page.id === 'privacy');
   return [
-    ...(featureFlags?.rss !== false
-      ? [{
-          label: t('home.rssSubscribe'),
-          href: withBase('/rss.xml'),
-          attrs: {
-            rel: 'alternate nofollow',
-            type: 'application/rss+xml',
-            target: '_blank',
-            title: t('home.rssSubscribe'),
-          },
-        }]
-      : []),
+    ...(rssLink ? [rssLink] : []),
     ...(aboutPage
       ? [{ label: t('nav.about'), href: buildLocalizedPath(locale, '/p/about'), attrs: {} }]
       : []),
