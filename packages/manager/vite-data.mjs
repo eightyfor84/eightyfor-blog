@@ -474,14 +474,34 @@ export default function chronicleData() {
             if (!existsSync(srcAbs)) return notFound(res, 'Source not found')
             const destDir = dirname(destAbs)
             ensureDir(destDir)
-            // Replace existing images in dest dir
-            const stem = basename(destAbs, extname(destAbs))
+            // Replace other images in dest dir, but never delete the source
+            // before it has been copied: selecting data/avatar/avatar.png must
+            // be able to rename it to data/avatar/<profile-slug>.png.
+            // `replaceAll: false` (avatars) only replaces the same slug, so
+            // selecting an avatar does not delete other profiles' avatars.
+            const samePath = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase()
+            const replaceAll = body?.replaceAll !== false
+            const destStem = basename(destAbs, extname(destAbs))
             try {
               for (const e of readdirSync(destDir, { withFileTypes: true })) {
-                if (e.isFile() && IMG_EXTS.has(extname(e.name).toLowerCase())) unlinkSync(join(destDir, e.name))
+                const abs = join(destDir, e.name)
+                if (!e.isFile() || !IMG_EXTS.has(extname(e.name).toLowerCase())) continue
+                if (samePath(abs, srcAbs) || samePath(abs, destAbs)) continue
+                if (!replaceAll && basename(e.name, extname(e.name)) !== destStem) continue
+                unlinkSync(abs)
               }
             } catch (_) {}
-            copyFileSync(srcAbs, destAbs)
+            if (!samePath(srcAbs, destAbs)) {
+              copyFileSync(srcAbs, destAbs)
+              // Same-slug extension change (site.png → site.jpg), or the source
+              // is the profile's current file: drop the old one. A differently
+              // named source may belong to another profile — keep it.
+              if (samePath(dirname(srcAbs), destDir) &&
+                  (body?.removeSource === true ||
+                   basename(srcAbs, extname(srcAbs)) === destStem)) {
+                unlinkSync(srcAbs)
+              }
+            }
             return ok(res, { success: true, url: `/${destRel}` })
           }
 

@@ -129,21 +129,26 @@ async function handleFilePickerSelect(entry: any) {
   // Resolve asset:// → file path for copy
   const filePath = url.startsWith('asset://') ? `data/assets/${url.slice(8)}` : url.replace(/^\//, '')
 
-  // Auto-copy to target directory if configured
+  // Auto-copy to target directory if configured. Normalise the filename even
+  // when the selected file already lives in that directory (for example the
+  // legacy data/avatar/avatar.png): the avatar must be named after the profile
+  // slug, not keep the uploaded source name.
   const dir = targetDir.value
-  if (dir && !url.startsWith(`/${dir}/`)) {
-    const ext = (url.match(/\.\w+$/)?.[0]) || '.jpg'
-    const dest = avatarId.value
-      ? `${dir}/${avatarId.value}${ext}`
-      : `${dir}/avatar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}${ext}`
+  const ext = (url.match(/\.\w+$/)?.[0]) || '.jpg'
+  const desiredName = avatarId.value
+    ? `${avatarId.value}${ext}`
+    : `avatar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}${ext}`
+  const desiredPath = `${dir}/${desiredName}`
+  const currentFile = props.modelValue ? props.modelValue.replace(/^\//, '') : ''
+  if (dir && !/^https?:\/\//i.test(url) && filePath !== desiredPath) {
     try {
       const isElec = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
       if (isElec) {
-        await (window as any).chronicleElectron.copyFile(filePath, dest)
+        await (window as any).chronicleElectron.copyFile(filePath, desiredPath)
       } else {
-        await fetch('/api/copy-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: filePath, dest }) })
+        await fetch('/api/copy-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: filePath, dest: desiredPath, replaceAll: dir !== 'data/avatar', removeSource: filePath === currentFile }) })
       }
-      url = `/${dest}`
+      url = `/${desiredPath}`
     } catch (_) {}
   }
 
