@@ -354,7 +354,7 @@ export default defineConfig({
             const fragments = new Map();
             const loader = `<script type="module" src="${BASE_PATH}search-overlay-loader.js"></script>`;
             const extractOverlay = (html) => {
-              const start = html.search(/<div\b[^>]*class="[^"]*\bglobal-search-overlay\b[^"]*"[^>]*>/);
+              const start = html.search(/<div\b[^>]*\bdata-global-search-overlay\b[^>]*>/);
               if (start < 0) return '';
               let depth = 0;
               for (let i = start; i < html.length;) {

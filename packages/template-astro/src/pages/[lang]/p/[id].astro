@@ -32,7 +32,7 @@ const alternates = [...new Set([page?.lang, page?.sourceLang, ...(page?.translat
 
 <Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }}>
   {page?.type === 'html' ? (
-    <main class="custom-page">
+    <div class="custom-page">
       <article class="custom-page__article">
         {page?.compiledHtml ? (
           <div class="custom-page__html" set:html={page.compiledHtml} />
@@ -40,7 +40,7 @@ const alternates = [...new Set([page?.lang, page?.sourceLang, ...(page?.translat
           <p class="custom-page__empty">{locale === 'zh-CN' ? '暂无内容。' : 'Nothing here yet.'}</p>
         )}
       </article>
-    </main>
+    </div>
   ) : (
     <MarkdownPageArticle
       title={pageTitle}

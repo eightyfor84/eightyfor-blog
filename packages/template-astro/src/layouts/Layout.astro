@@ -752,10 +752,10 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     <div id="app">
       <NavHeader currentPath={Astro.url.pathname} locale={locale} articleTitle={navTitle} articleBackHref={navBackHref} articleBackLabel={navBackLabel} featureFlags={featureFlags} defaultPerformanceMode={defaultPerformanceMode} siteName={siteTitle} />
 
-      <div class={`main-content ${scrollable === false ? 'unscrollable' : ''}`}>
+      <main class={`main-content ${scrollable === false ? 'unscrollable' : ''}`}>
         <slot />
         {showSiteFooter ? <SiteFooter locale={locale} settings={settings} featureFlags={featureFlags} t={t} /> : null}
-      </div>
+      </main>
       {/* 顶部渐隐：独立覆盖层。不要把 mask 加回 .main-content，也不要给它加
           transition:animate（会生成 view-transition-name）——两者都会建立
           backdrop root，让内部所有 backdrop-filter 只能采样容器自身。 */}
@@ -764,6 +764,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <FilePreviewModal />
 
+    {OverlaySlot ? <div class="global-search-overlay" data-search-loading-mask hidden aria-hidden="true"><div class="global-search-backdrop" data-global-search-backdrop></div></div> : null}
     {OverlaySlot ? <OverlaySlot locale={locale} routePrefix={routePrefix} t={t} searchSuggestionsEnabled={featureFlags.searchSuggestions !== false} fullTextSearchEnabled={featureFlags.fullTextSearch === true} /> : null}
 
 

@@ -21,7 +21,6 @@ const {
 ---
 
 <div class="global-search-overlay" data-global-search-overlay hidden>
-  <div class="global-search-backdrop" data-global-search-backdrop></div>
   <div class="global-search-panel" data-global-search-panel role="dialog" aria-modal="true" aria-label={t("nav.search")}>
     <SearchExperience
       mode="overlay"
@@ -136,6 +135,10 @@ const {
 
   document.addEventListener('chronicle:open-search', (event) => {
     open((event as CustomEvent).detail || {});
+  });
+
+  document.addEventListener('chronicle:close-search', () => {
+    close();
   });
 
   function searchRouteParams(anchor: HTMLAnchorElement): Record<string, string> | null {
