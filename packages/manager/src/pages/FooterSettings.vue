@@ -65,6 +65,31 @@
             <input v-model="draftLink.newTab" type="checkbox" />
             <span>{{ $t('footer.newTab') }}</span>
           </label>
+
+          <div class="footer-i18n">
+            <div class="footer-i18n__head">
+              <span>{{ $t('footer.translations') }}</span>
+              <div class="footer-i18n__add">
+                <LanguageSelect
+                  v-model="translationToAdd"
+                  :options="languageOptions"
+                  :placeholder="$t('footer.chooseLanguage')"
+                />
+                <button type="button" class="chr-fb-btn narrow" :title="$t('footer.addTranslation')" :disabled="!translationToAdd" @click="addTranslation">
+                  <span class="icon-svg" v-html="Icons.plus" />
+                </button>
+              </div>
+            </div>
+            <p class="footer-i18n__hint">{{ $t('footer.translationsHint') }}</p>
+            <div v-if="!translationLocales.length" class="footer-i18n__empty">{{ $t('footer.noTranslations') }}</div>
+            <div v-for="locale in translationLocales" :key="locale" class="footer-i18n__row">
+              <strong>{{ languageLabel(locale) }}</strong>
+              <input v-model="draftLink.labels[locale]" :placeholder="$t('footer.translationPlaceholder')" />
+              <button type="button" class="chr-fb-btn narrow" :title="$t('footer.removeTranslation')" @click="removeTranslation(locale)">
+                <span class="icon-svg" v-html="Icons.trash" />
+              </button>
+            </div>
+          </div>
         </div>
         <template #footer>
           <button type="button" class="chr-fb-btn" @click="draftLink = null">{{ $t('footer.cancel') }}</button>
@@ -82,6 +107,9 @@ import { readDir, readText } from '../data/dataAccess'
 import CardListEditor from '../components/ui/CardListEditor.vue'
 import ModalShell from '../components/modals/ModalShell.vue'
 import PostIdPicker from '../components/PostIdPicker.vue'
+import LanguageSelect from '../components/ui/LanguageSelect.vue'
+import { getLanguageLabel, getLanguageOptions } from '../data/languages'
+import { Icons } from '../utils/icons'
 
 defineOptions({ inheritAttrs: false })
 
@@ -94,6 +122,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: FooterLink[]] }>()
 interface FooterLink {
   _localId?: string
   label: string
+  labels: Record<string, string>
   target: 'external' | 'page' | 'post'
   value: string
   newTab: boolean
@@ -107,6 +136,21 @@ const loading = ref(true)
 const error = ref('')
 const draftLink = ref<FooterLink | null>(null)
 const editingIndex = ref<number | null>(null)
+const translationToAdd = ref('')
+const languageOptions = getLanguageOptions()
+
+const translationLocales = computed(() => Object.keys(draftLink.value?.labels || {}).sort())
+function languageLabel(locale: string) { return getLanguageLabel(locale) }
+function addTranslation() {
+  const locale = translationToAdd.value
+  if (!draftLink.value || !locale) return
+  if (!(locale in draftLink.value.labels)) draftLink.value.labels[locale] = ''
+  translationToAdd.value = ''
+}
+function removeTranslation(locale: string) {
+  if (!draftLink.value) return
+  delete draftLink.value.labels[locale]
+}
 
 const footerTypes = computed(() => [
   { value: 'external', label: t('footer.external') },
@@ -118,10 +162,20 @@ function syncLinks(value: FooterLink[] | undefined) {
   links.value = (Array.isArray(value) ? value : []).map((link, index) => ({
     _localId: link._localId || `f_${index}_${Math.random().toString(36).slice(2, 7)}`,
     label: String(link.label || ''),
+    labels: normalizeLabels(link.labels),
     target: link.target === 'page' || link.target === 'post' ? link.target : 'external',
     value: String(link.value || ''),
     newTab: link.newTab !== false,
   }))
+}
+
+function normalizeLabels(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([locale, label]) => locale && typeof label === 'string' && label.trim())
+      .map(([locale, label]) => [locale, String(label).trim()]),
+  )
 }
 
 watch(() => props.modelValue, syncLinks, { immediate: true, deep: true })
@@ -139,13 +193,17 @@ function targetLabel(target: FooterLink['target']) {
 }
 
 function emitUpdate() {
-  emit('update:modelValue', links.value.map(({ _localId, ...link }) => ({ ...link })))
+  emit('update:modelValue', links.value.map(({ _localId, labels, ...link }) => {
+    const clean = normalizeLabels(labels)
+    return { ...link, ...(Object.keys(clean).length ? { labels: clean } : {}) }
+  }))
 }
 
 function newLink(): FooterLink {
   return {
     _localId: `f_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     label: '',
+    labels: {},
     target: 'external',
     value: '',
     newTab: true,
@@ -162,7 +220,7 @@ function openEdit(index: number) {
   const link = links.value[index]
   if (!link) return
   editingIndex.value = index
-  draftLink.value = { ...link }
+  draftLink.value = { ...link, labels: { ...link.labels } }
 }
 
 function applyDraft() {
@@ -243,6 +301,15 @@ onMounted(async () => {
 .field input, .field select { font-size: .9rem; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .6rem .75rem; }
 .target-chip { display: inline-flex; align-items: center; min-height: 2rem; color: var(--comp-text-pri); font-weight: 500; }
 .check { display: inline-flex; align-items: center; gap: .45rem; }
+.footer-i18n { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); }
+.footer-i18n__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.footer-i18n__head > span { font-size: .8rem; color: var(--comp-text-sec); }
+.footer-i18n__add { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.footer-i18n__add :deep(.language-select) { min-width: 9rem; }
+.footer-i18n__hint, .footer-i18n__empty { margin: 0; color: var(--comp-text-sec); font-size: .78rem; }
+.footer-i18n__row { display: grid; grid-template-columns: minmax(6rem, auto) 1fr auto; align-items: center; gap: .5rem; }
+.footer-i18n__row strong { font-size: .8rem; font-weight: 500; color: var(--comp-text-sec); }
+.footer-i18n__row input { font-size: .9rem; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .55rem .7rem; }
 .error { margin: 0; color: var(--status-error); font-size: .85rem; }
 .empty { color: var(--comp-text-sec); }
 .footer-modal-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,.5); }

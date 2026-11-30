@@ -1128,6 +1128,13 @@
     "empty": "还没有底栏链接。",
     "newLink": "新建链接",
     "editLink": "编辑链接",
+    "translations": "名称翻译",
+    "chooseLanguage": "选择语言",
+    "addTranslation": "添加翻译",
+    "translationsHint": "可选的其他语言名称；某个语言没有翻译时使用基础名称。",
+    "noTranslations": "还没有翻译名称。",
+    "translationPlaceholder": "翻译后的名称",
+    "removeTranslation": "删除翻译",
     "save": "保存",
     "cancel": "取消"
   },
