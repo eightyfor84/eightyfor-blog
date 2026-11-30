@@ -11,12 +11,42 @@ homepage:
   recentUpdates:
     aggregateDays: 3
     staleDays: 30
+  cardColumns:
+    - width: 250
+      cards:
+        - type: intro
+        - type: recent
+    - width: 150
+      cards:
+        - type: author
+        - type: taxonomy
+        - type: activity
+  cardFlowMaxWidth: 1200
+  footer:
+    links:
+      - label: Github
+        target: external
+        value: https://github.com/vanvanhasnophi
+        newTab: true
+      - label: Bilibili
+        target: external
+        value: https://space.bilibili.com/441276248
+        newTab: true
+      - label: Email
+        target: external
+        value: mailto:j13811593@163.com
+        newTab: true
+      - label: About
+        target: page
+        value: about
+        newTab: true
 appearance:
   theme: follow
   accent: "#ffd700"
   font: sans
   locale: follow
   defaultPerformanceMode: auto
+  useAvatarAsIcon: true
 rss: true
 analytics:
   enabled: false

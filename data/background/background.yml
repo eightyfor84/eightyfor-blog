@@ -2,3 +2,30 @@
 # 纯色背景：深色黑 / 浅色白（无图片、无视频）
 baseColorLight: "#ffffff"
 baseColorDark: "#000000"
+layers:
+  - type: html
+    htmlType: texture
+    preset: aurora
+    texture: dots
+    params:
+      density: 25
+      scanColor: "#0008"
+      speed: 8
+      color1: "#00000020"
+      rotation: 180
+    scan: true
+    html: ""
+    displayMode: light
+  - type: html
+    htmlType: texture
+    preset: aurora
+    texture: dots
+    params:
+      density: 25
+      scanColor: "#fff8"
+      speed: 8
+      color1: "#ffffff20"
+      rotation: 180
+    scan: true
+    html: ""
+    displayMode: dark
