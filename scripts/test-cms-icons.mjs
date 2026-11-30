@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SITE = path.join(ROOT, 'data/site.yml')
 const AVATAR_DIR = path.join(ROOT, 'data/avatar')
 const BRANDING_DIR = path.join(ROOT, 'data/branding')
-const AVATAR_NAME = 'cms-icon-test.png'
+const AVATAR_NAME = 'site.png'
 const AVATAR = path.join(AVATAR_DIR, AVATAR_NAME)
 const DIST = path.join(ROOT, 'dist-cms-test')
 const PNG_SOURCE = path.join(ROOT, 'packages/template-astro/public/favicon-192.png')
@@ -220,7 +220,7 @@ async function main() {
     console.log('\n3) build and check what lands in dist')
     build()
     const avatarDist = fs.existsSync(path.join(DIST, 'data/avatar')) ? fs.readdirSync(path.join(DIST, 'data/avatar')) : []
-    assert(avatarDist.some((file) => file.startsWith('cms-icon-test')), `avatar copied to dist (${avatarDist.join(', ')})`)
+    assert(avatarDist.some((file) => file.startsWith('site')), `avatar copied to dist (${avatarDist.join(', ')})`)
     assert(headIcon() === `/data/avatar/${AVATAR_NAME}`, `<head> icon points at the avatar (${headIcon()})`)
     assert(manifestIcons().includes(`data/avatar/${AVATAR_NAME}`), `manifest points at the avatar (${manifestIcons().join(', ')})`)
 

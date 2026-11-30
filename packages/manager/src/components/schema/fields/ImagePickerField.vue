@@ -23,7 +23,7 @@
       </button>
     </div>
     <div v-if="modelValue" class="image-preview" style="margin-top:.5rem;">
-      <img :src="displayUrl" alt="preview" style="max-width:200px; max-height:150px; border-radius:8px;" />
+      <img :key="displayUrl" :src="displayUrl" alt="preview" style="max-width:200px; max-height:150px; border-radius:8px;" />
     </div>
   </div>
 
@@ -65,11 +65,18 @@ const props = defineProps<{
 const isPickerOnly = computed(() => !!(props.schema?.['x-picker-only']))
 const targetDir = computed(() => (props.schema as any)?.['x-target-dir'] || '')
 const avatarId = computed(() => String((props.schema as any)?.['x-avatar-id'] || ''))
+// The avatar path stays stable (`data/avatar/site.png`) while its bytes change.
+// A version query on the preview URL only (never in the stored model) forces
+// the browser to reload the image immediately after a copy.
+const previewVersion = ref('')
 // Resolve asset:// for browser display
 const displayUrl = computed(() => {
-  const url = props.modelValue
+  let url = props.modelValue
   if (!url) return ''
-  if (url.startsWith('asset://')) return '/data/assets/' + url.slice(8)
+  if (url.startsWith('asset://')) url = '/data/assets/' + url.slice(8)
+  if (previewVersion.value && !/^https?:\/\//i.test(url)) {
+    url += `${url.includes('?') ? '&' : '?'}v=${previewVersion.value}`
+  }
   return url
 })
 
@@ -153,6 +160,7 @@ async function handleFilePickerSelect(entry: any) {
   }
 
   emit('update:modelValue', url)
+  previewVersion.value = Date.now().toString(36)
   isFilePickerOpen.value = false
 }
 
