@@ -52,7 +52,7 @@
     "migrate:plugins": "node scripts/migrate-plugin-configs.mjs",
     "migrate:v4": "node packages/gen/bin/cli.mjs migrate --dataDir data",
     "translation:hash": "node scripts/translation-hash.mjs",
-    "update": "bash scripts/update-app.sh",
+    "update": "node scripts/update-app.mjs",
     "dev:cms": "npm run dev --workspace=@chronicle/manager",
     "dev:astro": "npm run dev --workspace=@chronicle/template-astro",
     "build:astro": "node packages/gen/bin/cli.mjs build --dataDir data --codeDir packages/template-astro --targetDir dist",
