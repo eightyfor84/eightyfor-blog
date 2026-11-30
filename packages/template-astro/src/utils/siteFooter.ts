@@ -11,6 +11,8 @@ export type FooterLinkTarget = 'external' | 'page' | 'post';
 
 export interface FooterLinkConfig {
   label: string;
+  /** Optional localized labels keyed by content locale (en, zh-CN, ...). */
+  labels?: Record<string, string>;
   target: FooterLinkTarget;
   /** External URL, page id or post id, depending on `target`. */
   value: string;
@@ -53,7 +55,10 @@ export function buildSiteFooterLinks({
     const postIds = new Set(posts.map((post) => post.id));
     const links: FooterLink[] = [];
     for (const link of footerLinks) {
-      const label = String(link.label || '').trim();
+      const localized = link.labels && typeof link.labels === 'object'
+        ? link.labels[locale] || link.labels[locale === 'zh-CN' ? 'zh' : locale]
+        : '';
+      const label = String(localized || link.label || '').trim();
       const value = String(link.value || '').trim();
       if (!label || !value) continue;
       if (link.target === 'external') {

@@ -1123,6 +1123,13 @@
     "empty": "No footer links yet.",
     "newLink": "New link",
     "editLink": "Edit link",
+    "translations": "Label translations",
+    "chooseLanguage": "Choose language",
+    "addTranslation": "Add translation",
+    "translationsHint": "Optional labels for other languages. The base label is used when a language has no translation.",
+    "noTranslations": "No translated labels yet.",
+    "translationPlaceholder": "Translated label",
+    "removeTranslation": "Remove translation",
     "save": "Save",
     "cancel": "Cancel"
   },

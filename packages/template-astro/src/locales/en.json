@@ -89,6 +89,8 @@
     "rssSubscribe": "RSS",
     "email": "Email",
     "footerCopyright": "© {year} {siteTitle} · All rights reserved · <备案号>",
+    "allRightsReserved": "All rights reserved",
+    "icpLabel": "ICP: ",
     "browseBlogs": "Browse blogs",
     "browseBlogsDescription": "Track the latest writing by timeline.",
     "topicSearch": "Topic search",

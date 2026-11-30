@@ -734,12 +734,22 @@ function readPageEntries(): PageEntry[] {
 export function getFooterLinks(): FooterLinkConfig[] | null {
     const normalize = (links: unknown[]): FooterLinkConfig[] => links
         .filter((link): link is Record<string, unknown> => !!link && typeof link === 'object')
-        .map((link) => ({
-            label: String(link.label ?? '').trim(),
-            target: (link.target === 'page' || link.target === 'post' ? link.target : 'external') as FooterLinkConfig['target'],
-            value: String(link.value ?? '').trim(),
-            ...(link.newTab === false ? { newTab: false } : {}),
-        }))
+        .map((link) => {
+            const labels = link.labels && typeof link.labels === 'object' && !Array.isArray(link.labels)
+                ? Object.fromEntries(
+                    Object.entries(link.labels as Record<string, unknown>)
+                        .filter(([locale, label]) => locale && typeof label === 'string' && label.trim())
+                        .map(([locale, label]) => [locale, String(label).trim()]),
+                )
+                : undefined;
+            return {
+                label: String(link.label ?? '').trim(),
+                ...(labels && Object.keys(labels).length ? { labels } : {}),
+                target: (link.target === 'page' || link.target === 'post' ? link.target : 'external') as FooterLinkConfig['target'],
+                value: String(link.value ?? '').trim(),
+                ...(link.newTab === false ? { newTab: false } : {}),
+            };
+        })
         .filter((link) => link.label && link.value);
 
     try {

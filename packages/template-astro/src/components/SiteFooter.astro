@@ -49,10 +49,10 @@ const version = typeof __VERSION__ !== 'undefined' ? __VERSION__ : '';
       ))}
     </nav>
     <div class="site-footer__meta">
-      <span>© {year} {siteTitle} · All rights reserved{version ? ` · Powered by Chronicle v${version}` : ''}</span>
+      <span>© {year} {siteTitle} · {t('home.allRightsReserved')}{version ? ` · Powered by Chronicle v${version}` : ''}</span>
       {icpNumber ? (
         <span class="site-footer__icp">
-          {locale === 'zh-CN' ? '备案号：' : 'ICP: '}<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{icpNumber}</a>
+          {t('home.icpLabel')}<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{icpNumber}</a>
         </span>
       ) : null}
     </div>

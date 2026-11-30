@@ -89,6 +89,8 @@
     "rssSubscribe": "RSS 订阅",
     "email": "邮箱",
     "footerCopyright": "© {year} {siteTitle} · All rights reserved · <备案号>",
+    "allRightsReserved": "保留所有权利",
+    "icpLabel": "备案号：",
     "browseBlogs": "浏览博客",
     "browseBlogsDescription": "按时间追踪最新内容。",
     "topicSearch": "主题搜索",
