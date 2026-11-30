@@ -20,6 +20,12 @@ Content is YAML + Markdown on the filesystem. [Astro](https://astro.build) SSG �
   <img src=".github/assets/demo-mobile.png" alt="Chronicle mobile" width="20%">
 </p>
 
+<p align="center">
+  <a href="https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fchr.eightyfor.top%2Fen%2F" target="_blank" rel="noopener">
+    <img src=".github/assets/pagespeed.png" alt="PageSpeed Insights: 100 Performance, Accessibility, Best Practices and SEO" width="70%">
+  </a>
+</p>
+
 - **Static by default** — every page pre-rendered at build time. Fast, SEO-friendly, low client-side JS required for reading.
 - **Markdown + frontmatter** — write posts in Markdown with YAML metadata. Familiar workflow, clean git diffs.
 - **Dark / light theme** — color system derived from 3 foundation tokens. Toggle via UI or follow system preference.
