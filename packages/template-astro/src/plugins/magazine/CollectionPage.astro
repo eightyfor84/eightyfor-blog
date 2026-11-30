@@ -98,7 +98,7 @@ const hasCovers = entries.some((entry) => Boolean(entry.cover));
                 </div>
                 <div class="collection-card-content">
                   <div class="collection-card-heading">
-                    <h3 class="collection-card-title">{entry.name}</h3>
+                    <h3 class="collection-card-title font-semibold">{entry.name}</h3>
                     <span class="collection-card-meta">
                       {t(entry.posts === 1 ? 'collection.postsCountOne' : 'collection.postsCount').replace('{count}', String(entry.posts))}
                     </span>

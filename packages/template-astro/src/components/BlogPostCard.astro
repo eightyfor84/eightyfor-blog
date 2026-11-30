@@ -73,7 +73,7 @@ const tagLabel = (tag: unknown) =>
     {featured ? (
       <div class="featured-card-layout">
         <div class="featured-card-date">{dateText}</div>
-        <h3 class="card-post-title">{typeBadge && <span class="type-badge" title={typeBadge.label} set:html={typeBadge.icon || typeBadge.label} />}{post.title}</h3>
+        <h3 class="card-post-title font-bold">{typeBadge && <span class="type-badge" title={typeBadge.label} set:html={typeBadge.icon || typeBadge.label} />}{post.title}</h3>
         {tags.length || post.featured === true ? (
           <div class="post-tags">
             {post.featured === true && (
@@ -97,7 +97,7 @@ const tagLabel = (tag: unknown) =>
           <div class="compact-card-body">
             <div class="compact-card-title-row">
               {post.featured === true ? <span class="post-featured-star" aria-hidden="true">★</span> : null}
-              <h4 class="card-post-title">{typeBadge && <span class="type-badge" title={typeBadge.label} set:html={typeBadge.icon || typeBadge.label} />}{post.title}</h4>
+              <h4 class="card-post-title font-bold">{typeBadge && <span class="type-badge" title={typeBadge.label} set:html={typeBadge.icon || typeBadge.label} />}{post.title}</h4>
             </div>
             {tags.length || post.featured === true ? (
               <div class="post-tags">

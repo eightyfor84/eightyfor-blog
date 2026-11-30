@@ -133,7 +133,7 @@ const rootId = isSidebar ? "collection-nav-root" : "collection-nav-inline";
   data-always-collapsed={defaultCollapsed ? "true" : undefined}
 >
   <div class="cn-header">
-    <div class="cn-header-title">
+    <div class="cn-header-title font-bold">
       <span class="cn-header-icon"
         ><svg
           xmlns="http://www.w3.org/2000/svg"
@@ -151,7 +151,7 @@ const rootId = isSidebar ? "collection-nav-root" : "collection-nav-inline";
       >
       {
         hasMultiple ? (
-          <select class="cn-switcher" aria-label="Collection">
+          <select class="cn-switcher font-semibold" aria-label="Collection">
             {matched.map((c: any, i: number) => (
               <option value={String(i)} data-name={c.name} selected={i === 0}>
                 {c.displayName || c.name}
@@ -159,7 +159,7 @@ const rootId = isSidebar ? "collection-nav-root" : "collection-nav-inline";
             ))}
           </select>
         ) : (
-          <span class="cn-header-text">{navTitle}</span>
+          <span class="cn-header-text font-semibold">{navTitle}</span>
         )
       }
     </div>

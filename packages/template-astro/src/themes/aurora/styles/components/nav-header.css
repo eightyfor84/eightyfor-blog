@@ -633,8 +633,6 @@
   white-space: nowrap;
   color: var(--app-text-pri);
   font-size: 1rem;
-  font-weight: 600;
-  font-variation-settings: 'wght' 600;
   line-height: 1.1;
   transform: translateY(0.1rem);
 }
