@@ -28,18 +28,26 @@ homepage:
         target: external
         value: https://github.com/vanvanhasnophi
         newTab: true
+        labels:
+          zh-CN: GitHub
       - label: Bilibili
         target: external
         value: https://space.bilibili.com/441276248
         newTab: true
+        labels:
+          zh-CN: 哔哩哔哩
       - label: Email
         target: external
         value: mailto:j13811593@163.com
         newTab: true
+        labels:
+          zh-CN: 邮箱
       - label: About
         target: page
         value: about
         newTab: true
+        labels:
+          zh-CN: 关于
 appearance:
   theme: follow
   accent: "#ffd700"
