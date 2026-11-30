@@ -62,12 +62,6 @@
   line-height: 1.5;
   --app-text-wght: 400;
   --app-heading-wght: 570;
-  /* Numeric weight tokens shared by component CSS and utilities. */
-  --fw-400: 400;
-  --fw-500: 500;
-  --fw-600: 600;
-  --fw-700: 700;
-  --fw-800: 800;
   /* 比正文略粗，避免 700 的过粗带来的闪烁与布局抖动 */
 
   color-scheme: dark;
@@ -450,7 +444,7 @@ em {
 }
 
 a {
-  font-weight: var(--fw-500);
+  font-weight: 500;
   color: var(--accent-dark);
   text-decoration: inherit;
 }
@@ -461,8 +455,8 @@ a:hover {
 
 strong,
 b {
-  font-weight: var(--fw-600);
-  font-variation-settings: 'wght' var(--fw-600);
+  font-weight: 600;
+  font-variation-settings: 'wght' 600;
 }
 
 body {
@@ -535,7 +529,7 @@ h6 {
   /* 变量字体优先 */
   font-variation-settings: 'wght' var(--app-heading-wght, 570);
   /* 传统字体回退 */
-  font-weight: var(--fw-600);
+  font-weight: 600;
 }
 
 
@@ -544,7 +538,7 @@ button {
   border: 1px solid transparent;
   padding: 0.6em 1.2em;
   font-size: 1em;
-  font-weight: var(--fw-500);
+  font-weight: 500;
   font-family: inherit;
   background-color: var(--comp-bg-alt);
   color: var(--comp-text-pri);
@@ -892,7 +886,7 @@ html.is-mobile .toc-float {
 }
 
 .mobile-toc-title {
-  font-weight: var(--fw-600)
+  font-weight: 600
 }
 
 .mobile-toc-close {
@@ -1733,7 +1727,7 @@ input[type="radio"]:focus-visible {
 
 /* Shared batch selection bar (posts, entity managers) */
 .batch-bar { display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; border-radius: 10px; background: var(--comp-bg-glass); border: 1px solid var(--border-color-blur); box-shadow: var(--shadow-elev-2); backdrop-filter: blur(14px); }
-.batch-count { font-weight: var(--fw-600); font-size: .9rem; color: var(--comp-text-pri); }
+.batch-count { font-size: .9rem; color: var(--comp-text-pri); }
 .batch-check-all { display: flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--comp-text-sec); cursor: pointer; }
 .batch-check-all input { width: 14px; height: 14px; accent-color: var(--accent); }
 .batch-actions { display: flex; gap: .4rem; flex: 1; }
@@ -1768,7 +1762,7 @@ input[type="radio"]:focus-visible {
   color: var(--comp-text-pri);
   font: inherit;
   font-size: 0.9rem;
-  font-weight: var(--fw-600);
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;

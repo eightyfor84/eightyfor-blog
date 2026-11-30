@@ -88,7 +88,7 @@
                 <div class="ribbon-title-area">
                     <input v-model="postTitle" class="ribbon-title-input font-semibold" :placeholder="t('editor.untitled')"
                         spellcheck="false" :readonly="profile.titleReadonly" />
-                    <span v-if="profile.showStatus" :class="['ribbon-status', postStatus, { clickable: isCloudEditing }]"
+                    <span v-if="profile.showStatus" :class="['ribbon-status', 'font-semibold', postStatus, { clickable: isCloudEditing }]"
                         @click="toggleStatus" :title="isCloudEditing ? $t('editor.toggleStatus') : ''"
                     >{{ $t('status.' + (postStatus || 'published')) }}</span>
                     <span class="ribbon-save-status" :class="{ building: isBuilding, saving: isSaving, dirty: isDirty, new: isNewAndClean && !isDirty }"
@@ -465,7 +465,7 @@
             <div class="modal-body">
                 <div v-if="!languageDocs.length" class="muted">{{ t('editor.languageManager.empty') }}</div>
                 <div v-for="doc in languageDocs" :key="doc.locale" class="language-row">
-                    <span>{{ doc.locale }}</span>
+                    <span class="font-semibold">{{ doc.locale }}</span>
                     <span class="muted">{{ doc.title }}<template v-if="doc.dirty"> · {{ t('editor.languageManager.unsaved') }}</template></span>
                     <button type="button" class="secondary-btn small-btn" @click="deleteLanguageDocument(doc.locale)">{{ t('editor.languageManager.delete') }}</button>
                 </div>
@@ -716,7 +716,7 @@
       <template v-if="ddPreset.type === 'kv'">
         <div class="tool-dropdown-stat" v-for="r in ddPreset.rows" :key="r.label">
           <span>{{ r.label }}</span>
-          <span class="stat-num">{{ r.value }}</span>
+          <span class="stat-num font-medium">{{ r.value }}</span>
         </div>
       </template>
       <template v-else-if="ddPreset.type === 'custom'">
@@ -1632,8 +1632,6 @@ onUnmounted(() => {
 .ribbon-tab.active {
     color: var(--app-text-pri);
     border-bottom-color: var(--accent);
-    font-weight: var(--fw-600);
-    font-variation-settings: 'wght' var(--fw-600);
 }
 
 .icon-svg.ribbon-tab-chevron {
@@ -1695,8 +1693,6 @@ onUnmounted(() => {
     font-size: 10px;
     padding: 4px 6px;
     border-radius: 4px;
-    font-weight: var(--fw-600);
-    font-variation-settings: 'wght' var(--fw-600);
     text-transform: uppercase;
     letter-spacing: 0.4px;
     white-space: nowrap;
@@ -1812,7 +1808,6 @@ onUnmounted(() => {
     .tool-dropdown-stat :deep(.stat-num) {
     font-variant-numeric: tabular-nums;
     color: var(--accent);
-    font-weight: var(--fw-500);
     }
 
 @keyframes spin {
@@ -2758,7 +2753,7 @@ onUnmounted(() => {
 .post-title {
     font-size: 1rem;
     font-weight: bold;
-    font-variation-settings: 'wght' var(--fw-600);
+    font-variation-settings: 'wght' 600;
     color: var(--app-text-pri);
     flex: 1;
     margin: 0 10px 0 0;
@@ -2977,7 +2972,7 @@ input[type="radio"] {
 }
 
 .language-row { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid var(--border-color); font-size: .82rem; }
-.language-row > span:first-child { min-width: 70px; font-weight: var(--fw-600); font-variation-settings: 'wght' var(--fw-600); }
+.language-row > span:first-child { min-width: 70px; }
 .language-row > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Refreshed modal surface ─────────────────────────────── */
@@ -3029,8 +3024,8 @@ input[type="radio"] {
     min-height: 34px;
     padding: 0 15px;
     font-size: .9rem;
-    font-weight: var(--fw-600);
-    font-variation-settings: 'wght' var(--fw-600);
+    font-weight: 600;
+    font-variation-settings: 'wght' 600;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3045,7 +3040,7 @@ input[type="radio"] {
 }
 
 .modal-content .form-group { margin-bottom: 12px; }
-.modal-content .form-group > label { font-size: .8rem; font-weight: var(--fw-600); color: var(--comp-text-sec); margin-bottom: 4px; display: block; }
+.modal-content .form-group > label { font-size: .8rem; color: var(--comp-text-sec); margin-bottom: 4px; display: block; }
 .modal-content .modal-input {
     width: 100%;
     box-sizing: border-box;

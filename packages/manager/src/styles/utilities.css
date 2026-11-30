@@ -2,24 +2,24 @@
    Keep these visual-neutral: no colors, shadows or theme-specific type. */
 
 .font-normal {
-  font-weight: var(--fw-400);
-  font-variation-settings: 'wght' var(--fw-400);
+  font-weight: 400;
+  font-variation-settings: 'wght' 400;
 }
 .font-medium {
-  font-weight: var(--fw-500);
-  font-variation-settings: 'wght' var(--fw-500);
+  font-weight: 500;
+  font-variation-settings: 'wght' 500;
 }
 .font-semibold {
-  font-weight: var(--fw-600);
-  font-variation-settings: 'wght' var(--fw-600);
+  font-weight: 600;
+  font-variation-settings: 'wght' 600;
 }
 .font-bold {
-  font-weight: var(--fw-700);
-  font-variation-settings: 'wght' var(--fw-700);
+  font-weight: 700;
+  font-variation-settings: 'wght' 700;
 }
 .font-extrabold {
-  font-weight: var(--fw-800);
-  font-variation-settings: 'wght' var(--fw-800);
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
 }
 
 .min-w-0 { min-width: 0; }

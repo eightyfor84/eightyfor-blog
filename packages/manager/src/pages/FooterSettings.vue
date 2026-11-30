@@ -308,7 +308,7 @@ onMounted(async () => {
 .footer-i18n__add :deep(.language-select) { min-width: 9rem; }
 .footer-i18n__hint, .footer-i18n__empty { margin: 0; color: var(--comp-text-sec); font-size: .78rem; }
 .footer-i18n__row { display: grid; grid-template-columns: minmax(6rem, auto) 1fr auto; align-items: center; gap: .5rem; }
-.footer-i18n__row strong { font-size: .8rem; font-weight: var(--fw-500); color: var(--comp-text-sec); }
+.footer-i18n__row strong { font-size: .8rem; color: var(--comp-text-sec); }
 .footer-i18n__row input { font-size: .9rem; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .55rem .7rem; }
 .error { margin: 0; color: var(--status-error); font-size: .85rem; }
 .empty { color: var(--comp-text-sec); }

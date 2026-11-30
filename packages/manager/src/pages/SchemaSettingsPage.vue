@@ -157,8 +157,6 @@ onMounted(() => { load() })
 .group-title {
   margin: 0 0 1rem 0;
   font-size: 0.95rem;
-  font-weight: var(--fw-500);
-  font-variation-settings: 'wght' var(--fw-500);
   color: var(--comp-text-sec);
   text-transform: uppercase;
   letter-spacing: 0.5px;

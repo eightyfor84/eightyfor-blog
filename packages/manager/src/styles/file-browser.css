@@ -49,8 +49,6 @@
 }
 
 .chr-fb-area-title label {
-    font-weight: var(--fw-600);
-    font-variation-settings: 'wght' var(--fw-600);
 }
 
 /* ── Toolbar ───────────────────────────────────────────────────────── */
@@ -415,7 +413,6 @@
     text-align: left;
     cursor: pointer;
     padding: 0.4rem 0.5rem;
-    font-weight: var(--fw-500);
     color: var(--comp-text-sec);
     background: var(--comp-bg-glass);
     transition: color 0.2s;
@@ -452,7 +449,6 @@
 }
 
 .chr-fb-name-col {
-    font-weight: var(--fw-400);
 }
 
 .chr-fb-type-col {
@@ -547,8 +543,6 @@
 }
 
 .batch-count {
-    font-weight: var(--fw-600);
-    font-variation-settings: 'wght' var(--fw-600);
     font-size: 0.9rem;
     color: var(--comp-text-pri);
 }

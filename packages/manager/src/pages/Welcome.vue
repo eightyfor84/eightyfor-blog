@@ -56,8 +56,6 @@ function goConsole() { router.push('/dashboard') }
 .brand h1 {
   margin: 0;
   font-size: clamp(2rem, 4vw, 2.8rem);
-  font-weight: var(--fw-600);
-  font-variation-settings: 'wght' var(--fw-600), 'wdth' 100;
   letter-spacing: -.03em;
   line-height: 1;
 }
@@ -96,7 +94,7 @@ body[data-backend-theme="dark"] .hero-card:hover {
 
 .card-icon { margin-bottom: 1rem; }
 .card-icon :deep(svg) { width: 40px; height: 40px; color: var(--accent); }
-.hero-card h2 { margin: 0 0 .4rem; font-size: 1.1rem; font-weight: var(--fw-700); }
+.hero-card h2 { margin: 0 0 .4rem; font-size: 1.1rem; }
 .hero-card p  { margin: 0 0 1rem; font-size: .82rem; color: var(--app-text-sec); line-height: 1.45; max-width: 200px; }
 .card-arrow { font-size: .82rem; color: var(--accent); }
 

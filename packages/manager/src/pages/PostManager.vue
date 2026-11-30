@@ -115,7 +115,7 @@
             <span class="post-date">{{ formatDate(post.date) }}</span>
 
             <!-- Status badge -->
-            <span :class="['status-badge', getStatus(post.status)]">
+            <span :class="['status-badge', 'font-semibold', getStatus(post.status)]">
               {{ $t('status.' + getStatus(post.status)) }}
             </span>
 
@@ -509,8 +509,6 @@ onUnmounted(() => {
   height: 40px;
   padding: 0 2rem 0 0;
   font-size: 1.3rem;
-  font-weight: var(--fw-600);
-  font-variation-settings: 'wght' var(--fw-600);
   color: var(--comp-text-pri);
   background: transparent;
   border: none;
@@ -577,8 +575,6 @@ onUnmounted(() => {
 }
 
 .batch-count {
-  font-weight: var(--fw-600);
-  font-variation-settings: 'wght' var(--fw-600);
   font-size: 0.9rem;
   color: var(--comp-text-pri);
 }
@@ -750,8 +746,6 @@ onUnmounted(() => {
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 0.8rem;
-  font-weight: var(--fw-600);
-  font-variation-settings: 'wght' var(--fw-600);
   text-transform: uppercase;
   letter-spacing: 0.3px;
   white-space: nowrap;

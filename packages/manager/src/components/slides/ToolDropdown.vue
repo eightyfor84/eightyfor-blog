@@ -115,7 +115,7 @@ defineExpose({ open, close })
 .tool-dropdown-item .icon-svg { width: 16px; height: 16px; display: flex; align-items: center; }
 .tool-dropdown-item .icon-svg :deep(svg) { width: 16px; height: 16px; }
 .tool-dropdown-label { white-space: nowrap; flex: 1; }
-.tool-dropdown-item.active { color: var(--accent); font-weight: var(--fw-500); background: var(--comp-bg-accent-blur); }
+.tool-dropdown-item.active { color: var(--accent); background: var(--comp-bg-accent-blur); }
 .tool-dropdown-check { margin-left: auto; width: 14px; height: 14px; }
 .tool-dropdown-check.icon-svg :deep(svg) { width: 14px; height: 14px; }
 .tool-dropdown-sep { margin: 4px 8px; border: none; border-top: 1px solid var(--border-color); }

@@ -1,6 +1,6 @@
 <template>
   <div class="batch-bar">
-    <span class="batch-count">{{ countLabel }}</span>
+    <span class="batch-count font-semibold">{{ countLabel }}</span>
     <label class="batch-check-all">
       <input type="checkbox" :checked="checked" @change="$emit('select-all')" />
       {{ selectAllLabel }}

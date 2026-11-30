@@ -435,8 +435,6 @@ function reset() {
 }
 
 .preview-title {
-  font-weight: var(--fw-600);
-  font-variation-settings: 'wght' var(--fw-600);
   color: var(--app-text-pri);
 }
 

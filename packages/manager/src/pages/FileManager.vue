@@ -35,13 +35,13 @@
                 <h3 class="toolbar-title font-semibold">{{ currentCategoryLabel }}</h3>
                 <!-- Narrow screen controls: source + post + category -->
                 <div class="toolbar-narrow-controls">
-                    <select v-model="fileSource" class="category-select source-select" @change="loadFiles()">
+                    <select v-model="fileSource" class="category-select source-select font-semibold" @change="loadFiles()">
                         <option value="assets">{{ $t('filePicker.assets') }}</option>
                         <option value="post">{{ $t('filePicker.attached') }}</option>
                     </select>
                     <PostIdPicker v-if="fileSource === 'post'" v-model="selectedPostId"
                         :placeholder="$t('postPicker.openAriaLabel') || 'Select post'" class="narrow-post-picker" />
-                    <select v-model="currentCategory" class="category-select">
+                    <select v-model="currentCategory" class="category-select font-semibold">
                         <option v-for="cat in categories" :key="cat.id" :value="cat.id">
                             {{ $t(cat.label) }}
                         </option>
@@ -123,7 +123,7 @@
 
             <!-- Batch action bar -->
             <div v-if="selectMode" class="batch-bar">
-                <span class="batch-count">{{ $t('file.selectedCount', { count: selectedFileCount }) }}</span>
+                <span class="batch-count font-semibold">{{ $t('file.selectedCount', { count: selectedFileCount }) }}</span>
                 <label class="batch-check-all">
                     <input type="checkbox" :checked="allFilesSelected" @change="toggleSelectAllFiles" />
                     {{ $t('file.selectAll') }}
@@ -180,19 +180,19 @@
                 <table v-else class="chr-fb-table">
                     <thead>
                         <tr>
-                            <th class="chr-fb-check-col">
+                            <th class="chr-fb-check-col font-medium">
                                 <input type="checkbox" :checked="allFilesSelected" @change="toggleSelectAllFiles" />
                             </th>
-                            <th class="chr-fb-name-col" @click="sortBy('name')">
+                            <th class="chr-fb-name-col font-normal" @click="sortBy('name')">
                                 {{ $t('filePicker.name') || 'Name' }}
                             </th>
-                            <th class="chr-fb-type-col" @click="sortBy('type')">
+                            <th class="chr-fb-type-col font-medium" @click="sortBy('type')">
                                 {{ $t('filePicker.type') || 'Type' }}
                             </th>
-                            <th class="chr-fb-created-col" @click="sortBy('created')">
+                            <th class="chr-fb-created-col font-medium" @click="sortBy('created')">
                                 {{ $t('filePicker.created') || 'Created' }}
                             </th>
-                            <th class="chr-fb-actions-col">{{ $t('filePicker.name') ? '' : '' }}</th>
+                            <th class="chr-fb-actions-col font-medium">{{ $t('filePicker.name') ? '' : '' }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -207,7 +207,7 @@
                                     @click.stop="toggleSelectFile(f.path, $event)"
                                 />
                             </td>
-                            <td class="chr-fb-name-col">{{ f.name }}</td>
+                            <td class="chr-fb-name-col font-normal">{{ f.name }}</td>
                             <td class="chr-fb-type-col">{{ getFileTypeLabel(f.name, t) }}</td>
                             <td class="chr-fb-created-col">
                                 {{ formatDateTime(f.created, locale, 'relative', 'show-weekday', 'hide-seconds', '24h',
@@ -1010,8 +1010,6 @@ onUnmounted(() => {
         height: 44px;
         padding: 0 1.5rem 0 2rem;
         font-size: 1.3rem;
-        font-weight: var(--fw-600);
-        font-variation-settings: 'wght' var(--fw-600);
         color: var(--comp-text-pri);
         background: transparent;
         border: none;

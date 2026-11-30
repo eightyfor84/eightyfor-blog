@@ -41,5 +41,5 @@ defineExpose({ editorRef, getScrollDom })
 .text-content { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; overflow: hidden; }
 .text-content :deep(.cm-editor) { flex: 1; min-height: 0; height: 100%; }
 .text-content__title { flex: 0 0 auto; width: 100%; box-sizing: border-box; border: none; outline: none; background: transparent; color: var(--comp-text-pri); font: inherit; font-size: 1.65rem; letter-spacing: -.02em; padding: .35rem 16px .5rem; }
-.text-content__title::placeholder { color: var(--comp-text-sec); opacity: .4; font-weight: var(--fw-600);  font-variation-settings: 'wght' var(--fw-600);}
+.text-content__title::placeholder { color: var(--comp-text-sec); opacity: .4; font-weight: 600;  font-variation-settings: 'wght' 600;}
 </style>
