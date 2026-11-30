@@ -87,7 +87,8 @@
   flex: 1;
   min-width: 0;
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: var(--fw-600);
+  font-variation-settings: 'wght' var(--fw-600);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

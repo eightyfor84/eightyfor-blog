@@ -117,9 +117,6 @@ onBeforeUnmount(() => { document.removeEventListener('click', onClickOutside) })
 }
 .fd-trigger:hover,
 .fd-trigger.active { border-color: var(--accent); color: var(--app-text-pri); }
-.fd-label {
-  /* font-medium is applied in the template */
-}
 
 .fd-badge {
   background: var(--accent);

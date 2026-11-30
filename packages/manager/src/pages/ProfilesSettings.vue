@@ -35,7 +35,7 @@
       <template #detail>
         <div v-if="draft" class="profile-detail">
           <div class="profile-detail__hero">
-            <span class="profile-detail__avatar">
+            <span class="profile-detail__avatar font-bold">
               <img v-if="draft.avatar" :src="draft.avatar" alt="" />
               <span v-else>{{ (draft.name || draft.id || '?').slice(0, 1) }}</span>
             </span>
@@ -131,7 +131,7 @@
           </div>
 
           <div class="editor-actions">
-            <button class="chr-fb-btn chr-fb-btn--primary" type="button" :disabled="saving" @click="saveDraft">{{ t('profiles.save') }}</button>
+            <button class="chr-fb-btn primary" type="button" :disabled="saving" @click="saveDraft">{{ t('profiles.save') }}</button>
             <button class="chr-fb-btn" type="button" :disabled="saving" @click="cancelDraft">{{ t('profiles.cancel') }}</button>
             <button v-if="!draft.isNew && draft.id !== 'site'" class="chr-fb-btn chr-fb-btn--danger" type="button" :disabled="saving" @click="deleteDraft">{{ t('profiles.delete') }}</button>
           </div>
@@ -470,7 +470,7 @@ onMounted(load)
 .profile-detail__hero { display: flex; align-items: center; gap: .9rem; }
 .profile-detail__hero h2 { margin: 0 0 .2rem; font-size: 1.25rem; }
 .profile-detail__hero p { margin: 0; }
-.profile-detail__avatar { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: color-mix(var(--comp-bg-glass) 45%, transparent); font-weight: 700; color: var(--comp-text-sec); flex: 0 0 58px; }
+.profile-detail__avatar { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: color-mix(var(--comp-bg-glass) 45%, transparent); color: var(--comp-text-sec); flex: 0 0 58px; }
 .profile-detail__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-form { display: grid; gap: 1rem; }
 .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }

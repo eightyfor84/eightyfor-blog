@@ -3,7 +3,7 @@
         <!-- Sidebar: category tabs (matches FilePicker cloud-leftbar style) -->
         <aside class="sidebar">
             <!-- Source switch -->
-            <div class="sidebar-header">{{ $t('file.sourceTitle') }}</div>
+            <div class="sidebar-header font-semibold">{{ $t('file.sourceTitle') }}</div>
             <div class="sidebar-source-switch">
                 <button type="button" class="sidebar-items"
                     :class="{ active: fileSource === 'assets' }" @click="fileSource = 'assets'; loadFiles()">
@@ -32,7 +32,7 @@
         <section class="chr-fb-container">
             <!-- Toolbar (matches FilePicker cloud-toolbar) -->
             <div class="chr-fb-toolbar">
-                <h3 class="toolbar-title">{{ currentCategoryLabel }}</h3>
+                <h3 class="toolbar-title font-semibold">{{ currentCategoryLabel }}</h3>
                 <!-- Narrow screen controls: source + post + category -->
                 <div class="toolbar-narrow-controls">
                     <select v-model="fileSource" class="category-select source-select" @change="loadFiles()">
@@ -616,7 +616,6 @@ onUnmounted(() => {
     font-size: 12px;
     text-transform: uppercase;
     color: var(--comp-text-sec);
-    font-weight: 600;
     letter-spacing: 0.6px;
 }
 
@@ -660,7 +659,6 @@ onUnmounted(() => {
 .toolbar-title {
     margin: 0;
     font-size: 1.3rem;
-    font-weight: 600;
     color: var(--comp-text-pri);
 }
 
@@ -1012,8 +1010,8 @@ onUnmounted(() => {
         height: 44px;
         padding: 0 1.5rem 0 2rem;
         font-size: 1.3rem;
-        font-weight: 600;
-        font-variation-settings: 'wght' 600;
+        font-weight: var(--fw-600);
+        font-variation-settings: 'wght' var(--fw-600);
         color: var(--comp-text-pri);
         background: transparent;
         border: none;

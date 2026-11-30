@@ -125,7 +125,7 @@
 
       <template #footer>
         <button type="button" class="chr-fb-btn" @click="closeModal">Cancel</button>
-        <button type="button" class="chr-fb-btn chr-fb-btn--primary" @click="saveDraft">Save</button>
+        <button type="button" class="chr-fb-btn primary" @click="saveDraft">Save</button>
       </template>
     </ModalShell>
   </div>
@@ -533,7 +533,7 @@ function moveCard(from: number, to: number) {
 .card-source { display: grid; gap: .6rem; }
 .card-source__switch { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .card-source__option { display: grid; gap: .15rem; text-align: left; padding: .65rem .75rem; border: 1px solid transparent; border-radius: 12px; background: color-mix(var(--comp-bg-glass) 28%, transparent); color: var(--comp-text-pri); cursor: pointer; font: inherit; }
-.card-source__option strong { font-size: .88rem; font-weight: 600; }
+.card-source__option strong { font-size: .88rem; font-weight: var(--fw-600); font-variation-settings: 'wght' var(--fw-600);}
 .card-source__option span { font-size: .76rem; color: var(--comp-text-sec); }
 .card-source__option:hover { background: color-mix(var(--comp-bg-glass) 45%, transparent); }
 .card-source__option.active { border-color: color-mix(var(--accent) 45%, transparent); background: color-mix(var(--accent) 10%, transparent); }

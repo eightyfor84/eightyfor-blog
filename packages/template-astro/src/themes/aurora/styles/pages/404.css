@@ -56,6 +56,7 @@
       color: var(--app-text-pri);
       text-decoration: none;
       font-weight: 600;
+      font-variation-settings: 'wght' 600;
       transition: background .18s ease, border-color .18s ease;
     }
 

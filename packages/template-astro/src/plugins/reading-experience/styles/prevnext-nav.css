@@ -7,7 +7,7 @@
   transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease, color 0.15s ease; }
 .prevnext-nav .pn-next{ text-align: right; }
 .prevnext-nav .pn-label{ font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.55; }
-.prevnext-nav .pn-title{ font-size: 0.9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prevnext-nav .pn-title{ font-size: 0.9rem; font-weight: 600; font-variation-settings: 'wght' 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 占位符：说明性文字（已经是第一篇 / 已经是最后一篇） */
 .prevnext-nav .pn-placeholder{
   display: flex; align-items: center; justify-content:center; min-height: 1.5rem;

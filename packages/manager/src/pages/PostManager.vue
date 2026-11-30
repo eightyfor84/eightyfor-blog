@@ -88,9 +88,9 @@
               <!-- Title / rename -->
               <div v-if="renamingId === post.id" class="rename-box">
                 <input :id="`rename-input-${post.id}`" v-model="tempRenameTitle" @blur="saveRename(post)"
-                  @keyup.enter="saveRename(post)" @keyup.esc="cancelRename" class="rename-input" />
+                  @keyup.enter="saveRename(post)" @keyup.esc="cancelRename" class="rename-input font-semibold" />
               </div>
-              <div v-else class="post-title" :title="$t('post.renameHint')">
+              <div v-else class="post-title font-medium" :title="$t('post.renameHint')">
                 <span v-if="post.type === 'slides'" class="slides-icon" title="Slideshow" v-html="Icons.slideshow"></span> {{ post.title }}
               </div>
 
@@ -509,7 +509,8 @@ onUnmounted(() => {
   height: 40px;
   padding: 0 2rem 0 0;
   font-size: 1.3rem;
-  font-weight: 600;
+  font-weight: var(--fw-600);
+  font-variation-settings: 'wght' var(--fw-600);
   color: var(--comp-text-pri);
   background: transparent;
   border: none;
@@ -576,7 +577,8 @@ onUnmounted(() => {
 }
 
 .batch-count {
-  font-weight: 600;
+  font-weight: var(--fw-600);
+  font-variation-settings: 'wght' var(--fw-600);
   font-size: 0.9rem;
   color: var(--comp-text-pri);
 }
@@ -692,8 +694,6 @@ onUnmounted(() => {
 
 .post-title {
   font-size: 1.05rem;
-  font-weight: 500;
-  font-variation-settings: 'wght' 500;
   color: var(--comp-text-pri);
   white-space: nowrap;
   overflow: hidden;
@@ -750,7 +750,8 @@ onUnmounted(() => {
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: var(--fw-600);
+  font-variation-settings: 'wght' var(--fw-600);
   text-transform: uppercase;
   letter-spacing: 0.3px;
   white-space: nowrap;
@@ -812,7 +813,6 @@ onUnmounted(() => {
   padding: 4px 10px;
   border-radius: 8px;
   font-size: 1.05rem;
-  font-weight: 600;
   outline: none;
 }
 

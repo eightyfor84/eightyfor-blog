@@ -8,9 +8,9 @@
       <div v-for="p in rows" :key="p.key" class="plugin-row">
         <div class="plugin-row__main">
           <div class="plugin-row__head">
-            <span v-if="p.builtin" class="plugin-tag">{{ $t('settings.builtin') }}</span>
+            <span v-if="p.builtin" class="plugin-tag font-semibold">{{ $t('settings.builtin') }}</span>
             <span v-if="p.contentEditor" class="plugin-tag plugin-tag--editor">{{ $t('settings.contentEditor') }}</span>
-            <RouterLink :to="`/settings/plugins/${p.key}`" class="plugin-row__name">{{ p.name }}</RouterLink>
+            <RouterLink :to="`/settings/plugins/${p.key}`" class="plugin-row__name font-semibold">{{ p.name }}</RouterLink>
           </div>
           <span class="plugin-row__desc">{{ p.description }}</span>
         </div>
@@ -121,9 +121,9 @@ onMounted(load)
 .plugin-row:hover { border-color: var(--accent); }
 .plugin-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
 .plugin-row__head { display: flex; align-items: center; gap: 0.5rem; }
-.plugin-tag { font-size: 0.65rem; padding: 2px 6px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); font-weight: 600; white-space: nowrap; }
+.plugin-tag { font-size: 0.65rem; padding: 2px 6px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
 .plugin-tag--editor { background: var(--featured-bg); color: var(--featured); }
-.plugin-row__name { font-weight: 600; color: var(--app-text-pri); text-decoration: none; }
+.plugin-row__name { color: var(--app-text-pri); text-decoration: none; }
 .plugin-row__name:hover { color: var(--accent); }
 .plugin-row__desc { font-size: 0.8rem; color: var(--comp-text-sec); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plugin-row__actions { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }

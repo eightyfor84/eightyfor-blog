@@ -30,7 +30,7 @@
           <input :value="search" type="search" :placeholder="searchPlaceholder" @input="emit('update:search', ($event.target as HTMLInputElement).value)" />
         </label>
         <slot name="actions" />
-        <button ref="createButtonEl" class="chr-fb-btn chr-fb-btn--primary" type="button" @click="onCreate">
+        <button ref="createButtonEl" class="chr-fb-btn primary" type="button" @click="onCreate">
           <span class="icon-svg" v-html="plusIcon" />
           <span>{{ createLabel }}</span>
         </button>
@@ -59,7 +59,7 @@
               <slot name="row" :item="item" :pinned="true">
                 <span class="eb-row__image">
                   <img v-if="item.image" :src="item.image" alt="" />
-                  <span v-else class="eb-row__initial">{{ item.title.slice(0, 1) }}</span>
+                  <span v-else class="eb-row__initial font-bold">{{ item.title.slice(0, 1) }}</span>
                 </span>
                 <span class="eb-row__text">
                   <strong>{{ item.title }}</strong>
@@ -324,7 +324,7 @@ function onCreate() {
   flex-wrap: wrap;
 }
 .eb-toolbar-left { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
-.eb-title-wrap h2 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+.eb-title-wrap h2 { margin: 0; font-size: 1.35rem; font-weight: var(--fw-600); font-variation-settings: 'wght' var(--fw-600);}
 .eb-title-wrap p { margin: .25rem 0 0; color: var(--comp-text-sec); font-size: .85rem; }
 .eb-tools { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-left: auto; }
 .eb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -351,9 +351,9 @@ function onCreate() {
 .eb-row__image { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: color-mix(var(--comp-bg-glass) 50%, transparent); }
 .eb-row--pinned .eb-row__image { border-radius: 10px; }
 .eb-row__image img { width: 100%; height: 100%; object-fit: cover; }
-.eb-row__initial { font-weight: 700; color: var(--comp-text-sec); }
+.eb-row__initial { color: var(--comp-text-sec); }
 .eb-row__text { display: grid; gap: .1rem; min-width: 0; }
-.eb-row__text strong { font-size: .92rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eb-row__text strong { font-size: .92rem; font-weight: var(--fw-600); font-variation-settings: 'wght' var(--fw-600);overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eb-row__text small { font-size: .78rem; color: var(--comp-text-sec); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eb-badge { margin-left: auto; font-size: .7rem; color: var(--comp-text-sec); border: 1px solid var(--border-color); border-radius: 999px; padding: .1rem .45rem; flex: 0 0 auto; }
 .eb-detail-pane { min-height: 0; overflow: auto; padding: 0 .25rem 1rem 0; }

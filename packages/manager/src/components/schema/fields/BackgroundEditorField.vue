@@ -10,7 +10,7 @@
       </div>
       <div class="background-card__body">
         <div class="background-card__actions">
-          <button class="chr-fb-btn chr-fb-btn--primary narrow" @click.prevent="openStudio">{{ hasMedia ? t('backgroundEditor.edit') : t('backgroundEditor.add') }}</button>
+          <button class="chr-fb-btn primary narrow" @click.prevent="openStudio">{{ hasMedia ? t('backgroundEditor.edit') : t('backgroundEditor.add') }}</button>
           <button v-if="hasMedia" class="chr-fb-btn narrow" @click.prevent="clearBg">{{ t('backgroundEditor.delete') }}</button>
         </div>
       </div>

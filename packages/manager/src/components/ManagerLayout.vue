@@ -1069,7 +1069,7 @@ async function syncNow() {
         <button class="sidebar-footer-item sidebar-footer-icon-btn nav-bell"
           @click="toggleDrawer" :title="$t('nav.notifications')">
           <span class="icon-svg footer-icon" v-html="ShellIcons.bell"></span>
-          <span v-if="nc.unreadCount.value > 0" class="nav-bell-badge">{{ nc.unreadCount.value > 99 ? '99+' : nc.unreadCount.value }}</span>
+          <span v-if="nc.unreadCount.value > 0" class="nav-bell-badge font-semibold">{{ nc.unreadCount.value > 99 ? '99+' : nc.unreadCount.value }}</span>
         </button>
         <div class="quick-menu" tabindex="-1" @focusout="onQuickMenuFocusOut">
           <button class="sidebar-footer-item sidebar-footer-link quick-btn"
@@ -1571,7 +1571,6 @@ body.is-electron .main-content.print-preview {
   line-height: 16px;
   text-align: center;
   padding: 0 4px;
-  font-weight: 600;
 }
 .quick-theme-toggle { justify-content: flex-start; }
 .footer-icon { width: 18px; height: 18px; display: flex; align-items: center; }

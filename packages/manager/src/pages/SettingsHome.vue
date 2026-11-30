@@ -12,7 +12,7 @@
       >
         <span class="settings-home__icon" v-html="mod.icon" />
         <span class="settings-home__body">
-          <span class="settings-home__name">{{ mod.label }}</span>
+          <span class="settings-home__name font-semibold">{{ mod.label }}</span>
           <span class="settings-home__desc">{{ mod.description }}</span>
         </span>
         <span v-if="mod.headerFlag" class="settings-home__flag">
@@ -122,7 +122,7 @@ function iconPath(name: string): string {
 .settings-home__card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .settings-home__icon { flex-shrink: 0; width: 20px; height: 20px; color: var(--accent); margin-top: 2px; }
 .settings-home__body { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
-.settings-home__name { font-weight: 600; }
+.settings-home__name {}
 .settings-home__desc { font-size: 0.8rem; color: var(--comp-text-sec); }
 .settings-home__flag { margin-left: auto; font-size: 0.65rem; padding: 2px 6px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
 </style>

@@ -2,7 +2,7 @@
   <div class="overview-backdrop" @click.self="$emit('close')" @keydown.esc="$emit('close')">
     <div class="overview-container">
       <div class="overview-header">
-        <span class="overview-title">Slide Overview ({{ slides.length }})</span>
+        <span class="overview-title font-semibold">Slide Overview ({{ slides.length }})</span>
         <button class="overview-close" @click="$emit('close')" title="Close (Esc / O)">✕</button>
       </div>
       <div class="overview-grid">
@@ -13,7 +13,7 @@
           :class="{ active: i === activeIndex }"
           @click="$emit('select', i)"
         >
-          <span class="overview-card-num">{{ i + 1 }}</span>
+          <span class="overview-card-num font-bold">{{ i + 1 }}</span>
           <div class="overview-card-preview chr-md" v-html="slide.html"></div>
           <span v-if="slide.hasNotes" class="overview-card-notes-badge">💬</span>
         </div>
@@ -73,7 +73,6 @@ defineEmits<{
 
 .overview-title {
   font-size: 14px;
-  font-weight: 600;
 }
 
 .overview-close {
@@ -115,7 +114,6 @@ defineEmits<{
   left: 6px;
   z-index: 2;
   font-size: 10px;
-  font-weight: 700;
   background: var(--app-bg-sec);
   color: var(--comp-text-sec);
   padding: 1px 5px;

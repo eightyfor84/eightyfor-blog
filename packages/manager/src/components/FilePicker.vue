@@ -866,8 +866,8 @@ watch(() => props.selectionMode, () => {
 }
 
 .cloud-area-title label{
-    font-weight: 600;
-    font-variation-settings: 'wght' 600;
+    font-weight: var(--fw-600);
+    font-variation-settings: 'wght' var(--fw-600);
 }
 
 .cloud-area {
@@ -950,7 +950,8 @@ watch(() => props.selectionMode, () => {
 
 .type-tab.active {
     background: var(--comp-bg);
-    font-weight: 600
+    font-weight: var(--fw-600);
+    font-variation-settings: 'wght' var(--fw-600);
 }
 
 .cloud-main {
@@ -1159,7 +1160,7 @@ watch(() => props.selectionMode, () => {
     text-align: left;
     cursor: pointer;
     padding: 0.4rem 0.5rem;
-    font-weight: 500;
+    font-weight: var(--fw-500);
     color: var(--comp-text-sec);
     border-bottom: 1px solid var(--border-color);
     transition: color 0.2s
@@ -1208,7 +1209,7 @@ watch(() => props.selectionMode, () => {
 }
 
 .list .name-col {
-    font-weight: 400
+    font-weight: var(--fw-400)
 }
 
 .list .type-col {

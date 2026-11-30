@@ -38,7 +38,7 @@
           </label>
           <div v-else class="field">
             <span>{{ $t('footer.target') }}</span>
-            <strong class="target-chip">{{ targetLabel(draftLink.target) }}</strong>
+            <strong class="target-chip font-medium">{{ targetLabel(draftLink.target) }}</strong>
           </div>
           <label class="field">
             <span>{{ $t('footer.label') }}</span>
@@ -93,7 +93,7 @@
         </div>
         <template #footer>
           <button type="button" class="chr-fb-btn" @click="draftLink = null">{{ $t('footer.cancel') }}</button>
-          <button type="button" class="chr-fb-btn chr-fb-btn--primary" :disabled="!draftLink.label.trim() || !draftLink.value.trim()" @click="applyDraft">{{ $t('footer.save') }}</button>
+          <button type="button" class="chr-fb-btn primary" :disabled="!draftLink.label.trim() || !draftLink.value.trim()" @click="applyDraft">{{ $t('footer.save') }}</button>
         </template>
     </ModalShell>
   </div>
@@ -299,7 +299,7 @@ onMounted(async () => {
 .field { display: grid; gap: .35rem; }
 .field span, .check span { font-size: .8rem; color: var(--comp-text-sec); }
 .field input, .field select { font-size: .9rem; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .6rem .75rem; }
-.target-chip { display: inline-flex; align-items: center; min-height: 2rem; color: var(--comp-text-pri); font-weight: 500; }
+.target-chip { display: inline-flex; align-items: center; min-height: 2rem; color: var(--comp-text-pri); }
 .check { display: inline-flex; align-items: center; gap: .45rem; }
 .footer-i18n { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); }
 .footer-i18n__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -308,7 +308,7 @@ onMounted(async () => {
 .footer-i18n__add :deep(.language-select) { min-width: 9rem; }
 .footer-i18n__hint, .footer-i18n__empty { margin: 0; color: var(--comp-text-sec); font-size: .78rem; }
 .footer-i18n__row { display: grid; grid-template-columns: minmax(6rem, auto) 1fr auto; align-items: center; gap: .5rem; }
-.footer-i18n__row strong { font-size: .8rem; font-weight: 500; color: var(--comp-text-sec); }
+.footer-i18n__row strong { font-size: .8rem; font-weight: var(--fw-500); color: var(--comp-text-sec); }
 .footer-i18n__row input { font-size: .9rem; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 10px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .55rem .7rem; }
 .error { margin: 0; color: var(--status-error); font-size: .85rem; }
 .empty { color: var(--comp-text-sec); }

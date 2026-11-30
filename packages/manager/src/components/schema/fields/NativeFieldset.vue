@@ -1,6 +1,6 @@
 <template>
   <div class="fieldset">
-    <legend v-if="title" class="fieldset-title">{{ title }}</legend>
+    <legend v-if="title" class="fieldset-title font-semibold">{{ title }}</legend>
     <SchemaField
       v-for="key in visibleChildKeys"
       :key="key"
@@ -118,7 +118,6 @@ function isChildDisabled(key: string): boolean {
   padding: 0;
   margin: 0 0 0.25rem;
   font-size: 0.85rem;
-  font-weight: 600;
   color: var(--comp-text-sec);
   text-transform: uppercase;
   letter-spacing: 0.4px;

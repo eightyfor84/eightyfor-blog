@@ -62,7 +62,7 @@
       <ul v-else class="picker-list">
         <li v-for="post in filteredPosts" :key="post.id">
           <button type="button" class="post-option" @click="selectPost(post)">
-            <span class="picker-post-title">{{ post.title || post.id }}</span>
+            <span class="picker-post-title font-medium">{{ post.title || post.id }}</span>
             <span class="picker-post-id">{{ post.id }}</span>
           </button>
         </li>
@@ -499,8 +499,6 @@ onBeforeUnmount(() => {
 
 .picker-post-title {
   font-size: 1rem;
-  font-weight: 500;
-  font-variation-settings: 'wght' 500;
   color: var(--app-text-pri);
   line-height: 1.3;
 }

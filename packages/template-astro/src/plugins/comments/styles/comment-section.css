@@ -128,6 +128,7 @@
     color: var(--accent);
     font-size: 1.1rem;
     font-weight: 600;
+    font-variation-settings: 'wght' 600;
   }
 
   .cs-avatar-initial--sm {
@@ -152,14 +153,14 @@
   .cs-author {
     font-size: 0.9rem;
     font-weight: 600;
-    font-variation-settings: "wght" 600;
+    font-variation-settings: 'wght' 600;
     color: var(--app-text-sec);
   }
 
   .cs-author a {
     color: var(--accent);
     font-weight: 600;
-    font-variation-settings: "wght" 600;
+    font-variation-settings: 'wght' 600;
     text-decoration: none;
   }
 
@@ -176,6 +177,7 @@
   .cs-pinned-badge {
     font-size: 0.72rem;
     font-weight: 600;
+    font-variation-settings: 'wght' 600;
     color: var(--accent);
     background: var(--accent-bg);
     padding: 0.1em 0.55em;
@@ -433,6 +435,7 @@
     border-color: var(--accent);
     color: var(--text-on-accent);
     font-weight: 600;
+    font-variation-settings: 'wght' 600;
   }
 
   .cs-submit-btn:hover:not(:disabled) {

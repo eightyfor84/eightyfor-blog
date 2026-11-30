@@ -66,7 +66,7 @@ function create(locale: string) {
 .view-picker-content__tabs button.active { background: color-mix(in srgb, var(--comp-bg-glass) 65%, transparent); color: var(--comp-text-pri); }
 .view-picker-content__section { display: grid; gap: .35rem; padding: .45rem .1rem; border-top: 1px solid color-mix(in srgb, var(--border-color) 50%, transparent); }
 .view-picker-content__section:first-of-type { border-top: none; padding-top: .2rem; }
-.view-picker-content__section h4 { margin: 0; font-size: .7rem; font-weight: 600; letter-spacing: .02em; color: var(--comp-text-sec); }
+.view-picker-content__section h4 { margin: 0; font-size: .7rem; font-weight: var(--fw-600); font-variation-settings: 'wght' var(--fw-600); letter-spacing: .02em; color: var(--comp-text-sec); }
 .view-picker-content__note { margin: 0; font-size: .72rem; color: var(--comp-text-sec); }
 .view-picker-content__new { display: flex; gap: .35rem; align-items: center; }
 .view-picker-content__new :deep(.language-select) { flex: 1; min-width: 0; }

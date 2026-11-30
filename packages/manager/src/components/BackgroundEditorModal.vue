@@ -91,7 +91,7 @@
             </div>
 
             <div v-if="currentVideoUrl && allowVideo" class="video-controls">
-              <div class="video-controls__title">{{ t('backgroundEditor.videoSection') }}</div>
+              <div class="video-controls__title font-semibold">{{ t('backgroundEditor.videoSection') }}</div>
               <div class="control-row">
                 <label>{{ t('backgroundEditor.videoAutoplay') }}</label>
                 <input type="checkbox" v-model="meta.videoAutoplay" />
@@ -576,7 +576,6 @@ const canEditSize = computed(() => meta.mode === 'custom' || meta.mode === 'tile
 }
 
 .video-controls__title {
-  font-weight: 600;
   color: var(--app-text-sec);
   font-size: 0.85rem;
 }

@@ -102,6 +102,7 @@ const sizeClass = computed(() => props.size === 'default' ? '' : `modal-content-
   border-radius: 12px;
   font: inherit;
   font-size: .9rem;
-  font-weight: 600;
+  font-weight: var(--fw-600);
+  font-variation-settings: 'wght' var(--fw-600);
 }
 </style>

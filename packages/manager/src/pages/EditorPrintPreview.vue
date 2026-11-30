@@ -242,7 +242,7 @@ h1.print-title {
   margin: 0;
   font-size: 2.6rem;
   line-height: 1.25;
-  font-weight: 700;
+  font-weight: var(--fw-700);
   color: #111;
 }
 

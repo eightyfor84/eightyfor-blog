@@ -88,13 +88,13 @@ function handleClick(event: MouseEvent) {
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: var(--fw-700);
 }
 
 .global-toast :deep(.republish-build-note),
 .global-toast .republish-build-note {
   opacity: 0.85;
-  font-weight: 500;
+  font-weight: var(--fw-500);
 }
 
 .toast-fade-enter-active, .toast-fade-leave-active {
