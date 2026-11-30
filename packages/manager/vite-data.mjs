@@ -463,13 +463,16 @@ export default function chronicleData() {
           if (method === 'POST' && urlPath === '/api/copy-file') {
             const body = await readBody(req)
             if (!body?.source || !body?.dest) return notFound(res, 'Missing source or dest')
-            let srcRel = String(body.source).replace(/^\//, '')
+            const decodePath = (value) => {
+              try { return decodeURIComponent(String(value)) } catch { return String(value) }
+            }
+            let srcRel = decodePath(String(body.source)).replace(/^\//, '')
             // Resolve asset:// protocol → data/assets/
             if (srcRel.startsWith('asset://')) {
-              srcRel = join('data', 'assets', srcRel.slice('asset://'.length))
+              srcRel = join('data', 'assets', decodePath(srcRel.slice('asset://'.length)))
             }
             const srcAbs = join(repoRoot, srcRel)
-            const destRel = String(body.dest).replace(/^\//, '')
+            const destRel = decodePath(String(body.dest)).replace(/^\//, '')
             const destAbs = join(repoRoot, destRel)
             if (!existsSync(srcAbs)) return notFound(res, 'Source not found')
             const destDir = dirname(destAbs)
