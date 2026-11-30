@@ -10,3 +10,15 @@ links:
     url: https://space.bilibili.com/441276248
   - label: Email
     url: mailto:j13811593@163.com
+profiles:
+  site:
+    kind: person
+    name: Vincent Chen
+    avatar: /data/avatar/site.png
+    bio: 苦涩信管男大，地球ol休闲玩家
+    loc: Tsinghua University
+    link: https://eightyfor.top
+    accounts:
+      - platform: Github
+        handle: vanvanhasnophi
+        url: https://github.com/vanvanhasnophi
