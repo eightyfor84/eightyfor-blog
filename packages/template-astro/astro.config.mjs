@@ -307,6 +307,32 @@ export default defineConfig({
     },
     icon(),
 
+    // ── Safe HTML trim: remove only framework-generated HTML comments ──
+    // Author comments inside Markdown and Marp comments are intentionally
+    // untouched. Keep this allow-list narrow.
+    (function chronicleHtmlCommentTrim() {
+      return {
+        name: 'chronicle-html-comment-trim',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const marker = /^<!--\s*(?:Critical CSS|Critical tokens|Named slot|主题 SSR|主题异步|主题运行时|字体|全局隐藏|背景层|Legacy SW|任何导航后|font-display|prerendered at build time|tocController|必须早于)/i;
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                const html = readFileSync(abs, 'utf-8');
+                const next = html.replace(/<!--[\s\S]*?-->/g, (comment) => marker.test(comment.trim()) ? '' : comment);
+                if (next !== html) writeFileSync(abs, next, 'utf-8');
+              }
+            };
+            walk(outDir);
+          },
+        },
+      };
+    })(),
+
     // ── Defer Astro CSS: move component CSS off the critical path ──
     // Astro bundles all component <style> blocks into /_astro/*.css <link> tags
     // in <head>. These are render-blocking by default. This integration
