@@ -435,7 +435,6 @@ function reset() {
 }
 
 .preview-title {
-  font-weight: 600;
   color: var(--app-text-pri);
 }
 

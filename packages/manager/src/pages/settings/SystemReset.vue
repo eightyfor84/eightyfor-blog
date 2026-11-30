@@ -9,7 +9,7 @@
         <h3>{{ $t('settings.resetTemplate') || 'Reset Template Settings' }}</h3>
         <p class="desc">{{ $t('settings.resetTemplateHint') || 'Reset site/profile/friends/collections/background.yml back to schema defaults. Comments in files are preserved.' }}</p>
         <div class="form-row">
-          <button class="danger" :disabled="running" @click="onResetSite">
+          <button class="danger font-medium" :disabled="running" @click="onResetSite">
             {{ $t('settings.resetTemplateAction') || 'Reset Template Settings' }}
           </button>
         </div>
@@ -90,7 +90,7 @@ async function onResetData() {
 .form-row { display: flex; align-items: center; }
 .danger {
   background: transparent; color: var(--danger, #e5484d); border: 1px solid var(--danger, #e5484d);
-  padding: 0.55rem 1.1rem; border-radius: 8px; cursor: pointer; font-weight: 500;
+  padding: 0.55rem 1.1rem; border-radius: 8px; cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 .danger:hover { background: var(--danger, #e5484d); color: #fff; }

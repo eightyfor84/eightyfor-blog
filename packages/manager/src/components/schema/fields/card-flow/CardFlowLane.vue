@@ -7,7 +7,7 @@
     @drop.prevent="flow.onDrop(columnIndex, column.cards.length)"
   >
     <header class="hp-lane-head">
-      <span class="hp-lane-name">{{ t('cardFlow.column', { n: columnIndex + 1 }) }}</span>
+      <span class="hp-lane-name font-semibold">{{ t('cardFlow.column', { n: columnIndex + 1 }) }}</span>
       <button
         type="button"
         class="hp-icon-btn"

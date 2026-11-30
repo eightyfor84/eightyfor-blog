@@ -1727,7 +1727,7 @@ input[type="radio"]:focus-visible {
 
 /* Shared batch selection bar (posts, entity managers) */
 .batch-bar { display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; border-radius: 10px; background: var(--comp-bg-glass); border: 1px solid var(--border-color-blur); box-shadow: var(--shadow-elev-2); backdrop-filter: blur(14px); }
-.batch-count { font-weight: 600; font-size: .9rem; color: var(--comp-text-pri); }
+.batch-count { font-size: .9rem; color: var(--comp-text-pri); }
 .batch-check-all { display: flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--comp-text-sec); cursor: pointer; }
 .batch-check-all input { width: 14px; height: 14px; accent-color: var(--accent); }
 .batch-actions { display: flex; gap: .4rem; flex: 1; }

@@ -253,7 +253,7 @@
       <footer class="bg-studio__actions">
         <button type="button" class="chr-fb-btn" @click="reset">{{ t('backgroundEditor.revert') }}</button>
         <button type="button" class="chr-fb-btn" @click="emit('cancel')">{{ t('settings.cancel') }}</button>
-        <button type="button" class="chr-fb-btn chr-fb-btn--primary" @click="save">{{ t('settings.save') }}</button>
+        <button type="button" class="chr-fb-btn primary" @click="save">{{ t('settings.save') }}</button>
       </footer>
     </div>
 

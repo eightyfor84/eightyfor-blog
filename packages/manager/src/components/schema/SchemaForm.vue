@@ -17,7 +17,7 @@
       :class="{ hidden: activeTab !== tab.key, 'is-disabled': disabled }">
       <!-- Top-level groups (cards) -->
       <section v-for="group in tab.groups" :key="group.key" class="group-card">
-        <h3 v-if="group.label && group.label !== '_'" class="group-title">{{ group.label }}</h3>
+        <h3 v-if="group.label && group.label !== '_'" class="group-title font-medium">{{ group.label }}</h3>
 
         <!-- Master toggle — rendered above the block, always interactive -->
         <div v-if="group.toggleField" class="group-toggle">
@@ -433,8 +433,6 @@ function onToggleMeta(group: GroupDef, v: any) {
 .group-title {
   margin: 0 0 1rem 0;
   font-size: 0.95rem;
-  font-weight: 500;
-  font-variation-settings: 'wght' 500;
   color: var(--comp-text-sec);
   text-transform: uppercase;
   letter-spacing: 0.5px;

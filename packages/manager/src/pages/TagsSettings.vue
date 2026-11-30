@@ -67,7 +67,7 @@
           </div>
 
           <div class="editor-actions">
-            <button type="button" class="chr-fb-btn chr-fb-btn--primary" @click="saveSelected">
+            <button type="button" class="chr-fb-btn primary" @click="saveSelected">
               {{ saving ? t('editor.tagsSettings.saving') : t('editor.tagsSettings.save') }}
             </button>
             <button type="button" class="chr-fb-btn" @click="cancelSelected">{{ t('editor.tagsSettings.cancel') }}</button>

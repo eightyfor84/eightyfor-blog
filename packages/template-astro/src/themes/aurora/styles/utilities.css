@@ -33,3 +33,31 @@
   right: 30px;
   z-index: 20002;
 }
+
+/* ── Tailwind-style font weights ──────────────────────────────
+   Reusable for UI labels/headings that are not semantic <strong>.
+   Set both properties so variable fonts (Inter) stay consistent. */
+.font-light {
+  font-weight: 300;
+  font-variation-settings: 'wght' 300;
+}
+.font-normal {
+  font-weight: 400;
+  font-variation-settings: 'wght' 400;
+}
+.font-medium {
+  font-weight: 500;
+  font-variation-settings: 'wght' 500;
+}
+.font-semibold {
+  font-weight: 600;
+  font-variation-settings: 'wght' 600;
+}
+.font-bold {
+  font-weight: 700;
+  font-variation-settings: 'wght' 700;
+}
+.font-extrabold {
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+}

@@ -103,5 +103,6 @@ const sizeClass = computed(() => props.size === 'default' ? '' : `modal-content-
   font: inherit;
   font-size: .9rem;
   font-weight: 600;
+  font-variation-settings: 'wght' 600;
 }
 </style>

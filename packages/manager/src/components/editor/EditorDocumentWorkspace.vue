@@ -18,12 +18,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, markRaw, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import EditorWorkspace, { type WorkspacePane } from './EditorWorkspace.vue'
 import EditorTextContent from './EditorTextContent.vue'
-import EditorPreviewContent from './EditorPreviewContent.vue'
-import EditorSlidesContent from './EditorSlidesContent.vue'
 import ViewPickerContent, { type ViewPickerOption } from './ViewPickerContent.vue'
+// Preview and slides panes carry MarkdownIt/Marp/KaTeX. Load them only when
+// that pane type is actually opened, keeping the editor shell small.
+const EditorPreviewContent = defineAsyncComponent(() => import('./EditorPreviewContent.vue'))
+const EditorSlidesContent = defineAsyncComponent(() => import('./EditorSlidesContent.vue'))
 import { LANGUAGE_CATALOG, normalizeLanguageCode, type LanguageOption } from '../../data/languages'
 import { getSourceToolbarConfig } from './sourceToolbar'
 import { applyScrollRatio, scrollRatio } from '../../composables/editor/core/paneScrollSync'

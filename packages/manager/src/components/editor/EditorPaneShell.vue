@@ -20,8 +20,8 @@
     >
       <span class="editor-pane-shell__grip">⋮⋮</span>
       <strong class="editor-pane-shell__title">{{ title }}</strong>
-      <span v-if="error" class="editor-pane-shell__error" :title="error">!</span>
-      <span v-else-if="stale" class="editor-pane-shell__stale" :title="t('editor.pane.stale')">~</span>
+      <span v-if="error" class="editor-pane-shell__error font-bold" :title="error">!</span>
+      <span v-else-if="stale" class="editor-pane-shell__stale font-bold" :title="t('editor.pane.stale')">~</span>
       <button
         v-if="dirty || saving"
         type="button"
@@ -92,8 +92,8 @@ const confirmSave = ref(false)
 .editor-pane-shell__title { font-size: .68rem; color: var(--comp-text-pri); white-space: nowrap; }
 .editor-pane-shell__save { flex: 0 0 12px; width: 12px; height: 12px; border: none; background: transparent; color: var(--accent); cursor: pointer; font-size: .55rem; padding: 0; line-height: 12px; text-align: center; }
 .editor-pane-shell__save.is-saving { opacity: .6; }
-.editor-pane-shell__error { color: var(--status-error); font-size: .7rem; font-weight: 700; line-height: 1; }
-.editor-pane-shell__stale { color: var(--status-warning, var(--accent)); font-size: .65rem; font-weight: 700; line-height: 1; }
+.editor-pane-shell__error { color: var(--status-error); font-size: .7rem; line-height: 1; }
+.editor-pane-shell__stale { color: var(--status-warning, var(--accent)); font-size: .65rem; line-height: 1; }
 .pane-save-pop { position: absolute; top: 28px; right: 4px; z-index: 30; display: flex; align-items: center; gap: .35rem; padding: .35rem .45rem; border: 1px solid var(--border-color); border-radius: 8px; background: color-mix(in srgb, var(--comp-bg) 92%, transparent); box-shadow: var(--shadow-elev-2); backdrop-filter: blur(12px); font-size: .7rem; color: var(--comp-text-sec); }
 .pane-save-pop button { border: none; background: transparent; color: var(--comp-text-pri); cursor: pointer; font: inherit; font-size: .7rem; padding: .1rem .2rem; }
 .pane-save-pop__ok { color: var(--accent) !important; }

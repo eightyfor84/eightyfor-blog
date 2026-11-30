@@ -143,7 +143,7 @@ const clientI18n = {
         </button>
         ) : null}
         <button type="button" class="cs-preview-toggle" data-role="preview-toggle">{t('comment.preview')}</button>
-        <button type="submit" class="cs-submit-btn" data-role="submit">{t('comment.submit')}</button>
+        <button type="submit" class="cs-submit-btn font-semibold" data-role="submit">{t('comment.submit')}</button>
       </div>
     </div>
 
@@ -164,7 +164,7 @@ const clientI18n = {
 
   <!-- Comment list header -->
   <div class="cs-header">
-    <h2 class="cs-title">{sectionTitle}</h2>
+    <h2 class="cs-title font-semibold">{sectionTitle}</h2>
     <span class="cs-count" style={commentCount > 0 ? '' : 'display:none'}>{commentCount}</span>
   </div>
 
@@ -199,12 +199,12 @@ const clientI18n = {
                   height="40"
                 />
               ) : (
-                <span class="cs-avatar-initial">{comment.author.charAt(0).toUpperCase()}</span>
+                <span class="cs-avatar-initial font-semibold">{comment.author.charAt(0).toUpperCase()}</span>
               )}
             </div>
             <div class="cs-body">
               <div class="cs-meta">
-                <span class="cs-author">
+                <span class="cs-author font-semibold">
                   {comment.website ? (
                     <a href={comment.website} rel="nofollow noopener" target="_blank">{comment.author}</a>
                   ) : (
@@ -237,12 +237,12 @@ const clientI18n = {
                         height="32"
                       />
                     ) : (
-                      <span class="cs-avatar-initial cs-avatar-initial--sm">{reply.author.charAt(0).toUpperCase()}</span>
+                      <span class="cs-avatar-initial cs-avatar-initial--sm font-semibold">{reply.author.charAt(0).toUpperCase()}</span>
                     )}
                   </div>
                   <div class="cs-body">
                     <div class="cs-meta">
-                      <span class="cs-author">{reply.author}</span>
+                      <span class="cs-author font-semibold">{reply.author}</span>
                       <span class="cs-date" data-date={reply.date}>
                         {formatDate(reply.date)}
                       </span>

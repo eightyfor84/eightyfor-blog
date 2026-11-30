@@ -15,7 +15,6 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-weight: 700;
     color: var(--comp-text-pri);
   }
   .cn-header-icon {
@@ -52,8 +51,6 @@
     background-repeat: no-repeat;
     background-position: right center;
     background-size: 16px;
-    font-weight: 600;
-    font-variation-settings: "wght" 600;
   }
   .cn-header-text {
     line-height: 1;
@@ -61,8 +58,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-weight: 600;
-    font-variation-settings: "wght" 600;
   }
   .cn-body {
     overflow: auto;

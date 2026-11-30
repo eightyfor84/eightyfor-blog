@@ -5,7 +5,7 @@
             <!-- Hamburger menu (far left) -->
             <div class="ribbon-more ribbon-more--left">
                 <button class="ribbon-btn icon-label-btn" @click="showMoreMenu = !showMoreMenu" title="Menu">
-                    <span class="icon-svg" v-html="Icons.menu"></span> <span class="label ribbon-btn-label"
+                    <span class="icon-svg" v-html="Icons.menu"></span> <span class="label ribbon-btn-label font-semibold"
                         style="font-size: 13px">{{ t('editor.menu') }}</span>
                 </button>
                 <div v-if="showMoreMenu" class="dropdown-backdrop" @click="showMoreMenu = false"></div>
@@ -54,7 +54,7 @@
             <!-- Tab bar (responsive, config-driven) -->
             <div class="ribbon-tabs" ref="tabsRef" :data-overflow="tabsOverflow">
                 <template v-if="!tabsOverflow">
-                    <button v-for="tab in ribbonTabs" :key="tab.id" class="ribbon-tab"
+                    <button v-for="tab in ribbonTabs" :key="tab.id" class="ribbon-tab font-medium"
                         :class="{ active: activeTab === tab.id, 'is-disabled': tab.disabled }"
                         :aria-disabled="tab.disabled || undefined"
                         :title="tab.disabled ? t('editor.tab.workspaceOnly') : ''"
@@ -86,9 +86,9 @@
             <div class="ribbon-right">
                 <!-- Title inline -->
                 <div class="ribbon-title-area">
-                    <input v-model="postTitle" class="ribbon-title-input" :placeholder="t('editor.untitled')"
+                    <input v-model="postTitle" class="ribbon-title-input font-semibold" :placeholder="t('editor.untitled')"
                         spellcheck="false" :readonly="profile.titleReadonly" />
-                    <span v-if="profile.showStatus" :class="['ribbon-status', postStatus, { clickable: isCloudEditing }]"
+                    <span v-if="profile.showStatus" :class="['ribbon-status', 'font-semibold', postStatus, { clickable: isCloudEditing }]"
                         @click="toggleStatus" :title="isCloudEditing ? $t('editor.toggleStatus') : ''"
                     >{{ $t('status.' + (postStatus || 'published')) }}</span>
                     <span class="ribbon-save-status" :class="{ building: isBuilding, saving: isSaving, dirty: isDirty, new: isNewAndClean && !isDirty }"
@@ -128,7 +128,7 @@
 
                 <!-- Split save button: left=Save, right=dropdown -->
                 <div class="ribbon-split-btn">
-                    <button class="ribbon-btn ribbon-btn-pri icon-label-btn"
+                    <button class="ribbon-btn ribbon-btn-pri icon-label-btn font-semibold"
                         @click="handleSplitSave" :disabled="isSaving" :title="isCloudEditing ? t('editor.save') : t('editor.file.savedToFile')">
                         <span class="icon-svg" v-html="Icons.save"></span>
                         <span class="btn-label label">{{ isSaving ? t('editor.saving') : t('editor.save') }}</span>
@@ -355,7 +355,7 @@
                                 @mouseover="tableGridHover(Math.floor((i - 1) / 8) + 1, (i - 1) % 8 + 1)"
                                 @click="tableGridClick(Math.floor((i - 1) / 8) + 1, (i - 1) % 8 + 1)"></div>
                         </div>
-                        <div class="grid-info">{{ tblHoverR }} x {{ tblHoverC }} {{ t('editor.table') }}</div>
+                        <div class="grid-info font-medium">{{ tblHoverR }} x {{ tblHoverC }} {{ t('editor.table') }}</div>
                     </div>
                     <div class="manual-inputs">
                         <div class="form-group">
@@ -465,7 +465,7 @@
             <div class="modal-body">
                 <div v-if="!languageDocs.length" class="muted">{{ t('editor.languageManager.empty') }}</div>
                 <div v-for="doc in languageDocs" :key="doc.locale" class="language-row">
-                    <span>{{ doc.locale }}</span>
+                    <span class="font-semibold">{{ doc.locale }}</span>
                     <span class="muted">{{ doc.title }}<template v-if="doc.dirty"> · {{ t('editor.languageManager.unsaved') }}</template></span>
                     <button type="button" class="secondary-btn small-btn" @click="deleteLanguageDocument(doc.locale)">{{ t('editor.languageManager.delete') }}</button>
                 </div>
@@ -697,7 +697,7 @@
     <div v-if="uploadState.show" class="upload-toast" :class="uploadState.status">
         <div class="toast-content">
             <div class="toast-header-row">
-                <span class="toast-title">{{ t('editor.fileUpload') }}</span>
+                <span class="toast-title font-semibold">{{ t('editor.fileUpload') }}</span>
                 <button class="toast-close" @click="uploadState.show = false">
                     <span class="icon-svg" v-html="Icons.close"></span>
                 </button>
@@ -716,7 +716,7 @@
       <template v-if="ddPreset.type === 'kv'">
         <div class="tool-dropdown-stat" v-for="r in ddPreset.rows" :key="r.label">
           <span>{{ r.label }}</span>
-          <span class="stat-num">{{ r.value }}</span>
+          <span class="stat-num font-medium">{{ r.value }}</span>
         </div>
       </template>
       <template v-else-if="ddPreset.type === 'custom'">
@@ -1614,7 +1614,6 @@ onUnmounted(() => {
     color: var(--comp-text-sec);
     cursor: pointer;
     font-size: 13px;
-    font-weight: 500;
     transition: background 0.15s, border-color 0.15s;
 }
 
@@ -1633,7 +1632,6 @@ onUnmounted(() => {
 .ribbon-tab.active {
     color: var(--app-text-pri);
     border-bottom-color: var(--accent);
-    font-weight: 600;
 }
 
 .icon-svg.ribbon-tab-chevron {
@@ -1670,7 +1668,6 @@ onUnmounted(() => {
     border: 1px solid transparent;
     color: var(--app-text-pri);
     font-size: 13px;
-    font-weight: 600;
     padding: 2px 6px;
     border-radius: 3px;
     width: 100%;
@@ -1696,7 +1693,6 @@ onUnmounted(() => {
     font-size: 10px;
     padding: 4px 6px;
     border-radius: 4px;
-    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.4px;
     white-space: nowrap;
@@ -1812,7 +1808,6 @@ onUnmounted(() => {
     .tool-dropdown-stat :deep(.stat-num) {
     font-variant-numeric: tabular-nums;
     color: var(--accent);
-    font-weight: 500;
     }
 
 @keyframes spin {
@@ -1889,7 +1884,6 @@ onUnmounted(() => {
 
 .btn-label {
     font-size: 13px;
-    font-weight: 600;
 }
 
 .build-hint {
@@ -1904,7 +1898,6 @@ onUnmounted(() => {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
-    font-weight: 600;
 }
 
 .ribbon-btn-pri:disabled {
@@ -2515,8 +2508,6 @@ onUnmounted(() => {
 .grid-info {
     font-size: 13px;
     color: var(--comp-text-pri);
-    font-weight: 500;
-    font-variation-settings: 'wght' 500;
 }
 
 .manual-inputs {
@@ -2859,7 +2850,6 @@ onUnmounted(() => {
 }
 
 .toast-title {
-    font-weight: 600;
     color: var(--app-text-pri);
 }
 
@@ -2982,7 +2972,7 @@ input[type="radio"] {
 }
 
 .language-row { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid var(--border-color); font-size: .82rem; }
-.language-row > span:first-child { min-width: 70px; font-weight: 600; }
+.language-row > span:first-child { min-width: 70px; }
 .language-row > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Refreshed modal surface ─────────────────────────────── */
@@ -3035,6 +3025,7 @@ input[type="radio"] {
     padding: 0 15px;
     font-size: .9rem;
     font-weight: 600;
+    font-variation-settings: 'wght' 600;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3049,7 +3040,7 @@ input[type="radio"] {
 }
 
 .modal-content .form-group { margin-bottom: 12px; }
-.modal-content .form-group > label { font-size: .8rem; font-weight: 600; color: var(--comp-text-sec); margin-bottom: 4px; display: block; }
+.modal-content .form-group > label { font-size: .8rem; color: var(--comp-text-sec); margin-bottom: 4px; display: block; }
 .modal-content .modal-input {
     width: 100%;
     box-sizing: border-box;

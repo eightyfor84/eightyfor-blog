@@ -16,7 +16,7 @@ import { theme as auroraTheme } from '../themes/aurora/manifest';
 import AuroraThemeInit from '../themes/aurora/components/ThemeInit.astro';
 import AuroraThemeVars from '../themes/aurora/components/ThemeVars.astro';
 import AuroraThemeRuntime from '../themes/aurora/components/ThemeRuntime.astro';
-import chronicleMarkdownCss from '@chronicle/shared/src/styles/chronicle-markdown.css?raw';
+import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
 
 import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveTextureParams, textureMaskSize, textureMaskUrl, type BackgroundLayer } from '@chronicle/shared/src/background'
 import { existsSync, readdirSync } from 'node:fs'
@@ -71,15 +71,11 @@ const isHome = /^\/(en|zh)\/?$/.test(pathname);
 const isPost = pathname.includes('/post/');
 const isAbout = /^\/(en|zh)\/about\/?$/.test(pathname);
 const isBlogs = /\/(en|zh)\/blogs\/?$/.test(pathname);
-// Standalone Markdown pages (/p/<id>/) and legal pages render .chr-md too;
-// inline the markdown stylesheet for them to avoid a late FOUC/CLS.
+// Standalone Markdown pages (/p/<id>/) and legal pages render .chr-md too.
 const isStaticPage = /^\/(en|zh)\/(?:p|legal)\//.test(pathname);
-// chronicle-markdown.css is inlined for post/about pages instead of a
-// render-blocking <link>: a separate request for it gated FCP with huge
-// run-to-run variance (observed arrival 138ms–1063ms → lab FCP 1.7s–5.9s).
-// The built file is only ~21KB raw; inlining removes the request entirely.
-// Order: after criticalPost, so its .chr-md rules keep winning the cascade
-// (same as the old link-after-inline-style behavior).
+// The full Markdown stylesheet is fetched asynchronously for content pages.
+// The inline critical post shell keeps the article geometry stable until it
+// arrives; this trades repeated HTML for a cacheable CSS request.
 const criticalTokens = themeCss(themeManifest.tokens);
 
 // 级联层序（低 → 高）：chr-global（base 手写镜像 + global 异步本体，同名合并）< chr-component（组件默认）
@@ -96,7 +92,6 @@ const criticalCSS = [
   criticalBaseCss ? `@layer chr-global{${criticalBaseCss}}` : '',
   isHome    ? themeCss(themeManifest.critical.home)    : '',
   (isPost || isStaticPage || isAbout) ? themeCss(themeManifest.critical.post) : '',
-  (isPost || isAbout || isStaticPage) ? chronicleMarkdownCss : '',
   isBlogs   ? themeCss(themeManifest.critical.blogs)   : '',
   isAbout   ? themeCss(themeManifest.critical.about)    : '',
   // Footer layout is part of first paint: without it the footer starts in the
@@ -646,6 +641,22 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     <!-- Critical CSS skeleton (geometry + colours — tokens are inline above) -->
     <style is:inline set:html={criticalCSS}></style>
 
+    {/* Full Markdown typography is below the fold on content pages. Load it
+        async and keep the inline critical post shell above for first paint. */}
+    {(isPost || isAbout || isStaticPage) && (
+      <>
+        <link
+          rel="stylesheet"
+          href={chronicleMarkdownCssUrl}
+          media="print"
+          onload="this.media='all'"
+        />
+        <noscript>
+          <link rel="stylesheet" href={chronicleMarkdownCssUrl} />
+        </noscript>
+      </>
+    )}
+
     <!-- 主题异步样式（global/utilities）：独立 <link>，defer-css 集成改写为异步加载 -->
     {globalCssUrl ? <link rel="stylesheet" href={globalCssUrl} /> : null}
     {utilitiesCssUrl ? <link rel="stylesheet" href={utilitiesCssUrl} /> : null}
@@ -741,10 +752,10 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     <div id="app">
       <NavHeader currentPath={Astro.url.pathname} locale={locale} articleTitle={navTitle} articleBackHref={navBackHref} articleBackLabel={navBackLabel} featureFlags={featureFlags} defaultPerformanceMode={defaultPerformanceMode} siteName={siteTitle} />
 
-      <div class={`main-content ${scrollable === false ? 'unscrollable' : ''}`}>
+      <main class={`main-content ${scrollable === false ? 'unscrollable' : ''}`}>
         <slot />
         {showSiteFooter ? <SiteFooter locale={locale} settings={settings} featureFlags={featureFlags} t={t} /> : null}
-      </div>
+      </main>
       {/* 顶部渐隐：独立覆盖层。不要把 mask 加回 .main-content，也不要给它加
           transition:animate（会生成 view-transition-name）——两者都会建立
           backdrop root，让内部所有 backdrop-filter 只能采样容器自身。 */}
@@ -753,6 +764,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <FilePreviewModal />
 
+    {OverlaySlot ? <div class="global-search-overlay" data-search-loading-mask hidden aria-hidden="true"><div class="global-search-backdrop" data-global-search-backdrop></div></div> : null}
     {OverlaySlot ? <OverlaySlot locale={locale} routePrefix={routePrefix} t={t} searchSuggestionsEnabled={featureFlags.searchSuggestions !== false} fullTextSearchEnabled={featureFlags.fullTextSearch === true} /> : null}
 
 
@@ -860,37 +872,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
       })();
     </script>
 
-    <style is:inline>
-      /* 状态：.is-active 显示；.is-done = 已到 100%。
-         宽度由 JS 驱动：14% → 慢导航 60% → 100%。 */
-      #route-progress {
-        position: fixed;
-        inset: 0 0 auto;
-        height: 2px;
-        z-index: 100000;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 180ms ease; /* 消失时短渐隐 */
-      }
-      #route-progress span {
-        display: block;
-        height: 100%;
-        width: 0;
-        /* 以 accent-readable 为基色（深色偏亮、浅色偏深），右端向白混一点 */
-        background: linear-gradient(90deg, var(--accent-readable), color-mix(in srgb, var(--accent-readable) 55%, #fff));
-        box-shadow: 0 0 10px color-mix(in srgb, var(--accent-readable) 55%, transparent);
-        transition: width 220ms cubic-bezier(.2, .8, .2, 1);
-      }
-      #route-progress.is-active { opacity: 1; }
-      /* 只在加载中压暗内容；到 100%（is-done）立即恢复，压暗不进入换页过渡 */
-      #route-progress.is-active:not(.is-done) ~ #app {
-        opacity: .75;
-        transition: opacity 100ms ease;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #route-progress.is-active:not(.is-done) ~ #app { transition: none; }
-      }
-    </style>
+    
     <script is:inline>
       (() => {
         if (window.__chronicleRouteProgress) return;

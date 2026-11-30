@@ -49,8 +49,6 @@
 }
 
 .chr-fb-area-title label {
-    font-weight: 600;
-    font-variation-settings: 'wght' 600;
 }
 
 /* ── Toolbar ───────────────────────────────────────────────────────── */
@@ -282,14 +280,14 @@
     padding: 0.4rem;
 }
 
-.chr-fb-btn--primary {
+.chr-fb-btn.primary {
     background: var(--accent);
     color: #fff;
     border-radius: 10px;
     padding: 0.5rem 0.7rem;
 }
 
-.chr-fb-btn--primary:hover:not(:disabled) {
+.chr-fb-btn.primary:hover:not(:disabled) {
     background: var(--accent);
     color: #fff;
     filter: brightness(1.06);
@@ -415,7 +413,6 @@
     text-align: left;
     cursor: pointer;
     padding: 0.4rem 0.5rem;
-    font-weight: 500;
     color: var(--comp-text-sec);
     background: var(--comp-bg-glass);
     transition: color 0.2s;
@@ -452,7 +449,6 @@
 }
 
 .chr-fb-name-col {
-    font-weight: 400;
 }
 
 .chr-fb-type-col {
@@ -547,7 +543,6 @@
 }
 
 .batch-count {
-    font-weight: 600;
     font-size: 0.9rem;
     color: var(--comp-text-pri);
 }

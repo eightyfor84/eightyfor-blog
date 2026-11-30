@@ -20,6 +20,12 @@ Jamstack 博客模板。克隆即用——Markdown + YAML 内容管理、Git 版
   <img src=".github/assets/demo-mobile.png" alt="Chronicle mobile" width="20%">
 </p>
 
+<p align="center">
+  <a href="https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fchr.eightyfor.top%2Fen%2F" target="_blank" rel="noopener">
+    <img src=".github/assets/pagespeed.png" alt="PageSpeed Insights：性能、无障碍、最佳实践与 SEO 均为 100" width="70%">
+  </a>
+</p>
+
 - **默认纯静态** — 所有页面在构建时预渲染。快速、SEO 友好，低客户端 JS。
 - **Markdown + frontmatter** — 用 Markdown 写作，YAML 管理元数据。熟悉的写作体验，清晰的 git diff。
 - **深色/浅色主题** — 从 3 个基础 token 派生的颜色系统。支持 UI 切换或跟随系统偏好。

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="pages-manager" :class="{ embedded }">
     <EntityBrowser
       :title="legalOnly ? $t('pages.legalTitle') : $t('pages.title')"
@@ -109,7 +109,7 @@
         <p class="content-hint">{{ $t('pages.contentHint') }}</p>
 
         <div class="editor-actions">
-          <button type="button" class="chr-fb-btn chr-fb-btn--primary" :disabled="saving" @click="save">{{ $t('pages.save') }}</button>
+          <button type="button" class="chr-fb-btn primary" :disabled="saving" @click="save">{{ $t('pages.save') }}</button>
           <button type="button" class="chr-fb-btn" @click="cancel">{{ $t('pages.cancel') }}</button>
           <button v-if="!draft.isNew" type="button" class="chr-fb-btn chr-fb-btn--danger" @click="removePage">{{ $t('pages.delete') }}</button>
         </div>
@@ -668,14 +668,14 @@ onMounted(async () => {
 .page-item { display: grid; gap: .2rem; text-align: left; padding: .7rem .85rem; border-radius: 12px; border: 1px solid var(--border-color); background: var(--comp-bg); color: var(--comp-text-pri); cursor: pointer; }
 .page-item:hover { background: var(--comp-bg-hvr, var(--hover)); }
 .page-item.active { border-color: var(--accent); }
-.page-title { font-weight: 600; }
+.page-title {}
 .page-meta { font-size: .75rem; color: var(--comp-text-sec); }
 .pages-editor { display: grid; gap: 1rem; align-content: start; padding: .75rem .25rem 1rem; border: none; border-radius: 0; background: transparent; min-width: 0; }
 .empty-editor { color: var(--comp-text-sec); place-content: center; min-height: 240px; }
 .editor-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
 .editor-head h2 { margin: 0; font-size: 1.15rem; }
 .content-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-.content-head h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.content-head h3 { margin: 0; font-size: 1rem;}
 .profile-section { display: grid; gap: .5rem; }
 .profile-section__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .profile-section__head h3 { margin: 0; font-size: .92rem; }

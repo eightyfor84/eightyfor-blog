@@ -855,3 +855,31 @@ html[data-featured-alt="true"] {
   --comp-text-sec-hl: var(--app-text-sec);
   --highlight: color-mix(in srgb, var(--hl-offset) 20%, transparent);
 }
+
+/* Route progress bar — only visible during navigation, so it can live in the
+   cached global stylesheet instead of every page's inline critical CSS. */
+#route-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 100000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+#route-progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent-readable), color-mix(in srgb, var(--accent-readable) 55%, #fff));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent-readable) 55%, transparent);
+  transition: width 220ms cubic-bezier(.2, .8, .2, 1);
+}
+#route-progress.is-active { opacity: 1; }
+#route-progress.is-active:not(.is-done) ~ #app {
+  opacity: .75;
+  transition: opacity 100ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  #route-progress.is-active:not(.is-done) ~ #app { transition: none; }
+}

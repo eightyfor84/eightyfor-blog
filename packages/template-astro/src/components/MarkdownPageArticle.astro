@@ -11,10 +11,10 @@ interface Props {
 const { title, html = '', locale, empty = 'Nothing here yet.' } = Astro.props;
 ---
 
-<main class="post-detail-container">
+<div class="post-detail-container">
   <article class="post-content font-sans" data-page-locale={locale}>
     <header class="post-header" style="border-bottom:0;padding-bottom:0;">
-      <h1 class="post-title">{title}</h1>
+      <h1 class="post-title font-bold">{title}</h1>
     </header>
     <div class="post-body">
       {html ? (
@@ -24,4 +24,4 @@ const { title, html = '', locale, empty = 'Nothing here yet.' } = Astro.props;
       )}
     </div>
   </article>
-</main>
+</div>

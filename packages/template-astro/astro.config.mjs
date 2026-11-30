@@ -307,6 +307,259 @@ export default defineConfig({
     },
     icon(),
 
+    // ── Safe HTML trim: remove only framework-generated HTML comments ──
+    // Author comments inside Markdown and Marp comments are intentionally
+    // untouched. Keep this allow-list narrow.
+    (function chronicleHtmlCommentTrim() {
+      return {
+        name: 'chronicle-html-comment-trim',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const marker = /^<!--\s*(?:Critical CSS|Critical tokens|Named slot|主题 SSR|主题异步|主题运行时|字体|全局隐藏|背景层|Legacy SW|任何导航后|font-display|prerendered at build time|tocController|必须早于)/i;
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                const html = readFileSync(abs, 'utf-8');
+                let next = html.replace(/<!--[\s\S]*?-->/g, (comment) => marker.test(comment.trim()) ? '' : comment);
+                // Plugin components can render the same stylesheet link twice
+                // (sidebar + inline variants). Keep the first exact tag only.
+                const seenLinks = new Set();
+                next = next.replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/g, (tag) => {
+                  if (seenLinks.has(tag)) return '';
+                  seenLinks.add(tag);
+                  return tag;
+                });
+                if (next !== html) writeFileSync(abs, next, 'utf-8');
+              }
+            };
+            walk(outDir);
+          },
+        },
+      };
+    })(),
+
+    // ── Lazy global search overlay ──────────────────────────────
+    // The overlay is ~7 KB on every page even when closed. Extract its markup
+    // once per locale into /search-overlay.<lang>.html and inject it on demand.
+    // The component's existing script, search bootstrap and CSS stay global.
+    (function chronicleLazyGlobalSearch() {
+      return {
+        name: 'chronicle-lazy-global-search',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const fragments = new Map();
+            const loader = `<script type="module" src="${BASE_PATH}search-overlay-loader.js"></script>`;
+            const extractOverlay = (html) => {
+              const start = html.search(/<div\b[^>]*\bdata-global-search-overlay\b[^>]*>/);
+              if (start < 0) return '';
+              let depth = 0;
+              for (let i = start; i < html.length;) {
+                const div = html.indexOf('<div', i);
+                const close = html.indexOf('</div>', i);
+                if (close < 0) return '';
+                if (div >= 0 && div < close) { depth += 1; i = div + 4; continue }
+                depth -= 1;
+                i = close + 6;
+                if (depth === 0) return html.slice(start, i);
+              }
+              return '';
+            };
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readFileSync(abs, 'utf-8');
+                const overlay = extractOverlay(html);
+                if (!overlay) continue;
+                const lang = html.match(/<html\b[^>]*\blang="([^"]+)"/i)?.[1] || 'en';
+                if (!fragments.has(lang)) fragments.set(lang, overlay);
+                html = html.replace(overlay, '');
+                if (!html.includes('search-overlay-loader.js')) {
+                  html = html.replace(/<\/body>/i, `${loader}</body>`);
+                }
+                writeFileSync(abs, html, 'utf-8');
+              }
+            };
+            walk(outDir);
+            for (const [lang, fragment] of fragments) {
+              writeFileSync(join(outDir, `search-overlay.${lang}.html`), fragment, 'utf-8');
+            }
+          },
+        },
+      };
+    })(),
+
+    // ── Extract the global search runtime from every page ─────────────
+    // The overlay markup is lazy now, but its small open/close controller was
+    // still inlined on every page. It is identical site-wide, so serve it once
+    // as a cacheable module instead.
+    (function chronicleExtractSearchRuntime() {
+      return {
+        name: 'chronicle-extract-search-runtime',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const runtimeDir = join(outDir, '_astro');
+            const written = new Set();
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readFileSync(abs, 'utf-8');
+                html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (full, attrs = '', body = '') => {
+                  if (!body.includes('data-global-search-overlay') || body.trim().length < 1000) return full;
+                  const hash = createHash('sha1').update(body).digest('hex').slice(0, 8);
+                  const fileName = `search-runtime.${hash}.js`;
+                  if (!written.has(fileName)) {
+                    writeFileSync(join(runtimeDir, fileName), body.trim(), 'utf-8');
+                    written.add(fileName);
+                  }
+                  return `<script${attrs} src="${BASE_PATH}_astro/${fileName}"></script>`;
+                });
+                writeFileSync(abs, html, 'utf-8');
+              }
+            };
+            walk(outDir);
+          },
+        },
+      };
+    })(),
+
+    // ── Extract site-wide inline shell runtimes ─────────────────────
+    // Route progress and footer layout logic are identical on every page.
+    // Keep only the page-specific boot snippets inline; serve the rest from
+    // cacheable modules.
+    (function chronicleExtractShellRuntime() {
+      return {
+        name: 'chronicle-extract-shell-runtime',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const runtimeDir = join(outDir, '_astro');
+            const written = new Set();
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readFileSync(abs, 'utf-8');
+                html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (full, attrs = '', body = '') => {
+                  const isShellRuntime = (body.includes('window.__chronicleRouteProgress') || body.includes("querySelector('.site-footer')")) && body.trim().length >= 800;
+                  if (!isShellRuntime) return full;
+                  const hash = createHash('sha1').update(body).digest('hex').slice(0, 8);
+                  const fileName = `shell-runtime.${hash}.js`;
+                  if (!written.has(fileName)) {
+                    writeFileSync(join(runtimeDir, fileName), body.trim(), 'utf-8');
+                    written.add(fileName);
+                  }
+                  return `<script${attrs} src="${BASE_PATH}_astro/${fileName}"></script>`;
+                });
+                writeFileSync(abs, html, 'utf-8');
+              }
+            };
+            walk(outDir);
+          },
+        },
+      };
+    })(),
+
+    // ── Bundle page CSS and defer below-the-fold plugin styles ───────
+    // Astro emits one stylesheet per component. A post page can end up with
+    // 18 CSS requests. Concatenate the page's critical-path stylesheet set
+    // into one hashed base file, and its body-level plugin styles into one
+    // async file. Fonts and Markdown typography keep their async links.
+    (function chronicleBundlePageCss() {
+      return {
+        name: 'chronicle-bundle-page-css',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const linkRe = /<link\b[^>]*\brel="stylesheet"[^>]*>/g;
+            const hrefRe = /\bhref="([^"]+)"/;
+            const inNoscript = (source, index) => {
+              const open = source.lastIndexOf('<noscript', index);
+              const close = source.lastIndexOf('</noscript>', index);
+              return open > close;
+            };
+            const readAsset = (href) => {
+              let rel = href.split('?')[0].replace(/^\/+/, '');
+              const base = BASE_PATH.replace(/^\/+|\/+$/g, '');
+              if (base && rel.startsWith(`${base}/`)) rel = rel.slice(base.length + 1);
+              return readFileSync(join(outDir, rel), 'utf-8');
+            };
+            const bundleCache = new Map();
+            const makeBundle = (hrefs) => {
+              const unique = [...new Set(hrefs)];
+              if (!unique.length) return null;
+              const contents = unique.map(readAsset).join('\n');
+              const hash = createHash('sha1').update(contents).digest('hex').slice(0, 10);
+              if (!bundleCache.has(hash)) {
+                const fileName = `chr-page.${hash}.css`;
+                writeFileSync(join(outDir, '_astro', fileName), contents, 'utf-8');
+                bundleCache.set(hash, fileName);
+              }
+              return `${BASE_PATH}_astro/${bundleCache.get(hash)}`;
+            };
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readFileSync(abs, 'utf-8');
+                const headEnd = html.indexOf('</head>');
+                if (headEnd < 0) continue;
+                let head = html.slice(0, headEnd);
+                let body = html.slice(headEnd);
+                const baseHrefs = [];
+                const asyncHrefs = [];
+                for (const match of head.matchAll(linkRe)) {
+                  if (inNoscript(head, match.index || 0)) continue;
+                  const tag = match[0];
+                  const href = tag.match(hrefRe)?.[1];
+                  if (!href || !href.includes('/_astro/') || /media="print"/.test(tag)) continue;
+                  baseHrefs.push(href);
+                }
+                for (const match of body.matchAll(linkRe)) {
+                  if (inNoscript(body, match.index || 0)) continue;
+                  const tag = match[0];
+                  const href = tag.match(hrefRe)?.[1];
+                  if (!href || !href.includes('/_astro/') || /media="print"/.test(tag)) continue;
+                  asyncHrefs.push(href);
+                }
+                const baseBundle = makeBundle(baseHrefs);
+                const asyncBundle = makeBundle(asyncHrefs);
+                if (baseBundle) {
+                  let first = true;
+                  head = head.replace(linkRe, (tag) => {
+                    const href = tag.match(hrefRe)?.[1];
+                    if (!href || !baseHrefs.includes(href)) return tag;
+                    if (first) { first = false; return `<link rel="stylesheet" href="${baseBundle}">`; }
+                    return '';
+                  });
+                }
+                if (asyncBundle) {
+                  body = body.replace(linkRe, (tag) => {
+                    const href = tag.match(hrefRe)?.[1];
+                    if (!href || !asyncHrefs.includes(href)) return tag;
+                    return '';
+                  });
+                  head += `<link rel="stylesheet" href="${asyncBundle}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${asyncBundle}"></noscript>`;
+                }
+                writeFileSync(abs, head + body, 'utf-8');
+              }
+            };
+            walk(outDir);
+          },
+        },
+      };
+    })(),
+
     // ── Defer Astro CSS: move component CSS off the critical path ──
     // Astro bundles all component <style> blocks into /_astro/*.css <link> tags
     // in <head>. These are render-blocking by default. This integration

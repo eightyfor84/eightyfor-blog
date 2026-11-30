@@ -71,7 +71,7 @@ const hasCovers = entries.some((entry) => Boolean(entry.cover));
 >
   <Fragment slot="head"><style is:inline set:html={collectionCritical} /></Fragment>
   <div class="collection-container">
-    <main class="collection-main">
+    <div class="collection-main">
       <section class="layer-list" id="collection-list-layer">
         <h1 class="section-title" tabindex="-1">{t('collection.title')}</h1>
         <div class:list={['collections-grid', { 'has-covers': hasCovers }]} id="collections-grid" aria-label={t('collection.title')}>
@@ -98,7 +98,7 @@ const hasCovers = entries.some((entry) => Boolean(entry.cover));
                 </div>
                 <div class="collection-card-content">
                   <div class="collection-card-heading">
-                    <h3 class="collection-card-title">{entry.name}</h3>
+                    <h3 class="collection-card-title font-semibold">{entry.name}</h3>
                     <span class="collection-card-meta">
                       {t(entry.posts === 1 ? 'collection.postsCountOne' : 'collection.postsCount').replace('{count}', String(entry.posts))}
                     </span>
@@ -114,6 +114,6 @@ const hasCovers = entries.some((entry) => Boolean(entry.cover));
           )}
         </div>
       </section>
-    </main>
+    </div>
   </div>
 </Layout>

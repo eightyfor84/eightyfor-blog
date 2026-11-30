@@ -4,8 +4,8 @@
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
       </svg>
-      <span class="fd-label">{{ label }}</span>
-      <span v-if="activeCount > 0" class="fd-badge">{{ activeCount }}</span>
+      <span class="fd-label font-medium">{{ label }}</span>
+      <span v-if="activeCount > 0" class="fd-badge font-bold">{{ activeCount }}</span>
       <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fd-chevron" :class="{ open }">
         <polyline points="6 9 12 15 18 9"/>
       </svg>
@@ -14,7 +14,7 @@
     <Teleport to="body">
       <div v-if="open" class="fd-popover" :style="popoverStyle" @click.stop>
         <div v-for="group in groups" :key="group.key" class="fd-group">
-          <div class="fd-group-label">{{ group.label }}</div>
+          <div class="fd-group-label font-semibold">{{ group.label }}</div>
           <label v-for="opt in group.options" :key="opt.value" class="fd-option"
             :class="{ active: isSelected(group.key, opt.value) }">
             <input type="checkbox" :checked="isSelected(group.key, opt.value)"
@@ -117,12 +117,11 @@ onBeforeUnmount(() => { document.removeEventListener('click', onClickOutside) })
 }
 .fd-trigger:hover,
 .fd-trigger.active { border-color: var(--accent); color: var(--app-text-pri); }
-.fd-label { font-weight: 500; }
+
 .fd-badge {
   background: var(--accent);
   color: #fff;
   font-size: .65rem;
-  font-weight: 700;
   min-width: 16px;
   height: 16px;
   border-radius: 8px;
@@ -152,7 +151,6 @@ onBeforeUnmount(() => { document.removeEventListener('click', onClickOutside) })
 .fd-group { display: flex; flex-direction: column; }
 .fd-group-label {
   font-size: .7rem;
-  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .4px;
   color: var(--app-text-sec);

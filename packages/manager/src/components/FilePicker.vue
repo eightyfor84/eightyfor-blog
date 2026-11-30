@@ -11,7 +11,7 @@
         </div>
 
         <div v-if="allowLocalPick" class="cloud-area-title">
-            <label>{{ t('filePicker.cloudPickLabel') || '从云端文件中选择' }}</label>
+            <label class="font-semibold">{{ t('filePicker.cloudPickLabel') || '从云端文件中选择' }}</label>
         </div>
 
         <!-- Part 2: Cloud resource area -->
@@ -147,7 +147,7 @@
                                             </svg>
                                         </div>
                                     </td>
-                                    <td class="name-col">{{ f.displayname || f.name }}</td>
+                                    <td class="name-col font-normal">{{ f.displayname || f.name }}</td>
                                     <td class="type-col">{{ f.type }}</td>
                                     <td class="created-col">{{ formatDateTime(f.created,locale,'relative','show-weekday','hide-seconds','24h',t) }}</td>
                                 </tr>
@@ -865,10 +865,7 @@ watch(() => props.selectionMode, () => {
     padding: .75rem 1rem;
 }
 
-.cloud-area-title label{
-    font-weight: 600;
-    font-variation-settings: 'wght' 600;
-}
+
 
 .cloud-area {
     display: flex;
@@ -948,10 +945,7 @@ watch(() => props.selectionMode, () => {
     padding: .45rem .6rem
 }
 
-.type-tab.active {
-    background: var(--comp-bg);
-    font-weight: 600
-}
+
 
 .cloud-main {
     flex: 1;
@@ -1159,7 +1153,6 @@ watch(() => props.selectionMode, () => {
     text-align: left;
     cursor: pointer;
     padding: 0.4rem 0.5rem;
-    font-weight: 500;
     color: var(--comp-text-sec);
     border-bottom: 1px solid var(--border-color);
     transition: color 0.2s
@@ -1207,9 +1200,7 @@ watch(() => props.selectionMode, () => {
     padding: 0.35rem 0.4rem
 }
 
-.list .name-col {
-    font-weight: 400
-}
+
 
 .list .type-col {
     color: var(--comp-text-sec);

@@ -1,7 +1,7 @@
 <template>
   <transition name="toast-fade">
     <div v-if="visible"
-         :class="['global-toast', `pos-${position}`, `shape-${shape}`, `status-${status}`]"
+         :class="['global-toast', 'font-semibold', `pos-${position}`, `shape-${shape}`, `status-${status}`]"
          role="status" aria-live="polite"
          @click="handleClick">
       <span v-if="!rich">{{ message }}</span>
@@ -47,7 +47,6 @@ function handleClick(event: MouseEvent) {
 .global-toast {
   position: fixed;
   z-index: 9999;
-  font-weight: 600;
   max-width: 420px;
   padding: 0.6rem 0.9rem;
   word-break: break-word;

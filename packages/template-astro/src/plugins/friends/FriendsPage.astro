@@ -96,7 +96,7 @@ const metaDescription =
 >
   <Fragment slot="head"><style is:inline set:html={friendsCritical} /></Fragment>
   <div class="friends-container">
-    <main class="friends-main">
+    <div class="friends-main">
       <h1 class="section-title">{t("friends.title")}</h1>
       {friendsCards.length ? (
       <div
@@ -143,7 +143,7 @@ const metaDescription =
 
                 <div class="friend-card__copy">
                   {storyHref && (
-                    <a class="friend-card__story" href={storyHref}>
+                    <a class="friend-card__story font-semibold" href={storyHref}>
                       {t("friends.viewStory")}
                     </a>
                   ) }
@@ -157,7 +157,7 @@ const metaDescription =
       ) : (
         <div class="friends-empty">{t("friends.empty")}</div>
       )}
-    </main>
+    </div>
   </div>
 </Layout>
 
