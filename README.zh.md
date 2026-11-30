@@ -124,7 +124,7 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 1. **`data/site.yml`** — 站点名、描述、强调色、首页模式、RSS、统计和文章页元信息。插件行为与内容在 `data/plugins/<id>/config.yml` 和 `content.yml`。
 2. **`data/profile.yml`** — 作者名、简介、链接。头像放 `data/avatar/`（自动发现）。
 3. **`SITE_URL`** — 一个仓库变量（Settings → Variables），或使用根 Pages 仓库；RSS、`sitemap.xml` 与 `robots.txt` 都读它。详见[部署](#部署)。
-4. **品牌资产** — `npm run assets` 会读 `data/site.yml` 的站点名、描述与强调色，重新生成默认社交分享图（`public/branding/og-default.png`）、favicon 全套与 `site.webmanifest`。想用自己的图标：把 `favicon.svg` / `favicon-32.png` / `favicon.ico` / `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` 放进 `data/branding/`（目录即设置，和头像一致），或在「外观」设置里打开 **Use Avatar as Icon / 用头像作为站点图标** 改用 `data/avatar/`。显式文件优先于头像。
+4. **品牌资产** — `npm run assets` 会读 `data/site.yml` 的站点名、描述与强调色，重新生成默认社交分享图（`public/branding/og-default.png`）、favicon 全套与 `site.webmanifest`。想用自己的图标：把 `favicon.svg` / `favicon-32.png` / `favicon.ico` / `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` 放进 `data/branding/`（目录即设置，和头像一致），或在「外观」设置里打开 **Use Avatar as Icon / 用头像作为站点图标** 改用 `data/avatar/site.*`（没有 site 头像时回退到 `data/avatar/` 的第一张图片）。显式文件优先于头像。
 5. **写文章** — `data/posts/<slug>/index.md` 加 YAML frontmatter，或用 CMS（`npm run dev:cms`）。frontmatter 里加 `image: /assets/cover.jpg`（或绝对地址）即可作为社交分享图，`twitter:card` 也会升级为 `summary_large_image`。
 6. **提交推送** — CI 构建并部署。
 
