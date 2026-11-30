@@ -860,37 +860,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
       })();
     </script>
 
-    <style is:inline>
-      /* 状态：.is-active 显示；.is-done = 已到 100%。
-         宽度由 JS 驱动：14% → 慢导航 60% → 100%。 */
-      #route-progress {
-        position: fixed;
-        inset: 0 0 auto;
-        height: 2px;
-        z-index: 100000;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 180ms ease; /* 消失时短渐隐 */
-      }
-      #route-progress span {
-        display: block;
-        height: 100%;
-        width: 0;
-        /* 以 accent-readable 为基色（深色偏亮、浅色偏深），右端向白混一点 */
-        background: linear-gradient(90deg, var(--accent-readable), color-mix(in srgb, var(--accent-readable) 55%, #fff));
-        box-shadow: 0 0 10px color-mix(in srgb, var(--accent-readable) 55%, transparent);
-        transition: width 220ms cubic-bezier(.2, .8, .2, 1);
-      }
-      #route-progress.is-active { opacity: 1; }
-      /* 只在加载中压暗内容；到 100%（is-done）立即恢复，压暗不进入换页过渡 */
-      #route-progress.is-active:not(.is-done) ~ #app {
-        opacity: .75;
-        transition: opacity 100ms ease;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #route-progress.is-active:not(.is-done) ~ #app { transition: none; }
-      }
-    </style>
+    
     <script is:inline>
       (() => {
         if (window.__chronicleRouteProgress) return;

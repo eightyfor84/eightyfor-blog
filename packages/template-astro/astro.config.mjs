@@ -323,7 +323,15 @@ export default defineConfig({
                 if (entry.isDirectory()) { walk(abs); continue }
                 if (!entry.name.endsWith('.html')) continue;
                 const html = readFileSync(abs, 'utf-8');
-                const next = html.replace(/<!--[\s\S]*?-->/g, (comment) => marker.test(comment.trim()) ? '' : comment);
+                let next = html.replace(/<!--[\s\S]*?-->/g, (comment) => marker.test(comment.trim()) ? '' : comment);
+                // Plugin components can render the same stylesheet link twice
+                // (sidebar + inline variants). Keep the first exact tag only.
+                const seenLinks = new Set();
+                next = next.replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/g, (tag) => {
+                  if (seenLinks.has(tag)) return '';
+                  seenLinks.add(tag);
+                  return tag;
+                });
                 if (next !== html) writeFileSync(abs, next, 'utf-8');
               }
             };
