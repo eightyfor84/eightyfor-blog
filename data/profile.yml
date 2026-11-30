@@ -22,3 +22,11 @@ profiles:
       - platform: Github
         handle: vanvanhasnophi
         url: https://github.com/vanvanhasnophi
+  waiwai:
+    kind: person
+    name: Waiwai
+    avatar: /data/avatar/waiwai.jpg
+    bio: 非常乐意并享受被人挂网上的感觉 (经本人强烈要求，不放本人照片，用家属照片代替)
+    loc: Suzhou
+    link: ""
+    accounts: []

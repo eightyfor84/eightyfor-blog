@@ -1,8 +1,8 @@
 ---
 title: About
 date: 2026-06-13
-status: published
-kind: about
+type: article
+visibility: visible
 ---
 
 

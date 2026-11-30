@@ -1,7 +1,7 @@
 # Chronicle Aurora — Site Background
 # 纯色背景：深色黑 / 浅色白（无图片、无视频）
-baseColorLight: "#ffffff"
-baseColorDark: "#000000"
+baseColorLight: ""
+baseColorDark: ""
 layers:
   - type: html
     htmlType: texture
