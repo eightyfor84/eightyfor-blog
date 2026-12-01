@@ -21,6 +21,15 @@ const {
 ---
 
 <div class="global-search-overlay" data-global-search-overlay hidden>
+  {/* Mobile-only dismiss hint — a child of the overlay (the dimmed mask), not of
+      the search experience. It is a glyph, not a control: the strip above the
+      search box already closes the overlay, so the tap passes through
+      (pointer-events: none). */}
+  <div class="overlay-dismiss-hint" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  </div>
   <div class="global-search-panel" data-global-search-panel role="dialog" aria-modal="true" aria-label={t("nav.search")}>
     <SearchExperience
       mode="overlay"

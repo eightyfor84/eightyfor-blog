@@ -53,10 +53,32 @@
     transform: translateY(0) scale(1);
   }
 
+  .overlay-dismiss-hint {
+    display: none;
+  }
+
   @media (max-width: 768px){
     .global-search-panel {
       margin-top: 60px;
       height: calc(100vh - 120px);
+    }
+    /* Dismiss hint: a child of the overlay shell, sitting in the blank strip
+       above the search box's right end — which is already a close target (tap
+       outside the panel). Never a control: pointer-events stay off so the tap
+       lands on the backdrop behind it. */
+    .overlay-dismiss-hint {
+      display: block;
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      pointer-events: none;
+      color: var(--comp-text-sec);
+      opacity: 0.8;
+    }
+    .overlay-dismiss-hint svg {
+      width: 22px;
+      height: 22px;
+      display: block;
     }
   }
 

@@ -30,6 +30,11 @@
     const host = getMask() || (surface?.isConnected ? surface : null)
     if (host) {
       surface = host
+      mask = host
+      // The nav trigger already unhid and opened this node inline, at first
+      // paint. Restarting the transition here would blink the backdrop, so only
+      // animate when it is actually still closed.
+      if (!host.hidden && host.classList.contains('is-open')) return
       host.hidden = false
       host.classList.remove('is-open')
       // Let the browser commit the hidden→visible styles before enabling the
@@ -59,6 +64,7 @@
     const target = mask || getMask() || (surface?.isConnected ? surface : null)
     if (!target) return
     target.classList.remove('is-open')
+    document.body.style.overflow = ''
     if (immediate) {
       target.hidden = true
       mask = null
@@ -166,7 +172,17 @@
       }
       if (!ok) {
         hideMask({ immediate: true })
-        window.location.href = `${base}${lang}/search/`
+        // No pre-built fragment yet (dev server, or a click while the page is
+        // still parsing). The overlay may simply be inline further down the
+        // document, so wait for `load` and try once more.
+        if (document.readyState === 'complete') {
+          // Still nothing to open. Do not navigate to /search: that page hands
+          // the query back to the overlay and bounces the reader to the home
+          // page, which is worse than a click that does nothing.
+          console.warn('[search] overlay could not be loaded; staying on the page')
+          return
+        }
+        window.addEventListener('load', () => openSearch(detail), { once: true })
         return
       }
       if (mask) {
@@ -236,8 +252,43 @@
   if (document.readyState === 'complete') consumePending()
   else window.addEventListener('load', consumePending, { once: true })
   window.addEventListener('load', scheduleIdlePreload, { once: true })
+
+  // The nav trigger intercepts its own click at first paint (before this module
+  // runs) and leaves the intent on `window.__chrSearchIntent`. Open it as soon
+  // as the loader is alive, so an early click is not lost — and never falls
+  // back to navigating to /search.
+  function consumeIntent() {
+    const intent = window.__chrSearchIntent
+    if (window.__chrSearchCancelled) {
+      // The reader dismissed the backdrop before this module started.
+      window.__chrSearchCancelled = false
+      window.__chrSearchIntent = null
+      return
+    }
+    if (!intent) return
+    window.__chrSearchIntent = null
+    openSearch(intent && typeof intent === 'object' ? intent : {})
+  }
+
+  document.addEventListener('chronicle:search-intent', (event) => {
+    window.__chrSearchIntent = null
+    window.__chrSearchCancelled = false
+    openSearch((event && event.detail) || {})
+  })
+
+  // The inline trigger already hid the mask; drop any in-flight install so a
+  // pending fragment cannot pop the overlay back open after a dismissal.
+  document.addEventListener('chronicle:cancel-search', () => {
+    window.__chrSearchCancelled = false
+    cancelOpen()
+  })
+
+  if (document.readyState === 'complete') consumeIntent()
+  else window.addEventListener('load', consumeIntent, { once: true })
+
   document.addEventListener('astro:page-load', () => {
     consumePending()
+    consumeIntent()
     scheduleIdlePreload()
   })
 
