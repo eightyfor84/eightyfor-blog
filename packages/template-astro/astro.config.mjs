@@ -347,54 +347,14 @@ export default defineConfig({
     // The overlay is ~7 KB on every page even when closed. Extract its markup
     // once per locale into /search-overlay.<lang>.html and inject it on demand.
     // The component's existing script, search bootstrap and CSS stay global.
-    (function chronicleLazyGlobalSearch() {
-      return {
-        name: 'chronicle-lazy-global-search',
-        hooks: {
-          'astro:build:done': async ({ dir }) => {
-            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
-            const fragments = new Map();
-            const loader = `<script type="module" src="${BASE_PATH}search-overlay-loader.js"></script>`;
-            const extractOverlay = (html) => {
-              const start = html.search(/<div\b[^>]*\bdata-global-search-overlay\b[^>]*>/);
-              if (start < 0) return '';
-              let depth = 0;
-              for (let i = start; i < html.length;) {
-                const div = html.indexOf('<div', i);
-                const close = html.indexOf('</div>', i);
-                if (close < 0) return '';
-                if (div >= 0 && div < close) { depth += 1; i = div + 4; continue }
-                depth -= 1;
-                i = close + 6;
-                if (depth === 0) return html.slice(start, i);
-              }
-              return '';
-            };
-            const walk = (current) => {
-              for (const entry of readdirSync(current, { withFileTypes: true })) {
-                const abs = join(current, entry.name);
-                if (entry.isDirectory()) { walk(abs); continue }
-                if (!entry.name.endsWith('.html')) continue;
-                let html = readFileSync(abs, 'utf-8');
-                const overlay = extractOverlay(html);
-                if (!overlay) continue;
-                const lang = html.match(/<html\b[^>]*\blang="([^"]+)"/i)?.[1] || 'en';
-                if (!fragments.has(lang)) fragments.set(lang, overlay);
-                html = html.replace(overlay, '');
-                if (!html.includes('search-overlay-loader.js')) {
-                  html = html.replace(/<\/body>/i, `${loader}</body>`);
-                }
-                writeFileSync(abs, html, 'utf-8');
-              }
-            };
-            walk(outDir);
-            for (const [lang, fragment] of fragments) {
-              writeFileSync(join(outDir, `search-overlay.${lang}.html`), fragment, 'utf-8');
-            }
-          },
-        },
-      };
-    })(),
+    // The global search overlay used to be extracted into
+    // /search-overlay.<lang>.html and injected by a loader script. That turned
+    // one UI into two lifetimes (a mask node plus a fragment that replaced it),
+    // needed a hard /search fallback and could not be exercised by the dev
+    // server, which has no build-time fragment. The markup now ships inline on
+    // every page (~2 KB gzipped) and the heavy parts — engine, index, results —
+    // still load lazily.
+
 
     // ── Extract the global search runtime from every page ─────────────
     // The overlay markup is lazy now, but its small open/close controller was
@@ -415,6 +375,10 @@ export default defineConfig({
                 if (!entry.name.endsWith('.html')) continue;
                 let html = readFileSync(abs, 'utf-8');
                 html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (full, attrs = '', body = '') => {
+                  // `data-keep-inline` opts a script out: the nav trigger's tiny
+                  // first-paint interception must not become a deferred module,
+                  // or the click that opens the mask is handled too late.
+                  if (attrs.includes('data-keep-inline')) return full;
                   if (!body.includes('data-global-search-overlay') || body.trim().length < 1000) return full;
                   const hash = createHash('sha1').update(body).digest('hex').slice(0, 8);
                   const fileName = `search-runtime.${hash}.js`;
@@ -437,6 +401,41 @@ export default defineConfig({
     // Route progress and footer layout logic are identical on every page.
     // Keep only the page-specific boot snippets inline; serve the rest from
     // cacheable modules.
+    // ── Preload the search engine chunk ──────────────────────────────────────
+    // The overlay panel only opens once the interaction layer is ready, and
+    // that layer is a dynamic import the browser discovers only after the
+    // bootstrap runs (FCP + idle). On a slow link that meant the panel could
+    // wait seconds after the click. A modulepreload link starts the download
+    // with the rest of the page, without executing anything.
+    (function chroniclePreloadSearchEngine() {
+      return {
+        name: 'chronicle-preload-search-engine',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const assets = join(outDir, '_astro');
+            const engine = readdirSync(assets).find((name) => /^search-engine\..*\.js$/.test(name));
+            if (!engine) return;
+            const href = `${BASE_PATH}_astro/${engine}`;
+            const tag = `<link rel="modulepreload" href="${href}" crossorigin>`;
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readFileSync(abs, 'utf-8');
+                if (html.includes(href)) continue;
+                const at = html.search(/<\/head>/i);
+                if (at < 0) continue;
+                html = html.slice(0, at) + tag + html.slice(at);
+                writeFileSync(abs, html, 'utf-8');
+              }
+            };
+            walk(outDir);
+          },
+        },
+      };
+    })(),
     (function chronicleExtractShellRuntime() {
       return {
         name: 'chronicle-extract-shell-runtime',

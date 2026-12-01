@@ -51,6 +51,10 @@ let _lightIndexPromise: Promise<any[]> | null = null;
 let _fullIndex: any[] | null = null;
 let _fullIndexPromise: Promise<any[]> | null = null;
 let _allTagData: { name: string; count: number }[] | null = null;
+// Index fetch priority hint: the idle warm-up is `low`, opening the overlay
+// raises it to `high` so the request competes with the interaction, not with
+// the page's critical resources.
+let _indexPriority: 'low' | 'high' = 'low';
 
 // Per-instance controllers — one active init per instanceId (soft-nav re-init
 // aborts the previous one).
@@ -69,6 +73,9 @@ const RESULT_ICONS: Record<string, string> = {
 };
 
 export function initSearchExperience(config: SearchEngineConfig) {
+  // The interaction chunk is here: from now on the index is the only thing
+  // standing between the reader and results, so its fetches take priority.
+  _indexPriority = 'high';
   const {
     instanceId,
     mode,
@@ -192,7 +199,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
   async function loadLightIndex() {
     if (_lightIndex) return _lightIndex;
     if (!_lightIndexPromise) {
-      _lightIndexPromise = fetch(indexUrl, { cache: 'no-cache' })
+      _lightIndexPromise = fetch(indexUrl, { cache: 'no-cache', priority: _indexPriority } as RequestInit)
         .then((r) => { if (!r.ok) throw new Error('index fetch failed: ' + r.status); return r.json(); })
         .then((raw) => {
           // indexVersion 2 wrapper / bare array / legacy object keyed by id.
@@ -207,7 +214,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
   async function loadFullIndex() {
     if (_fullIndex) return _fullIndex;
     if (!_fullIndexPromise) {
-      _fullIndexPromise = fetch(fullIndexUrl, { cache: 'no-cache' })
+      _fullIndexPromise = fetch(fullIndexUrl, { cache: 'no-cache', priority: _indexPriority } as RequestInit)
         .then((r) => { if (!r.ok) throw new Error('full index fetch failed: ' + r.status); return r.json(); })
         .then((raw) => {
           _fullIndex = normalizePostIndex(raw);
@@ -1153,14 +1160,40 @@ export function initSearchExperience(config: SearchEngineConfig) {
   } else {
     // Overlay: lazy-load the index on first open, and reset on close so the
     // next open starts clean. Delegated to document so it survives soft navs.
-    document.addEventListener('chronicle:global-search-open', () => prime(), { signal });
+    document.addEventListener('chronicle:global-search-open', () => {
+      // The reader is waiting now: this is the priority bump for the index.
+      _indexPriority = 'high';
+      prime();
+    }, { signal });
     document.addEventListener('chronicle:global-search-close', () => resetExperience(), { signal });
     document.addEventListener('chronicle:search-apply', () => applyOverlayExternalState(), { signal });
 
-    // If the overlay is already open when we (lazily) init — e.g. the user
-    // pressed Cmd+K before the engine module finished loading — prime now.
-    const overlay = document.querySelector('[data-global-search-overlay]');
-    if (overlay && !overlay.hidden) prime();
+    // The index is only fetched once the panel is on screen (`prime()` on
+    // open). Warming it earlier competed with the engine chunk download and
+    // delayed the panel on slow links, which is the wrong order: the panel
+    // does not need the index to appear.
+    // The first-paint script may already have opened the mask and stashed the
+    // intent (query/tags) on the overlay dataset. Mark the interaction layer
+    // ready so the panel becomes visible and interactive, and — when we were
+    // opened before this engine existed — run that search now instead of
+    // waiting for a second click.
+    const overlayEl = document.querySelector('[data-global-search-overlay]');
+    if (overlayEl) {
+      overlayEl.classList.add('is-ready');
+      overlayEl.classList.remove('is-loading');
+      overlayEl.removeAttribute('aria-busy');
+      const overlayInput = overlayEl.querySelector('#search-input') as HTMLInputElement | null;
+      if (overlayInput) overlayInput.disabled = false;
+      const hasIntent = Boolean(
+        overlayEl.dataset.searchKeyword || overlayEl.dataset.searchTags || overlayEl.dataset.searchView,
+      );
+      if (!overlayEl.hidden) {
+        document.dispatchEvent(new CustomEvent('chronicle:global-search-open'));
+        prime();
+        if (hasIntent) applyOverlayExternalState();
+        overlayInput?.focus();
+      }
+    }
   }
 }
 

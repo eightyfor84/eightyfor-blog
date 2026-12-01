@@ -19,6 +19,15 @@
     opacity: 1;
     visibility: visible;
   }
+
+  /* Engine chunk still on its way: the panel is already on screen, but its
+     controls read as loading instead of looking dead. */
+  .global-search-overlay.is-loading .search-box-wrapper {
+    opacity: 0.6;
+  }
+  .global-search-overlay.is-loading #search-input {
+    cursor: progress;
+  }
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .global-search-overlay {
       -webkit-backdrop-filter: blur(16px);

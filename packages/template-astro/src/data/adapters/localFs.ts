@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import crypto from 'node:crypto';
-import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase } from '../../utils/chronicleMarkdown';
+import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase, setRenderPageRoute } from '../../utils/chronicleMarkdown';
 import { resolveDataDir } from '../dataDir';
 import { discoverPageSources, type PageSource } from '../loaders/pagesLoader';
 import { parsePostFile } from '../loaders/postsLoader';
@@ -815,7 +815,9 @@ export function getPage(id: string, locale?: string): LocalPage | null {
             // No post context: relative assets resolve inside the page directory.
             setRenderPostId('');
             setRelativeAssetBase(entry.assetBase);
+            setRenderPageRoute('/' + loc + '/p/' + id + '/');
             compiledHtml = renderChronicleMarkdown(body, loc);
+            setRenderPageRoute('');
             _htmlCache.set(cacheKey, compiledHtml);
         } catch (e) {
             console.warn('[localDataSource] Failed to render markdown for page', id, e);

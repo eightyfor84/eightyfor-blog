@@ -764,8 +764,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <FilePreviewModal />
 
-    {OverlaySlot ? <div class="global-search-overlay" data-search-loading-mask hidden aria-hidden="true"><div class="global-search-backdrop" data-global-search-backdrop></div></div> : null}
-    {OverlaySlot ? <OverlaySlot locale={locale} routePrefix={routePrefix} t={t} searchSuggestionsEnabled={featureFlags.searchSuggestions !== false} fullTextSearchEnabled={featureFlags.fullTextSearch === true} /> : null}
+        {OverlaySlot ? <OverlaySlot locale={locale} routePrefix={routePrefix} t={t} searchSuggestionsEnabled={featureFlags.searchSuggestions !== false} fullTextSearchEnabled={featureFlags.fullTextSearch === true} /> : null}
 
 
     <!-- Deferred link prefetch: activates only after the page is idle.

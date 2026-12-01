@@ -17,41 +17,58 @@ const searchHref = buildLocalizedPath(locale, '/search');
 const isActive = activePath.startsWith('/search');
 ---
 
-<script is:inline>
-  // First-paint interception, independent of the lazy search chunk:
-  //
-  //  · the nav trigger is an <a href="/search"> — block its default immediately
-  //    (a click before the loader ran used to bounce through /search);
-  //  · the dimmed backdrop is plain HTML in the page, so it can be shown in the
-  //    same task as the click — the header buttons react that fast too;
-  //  · and because the backdrop is real DOM with real CSS, it can also be
-  //    dismissed in that same window: clicking it cancels the pending open
-  //    before any search JS exists.
-  //
-  // The loader later reuses this exact node as the real overlay, and reads
-  // `window.__chrSearchIntent` if the click happened before it started.
+<script is:inline data-keep-inline>
+  // First-paint interception for every in-site search entry point. The overlay
+  // markup now ships inline on the page, so opening it needs no lazy chunk:
+  // this script unhides the single overlay node in the same task as the click.
+  // `data-keep-inline` keeps the build from turning it into a deferred module.
   (() => {
-    if (window.__chronicleSearchIntentBound) return;
-    window.__chronicleSearchIntentBound = true;
+    if (window.__chronicleSearchOpenBound) return;
+    window.__chronicleSearchOpenBound = true;
 
-    let failSafe = 0;
+    const CLOSE_MS = 220;
 
-    const cancelMask = (event) => {
-      const mask = document.querySelector('[data-search-loading-mask]');
-      if (mask) {
-        mask.classList.remove('is-open');
-        mask.hidden = true;
+    const detailFor = (target) => {
+      if (target.hasAttribute('data-global-search')) {
+        return {
+          keyword: target.getAttribute('data-search-keyword') || '',
+          tags: target.getAttribute('data-search-tags') || '',
+          view: target.getAttribute('data-search-view') || '',
+        };
+      }
+      // A tag chip inside a card link: open tag search, don't follow the post.
+      if (target.closest('.post-tags')) {
+        let label = (target.textContent || '').replace(/^#\s*/, '').trim();
+        if (label === 'Featured' || label === '精选') label = 'featured';
+        return label ? { keyword: '', tags: label, view: '' } : null;
+      }
+      try {
+        const url = new URL(target.getAttribute('href') || '', location.origin);
+        if (url.origin !== location.origin) return null;
+        const path = url.pathname.replace(/\/+$/, '');
+        if (path !== '/search' && !path.endsWith('/search')) return null;
+        return {
+          keyword: url.searchParams.get('keyword') || '',
+          tags: url.searchParams.get('tags') || '',
+          view: url.searchParams.get('view') || '',
+        };
+      } catch {
+        return null;
+      }
+    };
+
+    const closeOverlay = (event) => {
+      const overlay = document.querySelector('[data-global-search-overlay]');
+      if (overlay) {
+        overlay.classList.remove('is-open');
+        overlay.classList.remove('is-loading');
+        overlay.removeAttribute('aria-busy');
+        window.setTimeout(() => {
+          if (!overlay.classList.contains('is-open')) overlay.hidden = true;
+        }, CLOSE_MS);
       }
       document.body.style.overflow = '';
-      window.__chrSearchIntent = null;
-      window.__chrSearchCancelled = true;
-      if (failSafe) {
-        window.clearTimeout(failSafe);
-        failSafe = 0;
-      }
-      // Tell a loader that may already be installing the fragment to drop the
-      // request; when it is not there yet, the flag covers it on startup.
-      document.dispatchEvent(new CustomEvent('chronicle:cancel-search'));
+      document.dispatchEvent(new CustomEvent('chronicle:global-search-close'));
       if (event) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -60,45 +77,55 @@ const isActive = activePath.startsWith('/search');
 
     document.addEventListener('click', (event) => {
       if (!(event.target instanceof Element)) return;
+      const overlay = document.querySelector('[data-global-search-overlay]');
 
-      // Dismiss the backdrop while the search chunk is still loading.
-      if (event.target.closest('[data-search-loading-mask]')) {
-        cancelMask(event);
-        return;
+      // Close: any click on the overlay that is not inside the panel.
+      if (overlay && !overlay.hidden && !event.target.closest('[data-global-search-panel]')) {
+        if (event.target.closest('[data-global-search-overlay]')) {
+          closeOverlay(event);
+          return;
+        }
       }
 
-      const target = event.target.closest('[data-global-search]');
+      const target = event.target.closest('[data-global-search], .post-tags .tag, a[href]');
       if (!target) return;
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const detail = detailFor(target);
+      if (!detail) return;
       event.preventDefault();
       event.stopImmediatePropagation();
 
-      window.__chrSearchCancelled = false;
-
-      // React now, not when the lazy chunk arrives: the backdrop is already in
-      // the page (hidden), so unhide it in the same task as the click.
-      const mask = document.querySelector('[data-search-loading-mask]');
-      if (mask && !mask.classList.contains('is-open')) {
-        mask.hidden = false;
-        void mask.offsetWidth;
-        mask.classList.add('is-open');
-        document.body.style.overflow = 'hidden';
-        // If neither the fragment nor an inline overlay ever shows up, don't
-        // leave a dead dimmed page behind.
-        if (failSafe) window.clearTimeout(failSafe);
-        failSafe = window.setTimeout(() => {
-          if (document.querySelector('[data-global-search-overlay]')) return;
-          cancelMask(null);
-        }, 6000);
-      }
-
-      const detail = {
-        keyword: target.getAttribute('data-search-keyword') || '',
-        tags: target.getAttribute('data-search-tags') || '',
-        view: target.getAttribute('data-search-view') || '',
-      };
       window.__chrSearchIntent = detail;
-      document.dispatchEvent(new CustomEvent('chronicle:search-intent', { detail }));
+      if (overlay) {
+        // Show the mask right away. The panel only gets `is-open` once the
+        // engine is ready, so its slide/fade plays from the closed state
+        // instead of being revealed late with the animation already spent.
+        overlay.hidden = false;
+        void overlay.offsetWidth;
+        overlay.classList.add('is-open');
+        // The panel is just markup: show it now. While the engine chunk is still
+        // on its way the input is disabled and dimmed, so it reads as loading
+        // instead of dead.
+        const ready = overlay.classList.contains('is-ready');
+        if (!ready) {
+          overlay.classList.add('is-loading');
+          overlay.setAttribute('aria-busy', 'true');
+          const pendingInput = overlay.querySelector('#search-input');
+          if (pendingInput) pendingInput.disabled = true;
+        }
+        document.body.style.overflow = 'hidden';
+        // The engine reads these when it initialises, so an intent captured
+        // before it exists is not lost.
+        if (detail.keyword) overlay.dataset.searchKeyword = detail.keyword;
+        else delete overlay.dataset.searchKeyword;
+        if (detail.tags) overlay.dataset.searchTags = detail.tags;
+        else delete overlay.dataset.searchTags;
+        if (detail.view) overlay.dataset.searchView = detail.view;
+        else delete overlay.dataset.searchView;
+      }
+      document.dispatchEvent(new CustomEvent('chronicle:global-search-open'));
+      document.dispatchEvent(new CustomEvent('chronicle:open-search', { detail }));
+      document.dispatchEvent(new CustomEvent('chronicle:search-apply', { detail }));
     }, true);
   })();
 </script>
