@@ -41,8 +41,8 @@
     height: 70vh;
     display: flex;
     flex-direction: column;
-    border-radius: 16px;
-    overflow: hidden;
+    padding: 0;
+    overflow: visible;
     background: transparent;
     /* Enter/exit: slide down + slight scale (fade is inherited from the
        overlay shell's opacity transition). */
@@ -77,7 +77,6 @@
        to 0 height and never appear. */
     height: 100%;
     min-height: 0;
-    padding: 16px;
     box-sizing: border-box;
     color: var(--app-text-pri);
   }

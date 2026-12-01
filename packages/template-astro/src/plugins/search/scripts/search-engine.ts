@@ -41,6 +41,8 @@ export interface SearchEngineConfig {
   tagSearchTerms?: Record<string, string[]>;
   /** Lowercased tag term (name/alias/localized) → canonical tag name. */
   tagAliases?: Record<string, string>;
+  /** Type badge per post type (label + icon), from the plugin that owns it. */
+  typeBadges?: Record<string, { label: string; icon?: string }>;
 }
 
 // Index caches — shared across soft-navigation re-inits so we only fetch once.
@@ -53,6 +55,18 @@ let _allTagData: { name: string; count: number }[] | null = null;
 // Per-instance controllers — one active init per instanceId (soft-nav re-init
 // aborts the previous one).
 const _controllers = new Map<string, AbortController>();
+
+/**
+ * Core fallback glyphs for the card's left rail. Plugin-owned types bring their
+ * own icon via `postTypes.badge` (slides does), so this only covers core kinds.
+ * 24px viewBox rendered at 18px, stroke = currentColor.
+ */
+const RESULT_ICONS: Record<string, string> = {
+  article:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>',
+  collection:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5z"/><path d="M3 12.5 12 17l9-4.5"/><path d="M3 17 12 21.5 21 17"/></svg>',
+};
 
 export function initSearchExperience(config: SearchEngineConfig) {
   const {
@@ -71,6 +85,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
     tagLabels = {},
     tagSearchTerms = {},
     tagAliases = {},
+    typeBadges = {},
   } = config;
 
   const tagLabel = (name) => tagLabels[String(name)] || String(name);
@@ -85,6 +100,14 @@ export function initSearchExperience(config: SearchEngineConfig) {
   const tagMatches = (name, keyword) => {
     const terms = [name, tagDisplayLabel(name), ...(tagSearchTerms[name] || [])];
     return terms.some((term) => String(term).toLowerCase().includes(keyword));
+  };
+  // Relation terms (friend names, collection titles) match loosely: case and
+  // whitespace are not significant, and a substring is enough — "githubpages"
+  // and "git hub" both have to find "GitHub Pages".
+  const foldTerm = (value) => String(value ?? '').toLowerCase().replace(/\s+/g, '');
+  const looseIncludes = (haystack, needle) => {
+    const term = foldTerm(needle);
+    return term.length > 0 && foldTerm(haystack).includes(term);
   };
 
   // Abort any prior init for this instance, then start fresh.
@@ -169,7 +192,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
   async function loadLightIndex() {
     if (_lightIndex) return _lightIndex;
     if (!_lightIndexPromise) {
-      _lightIndexPromise = fetch(indexUrl, { cache: 'force-cache' })
+      _lightIndexPromise = fetch(indexUrl, { cache: 'no-cache' })
         .then((r) => { if (!r.ok) throw new Error('index fetch failed: ' + r.status); return r.json(); })
         .then((raw) => {
           // indexVersion 2 wrapper / bare array / legacy object keyed by id.
@@ -184,7 +207,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
   async function loadFullIndex() {
     if (_fullIndex) return _fullIndex;
     if (!_fullIndexPromise) {
-      _fullIndexPromise = fetch(fullIndexUrl, { cache: 'force-cache' })
+      _fullIndexPromise = fetch(fullIndexUrl, { cache: 'no-cache' })
         .then((r) => { if (!r.ok) throw new Error('full index fetch failed: ' + r.status); return r.json(); })
         .then((raw) => {
           _fullIndex = normalizePostIndex(raw);
@@ -529,28 +552,64 @@ export function initSearchExperience(config: SearchEngineConfig) {
   }
 
   async function localSearch(keyword, tags = []) {
-    let entries = await loadSearchEntries();
+    const entries = await loadSearchEntries();
     const kw = String(keyword || '').trim().toLowerCase();
 
+    // Collections arrive as their own documents in the full index; they carry a
+    // url and never take part in tag filtering (that is a post-only concept).
+    const isCollectionDoc = (doc) => doc.kind === 'collection' || doc.type === 'collection';
+    const collections = kw
+      ? entries.filter((doc) => isCollectionDoc(doc)
+          && (looseIncludes(doc.title, kw) || looseIncludes(doc.description, kw)))
+      : [];
+    let posts = entries.filter((doc) => !isCollectionDoc(doc));
+
     if (kw) {
-      entries = entries.filter((p) => {
+      posts = posts.filter((p) => {
         if ((p.title || '').toLowerCase().includes(kw)) return true;
         if ((p.summary || '').toLowerCase().includes(kw)) return true;
         if (fullTextSearchEnabled && (p.body || '').toLowerCase().includes(kw)) return true;
+        // Tags match by any of their terms (canonical, alias, localized label):
+        // on the zh site "发布" has to find posts tagged `release`.
+        if ((p.tags || []).some((tag) => tagMatches(canonicalTag(tag), kw))) return true;
+        // Extra terms travel with the document (friends → story post). Loose
+        // matching: case, spaces and word boundaries do not matter.
+        if ((p.terms || []).some((term) => looseIncludes(term, kw))) return true;
         return false;
       });
     }
 
     if (tags && tags.length > 0) {
       const wanted = tags.map((t) => canonicalTag(t).toLowerCase());
-      entries = entries.filter((p) => {
+      posts = posts.filter((p) => {
         const postTags = (p.tags || []).map((x) => canonicalTag(x).toLowerCase());
         return wanted.every((t) => postTags.includes(t));
       });
     }
 
-    entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    return entries;
+    // A collection hit aggregates its members: the collection is the entrance,
+    // its posts are what the user probably wants, and each card states where it
+    // came from. Only title hits aggregate (a description hit must not pull in
+    // the whole tree), and never while tag filters are active.
+    const aggregating = kw ? collections.filter((doc) => looseIncludes(doc.title, kw)) : [];
+    if (aggregating.length && !(tags && tags.length)) {
+      const fromCollection = new Map<string, string>();
+      for (const doc of aggregating) {
+        for (const id of doc.posts || []) {
+          if (!fromCollection.has(String(id))) fromCollection.set(String(id), doc.title);
+        }
+      }
+      const seen = new Set(posts.map((p) => String(p.id)));
+      for (const entry of entries) {
+        const id = String(entry.id);
+        if (isCollectionDoc(entry) || seen.has(id)) continue;
+        const source = fromCollection.get(id);
+        if (source) posts.push({ ...entry, fromCollection: source });
+      }
+    }
+
+    posts.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return { posts, collections };
   }
 
   async function fetchSearchResults(keyword, tags = []) {
@@ -574,7 +633,8 @@ export function initSearchExperience(config: SearchEngineConfig) {
     if (loadingState) loadingState.style.display = "block";
 
     try {
-      const filtered = await fetchSearchResults(query, selectedTags);
+      const { posts: filtered, collections: collectionMatches } =
+        await fetchSearchResults(query, selectedTags);
       if (signal.aborted) return;
 
       if (loadingState) loadingState.style.display = "none";
@@ -583,7 +643,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
       const resultsTitle = root.querySelector("#results-title");
       const resultsCount = root.querySelector("#results-count");
 
-      if (filtered.length === 0) {
+      if (filtered.length === 0 && collectionMatches.length === 0) {
         resultsContent.innerHTML = "";
         const emptyState = root.querySelector("#empty-state");
         if (emptyState) emptyState.style.display = "block";
@@ -612,10 +672,24 @@ export function initSearchExperience(config: SearchEngineConfig) {
           resultsTitle.textContent = t("search.resultDescription", { searchDescription });
           if (descriptionParts.length) resultsTitle.title = descriptionParts.join(" + ");
           else resultsTitle.removeAttribute("title");
-          resultsCount.textContent = t("search.items", { count: filtered.length });
+          resultsCount.textContent = t("search.items", { count: filtered.length + collectionMatches.length });
         }
 
-        resultsContent.innerHTML = filtered
+        const collectionHtml = collectionMatches.map((doc) => {
+          // A collection's deck is its content, not "evidence" for a hit, so it
+          // is always shown (highlighted when the query appears in it).
+          const descHtml = doc.description ? highlightMatches(doc.description, query) : "";
+          return `
+            <article class="result-card result-card--collection mtl-surface interactive interactive--hl interactive--motion" data-kind="collection" data-href="${esc(doc.url)}">
+              <span class="result-icon">${typeBadges.collection?.icon || RESULT_ICONS.collection}</span>
+              <div class="s__post-header">
+                <h3 class="card-post-title">${highlightMatches(doc.title, query)}</h3>
+              </div>
+              ${descHtml ? `<div class="match-reason match-reason--snippet">${descHtml}</div>` : ""}
+            </article>`;
+        }).join("");
+
+        resultsContent.innerHTML = collectionHtml + filtered
           .map((post) => {
             const isF = (tag) => tag === "featured" || tag === "精选";
             const kwLower = query.toLowerCase();
@@ -628,30 +702,49 @@ export function initSearchExperience(config: SearchEngineConfig) {
               ? `${routePrefix}/post/${post.id}#:~:text=${encodeURIComponent(matchedText)}`
               : `${routePrefix}/post/${post.id}`;
 
-            // Summary: excerpt around the first body match (full-text on) vs the
-            // precomputed summary (fallback to body head), each with matches highlighted.
+            // Match reason — the one line that says *why* this result is here.
+            // A text hit shows the highlighted snippet; a relation (friend's
+            // story, collection membership) shows a short accented note instead
+            // of pretending there is a snippet to highlight.
             const summaryHtml = bodyHasMatch
               ? highlightMatches(makeBodyExcerpt(body, query), query)
               : highlightMatches(post.summary || body.slice(0, EXCERPT_LENGTH), query);
+            const extraTerm = query
+              ? (post.terms || []).find((term) => looseIncludes(term, kwLower))
+              : '';
 
-            const tagsHtml =
-              post.tags && post.tags.length > 0
-                ? `<div class="se--post-tags">${sortTagsList(post.tags)
-                    .map((tag) => {
-                      const matched = selectedTags.some((t) => String(t).toLowerCase() === String(tag).toLowerCase());
-                      return `<span class="tag-display${isF(tag) ? " featured" : ""}${matched ? " match" : ""}">#${esc(isF(tag) ? featuredLabel : tagLabel(tag))}</span>`;
-                    })
-                    .join("")}</div>`
-                : "";
+            // Result kind drives the glyph on the left rail.
+            const kind = post.type === 'slides' ? 'slides' : 'article';
+
+            let reasonHtml = '';
+            if (summaryHtml.includes('<mark')) {
+              reasonHtml = `<div class="match-reason match-reason--snippet">${summaryHtml}</div>`;
+            } else if (extraTerm) {
+              reasonHtml = `<div class="match-reason match-reason--note">${highlightMatches(t('search.reasonFriend', { name: extraTerm }), query)}</div>`;
+            } else if (post.fromCollection) {
+              // Aggregated because a collection matched: say which one.
+              reasonHtml = `<div class="match-reason match-reason--note">${highlightMatches(t('search.reasonCollection', { name: post.fromCollection }), query)}</div>`;
+            }
+
+            const chips = sortTagsList(post.tags || []).map((tag) => {
+              // A chip is "matched" when the tag is selected, or when the
+              // query hit one of that tag's terms — that chip is the only
+              // evidence on the card when nothing in the text matched.
+              const matched = selectedTags.some((t) => String(t).toLowerCase() === String(tag).toLowerCase())
+                || (!!kwLower && tagMatches(canonicalTag(tag), kwLower));
+              return `<span class="tag-display${isF(tag) ? " featured" : ""}${matched ? " match" : ""}">#${esc(isF(tag) ? featuredLabel : tagLabel(tag))}</span>`;
+            });
+            const tagsHtml = chips.length ? `<div class="se--post-tags">${chips.join("")}</div>` : "";
 
             return `
-            <article class="result-card mtl-surface interactive interactive--hl interactive--motion" data-post-id="${esc(String(post.id))}" data-href="${esc(postHref)}">
+            <article class="result-card mtl-surface interactive interactive--hl interactive--motion" data-post-id="${esc(String(post.id))}" data-kind="${kind}" data-href="${esc(postHref)}">
+              <span class="result-icon">${typeBadges[kind]?.icon || RESULT_ICONS[kind] || RESULT_ICONS.article}</span>
               <div class="s__post-header">
                 <h3 class="card-post-title">${highlightMatches(post.title, query)}</h3>
                 <span class="post-date">${new Date(post.date).toLocaleDateString(locale)}</span>
               </div>
               ${tagsHtml}
-              <div class="post-summary">${summaryHtml}</div>
+              ${reasonHtml}
             </article>
           `;
           })
@@ -763,6 +856,9 @@ export function initSearchExperience(config: SearchEngineConfig) {
     const postIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
 
     suggestionList.innerHTML = suggestions.map((s, i) => {
+      if (s.type === 'collection') {
+        return `<div class="suggestion-item suggestion-collection" data-index="${i}"><span class="suggestion-kind">${RESULT_ICONS.collection}</span><span>${esc(s.title)}</span></div>`;
+      }
       if (s.type === 'tag') {
         const isF = s.name === 'featured' || s.name === '精选';
         const label = s.label || tagDisplayLabel(s.name);
@@ -801,6 +897,21 @@ export function initSearchExperience(config: SearchEngineConfig) {
         .slice(0, 5)
         .map((tg) => ({ type: 'tag', name: tg.name, label: tagDisplayLabel(tg.name), count: tg.count }));
 
+      // Collections lead: a collection is a page, so it beats a filtered list
+      // of its own posts when the name matches. They live in the full index
+      // (never in posts/index.json), so only full-text sites get them here.
+      let collectionDocs = [];
+      if (fullTextSearchEnabled) {
+        try {
+          const full = await loadFullIndex();
+          collectionDocs = full.filter((doc) => doc.kind === 'collection' || doc.type === 'collection');
+        } catch { /* suggestions stay best-effort */ }
+      }
+      const collectionSuggestions = collectionDocs
+        .filter((doc) => looseIncludes(doc.title, kw) || looseIncludes(doc.description, kw))
+        .slice(0, 3)
+        .map((doc) => ({ type: 'collection', id: doc.id, title: doc.title, href: doc.url }));
+
       // Post suggestions match the localized title or the source title, so
       // typing "guide" on the Chinese site still finds "合集指南". The title
       // shown in the suggestion is always the localized one.
@@ -813,7 +924,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
         .slice(0, 5)
         .map((p) => ({ type: 'post', id: p.id, title: p.title, date: p.date }));
 
-      suggestions = [...tagSuggestions, ...postSuggestions];
+      suggestions = [...collectionSuggestions, ...tagSuggestions, ...postSuggestions];
       renderSuggestions();
     } catch (e) {
       /* suggestions are best-effort */
@@ -822,6 +933,12 @@ export function initSearchExperience(config: SearchEngineConfig) {
 
   function confirmSuggestion(item) {
     if (!item) return;
+    if (item.type === 'collection') {
+      // A collection is a page, not a filter — go straight there.
+      hideSuggestions();
+      navigateTo(item.href);
+      return;
+    }
     if (item.type === 'tag') {
       if (!selectedTags.includes(item.name)) {
         selectedTags.push(item.name);

@@ -9,7 +9,7 @@
 
 **在线演示：** [chr.eightyfor.top](https://chr.eightyfor.top) —— 由本仓库的 `demo` 分支构建。你的拷贝开箱是空的：`data/` 只有 schema 默认值，没有文章。
 
-Jamstack 博客模板。克隆即用——Markdown + YAML 内容管理、Git 版本控制、一键部署静态站点。本地优先：无数据库、无 API 服务、无运行时。
+Jamstack 博客模板。克隆即用——Markdown + YAML 内容管理、Git 版本控制、一键部署静态站点。本地优先：默认不需要数据库、不需要 API 服务、也不需要运行时。
 
 内容以 YAML + Markdown 存储在文件系统中。[Astro](https://astro.build) 静态生成 → 纯 HTML。`git push` → CI → CDN。
 
@@ -22,13 +22,13 @@ Jamstack 博客模板。克隆即用——Markdown + YAML 内容管理、Git 版
 
 <p align="center">
   <a href="https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fchr.eightyfor.top%2Fen%2F" target="_blank" rel="noopener">
-    <img src=".github/assets/pagespeed.png" alt="PageSpeed Insights：性能、无障碍、最佳实践与 SEO 均为 100" width="70%">
+    <img src=".github/assets/pagespeed.png" alt="PageSpeed Insights：性能、无障碍、最佳实践与 SEO 均为 100 分">
   </a>
 </p>
 
 - **默认纯静态** — 所有页面在构建时预渲染。快速、SEO 友好，低客户端 JS。
 - **Markdown + frontmatter** — 用 Markdown 写作，YAML 管理元数据。熟悉的写作体验，清晰的 git diff。
-- **深色/浅色主题** — 从 3 个基础 token 派生的颜色系统。支持 UI 切换或跟随系统偏好。
+- **深色/浅色模式** — 从 3 个基础 token 派生的颜色系统。支持 UI 切换或跟随系统偏好。
 - **国际化开箱即用** — 中英文路由（`/zh/`、`/en/`）。文章译文是并列文件（`index.<lang>.md`）：缺译文时回退原文并提示未翻译，译文过期会标记，`hreflang` 只声明真实存在的译文。列表、卡片、搜索与 RSS 也会显示读者语言；合集可本地化名称/描述，标签用语言限定的别名显示。
 - **合集分组** — 将文章组织为精选指南或系列，内置导航。每个合集有独立页面 `/<locale>/collection/<slug>/`。
 - **友链/博客名录** — 展示其他站点，带头像、描述和链接。

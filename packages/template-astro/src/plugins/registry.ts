@@ -308,6 +308,15 @@ export function getPostTypeBadge(type: string): { label: string; icon?: string }
   return postTypeIndex.get(type)?.badge;
 }
 
+/** 所有已注册的文章类型徽章（type → badge）：消费者按 type 取图标/文案 */
+export function getPostTypeBadges(): Record<string, { label: string; icon?: string }> {
+  const out: Record<string, { label: string; icon?: string }> = {};
+  for (const [type, contribution] of postTypeIndex) {
+    if (contribution.badge) out[type] = contribution.badge;
+  }
+  return out;
+}
+
 /** 文章类型是否忽略 prev/next 导航队列（插件声明 queueIgnored；
  *  无注册/未声明 → false = 参与导航） */
 export function isPostTypeQueueIgnored(type: string): boolean {

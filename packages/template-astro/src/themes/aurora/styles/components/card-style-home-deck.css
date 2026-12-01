@@ -476,55 +476,7 @@
     justify-content: center;
     align-content: flex-start;
   }
-  .home-shell .tag-cloud-item{
-    background: var(--comp-bg-blur);
-    color: var(--comp-text-sec);
-    border: 1px solid var(--border-color);
-    padding: 6px 14px;
-    border-radius: 20px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .home-shell .tag-cloud-item:hover{
-    background: var(--comp-bg-blur-hvr);
-    color: var(--comp-text-pri-hvr);
-  }
-  .home-shell .tag-cloud-item.selected{
-    background: var(--accent);
-    color: var(--text-on-accent);
-    border-color: var(--comp-bg-accent);
-  }
-  .home-shell .tag-cloud-item.featured{
-    color: var(--featured);
-    font-weight: 500;
-    font-variation-settings: "wght" 500;
-  }
 
-  .home-shell .tag-cloud-item.featured:hover{
-    background: var(--featured-bg);
-    color: var(--featured);
-    border-color: var(--featured);
-  }
-
-  .home-shell .tag-cloud-item.featured.selected{
-    background: var(--featured);
-    border-color: var(--featured);
-    color: var(--app-bg-pri);
-  }
-
-  .home-shell .tag-count{
-    font-size: 0.75em;
-    opacity: 0.7;
-    background: transparent;
-    padding: 0;
-    border-radius: 4px;
-    min-width: 14px;
-    text-align: center;
-    transform: translateY(1px);
-  }
 
   .home-shell .view-more-link{
     width: 100%;

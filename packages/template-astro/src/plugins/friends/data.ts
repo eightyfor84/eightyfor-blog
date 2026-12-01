@@ -32,11 +32,11 @@ function resolveAssetUrl(url: string): string {
   return url;
 }
 
-function readFriends(): { cards: unknown[]; globalStyle: string | null } {
-  const dir = getDataContext().dataDir || path.resolve(process.cwd(), 'data');
-  const group = loadMergedSiteConfig(dir).friends;
+function readFriends(dir?: string): { cards: unknown[]; globalStyle: string | null } {
+  const baseDir = dir || getDataContext().dataDir || path.resolve(process.cwd(), 'data');
+  const group = loadMergedSiteConfig(baseDir).friends;
   const raw = group && typeof group === 'object' ? group : {};
-  const profiles = loadProfiles(dir);
+  const profiles = loadProfiles(baseDir);
   const cards = (Array.isArray(raw.cards) ? raw.cards : []).map((card: any) => {
     const profile = card?.profile ? profiles[String(card.profile)] : null;
     const resolved = profile ? {
@@ -61,4 +61,35 @@ function enrichSettings(settings: Record<string, any>): void {
   settings.friendsGlobalStyle = globalStyle || '';
 }
 
-export const friendsDataHooks: PluginDataHooks = { enrichSettings };
+/**
+ * A friend's story is an ordinary post — it is already in the search index.
+ * What is missing is the edge from the card to that post: the friend's name
+ * lives in profile.yml, not in the article. This exposes name (and any
+ * `aliases`) as extra search terms for the referenced post id.
+ *
+ * Exported with an explicit data dir so the build can fold these terms into
+ * `full_index.json` instead of inlining them into every page.
+ */
+export function readFriendStoryTerms(dir?: string): Record<string, string[]> {
+  const { cards } = readFriends(dir);
+  const out: Record<string, string[]> = {};
+  for (const card of cards as any[]) {
+    const postId = String(card?.storyPostId || '').trim();
+    if (!postId) continue;
+    const terms = [
+      card?.name,
+      ...(Array.isArray(card?.aliases) ? card.aliases : []),
+    ]
+      .map((term) => String(term || '').trim())
+      .filter(Boolean);
+    if (!terms.length) continue;
+    out[postId] = [...new Set([...(out[postId] || []), ...terms])];
+  }
+  return out;
+}
+
+function getPostSearchTerms(): Record<string, string[]> {
+  return readFriendStoryTerms();
+}
+
+export const friendsDataHooks: PluginDataHooks = { enrichSettings, getPostSearchTerms };

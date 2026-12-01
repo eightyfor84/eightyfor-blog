@@ -45,6 +45,7 @@
     "clearFilter": "清除",
     "back": "全部文章",
     "resultsCount": "{count} 篇",
+    "monthCount": "({count})",
     "noMatchingPosts": "没有匹配的文章。",
     "allPosts": "全部文章",
     "loadingPosts": "正在加载文章...",

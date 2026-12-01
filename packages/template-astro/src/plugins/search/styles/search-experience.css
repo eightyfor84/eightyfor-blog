@@ -152,7 +152,7 @@
   .content-scroll-area {
     height: 100%;
     overflow-y: auto;
-    padding: 20px;
+    padding: 16px 10px;
     scrollbar-width: none;
     -ms-overflow-style: none;
     mask-image: linear-gradient(
@@ -201,12 +201,13 @@
     background: var(--comp-bg-blur);
     color: var(--comp-text-sec);
     border: 1px solid var(--border-color);
-    padding: 6px 14px;
+    padding: .25em .75em;
     border-radius: 20px;
     cursor: pointer;
     transition: all 0.2s ease;
     display: inline-flex;
     align-items: center;
+    font-size: 0.9rem;
     gap: 6px;
   }
   .tag-cloud-item:hover {
@@ -237,8 +238,8 @@
   }
 
   .tag-count {
-    font-size: 0.75em;
-    opacity: 0.7;
+    font-size: 0.8em;
+    opacity: 0.5;
     background: transparent;
     padding: 0;
     border-radius: 4px;
@@ -348,50 +349,91 @@
   .results-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
     padding-bottom: 30px;
   }
   .result-card {
-    padding: 16px;
+    padding: 14px;
     border-radius: 12px;
     cursor: pointer;
     transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    /* Left rail = result type glyph; everything else starts in column 2. */
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .result-card > * {
+    grid-column: 2;
+  }
+  .result-icon {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin-top: 1px;
+    color: var(--comp-text-sec);
+  }
+  /* Shape alone is unreadable at this size; colour carries the kind at a glance. */
+  .result-card[data-kind="slides"] .result-icon {
+    color: var(--accent);
+  }
+  .result-card[data-kind="collection"] .result-icon {
+    color: var(--featured);
+  }
+  .result-icon svg {
+    width: 18px;
+    height: 18px;
+    display: block;
   }
   .s__post-header {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    margin-bottom: 8px;
   }
   .card-post-title {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.05rem;
     color: var(--app-text-pri);
   }
   .post-date {
-    font-size: 0.9rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
     color: var(--comp-text-sec);
-  }
-  .se--post-tags {
-    margin-bottom: 8px;
+    transform: translateY(-.25em);
   }
   .tag-display {
     color: var(--accent);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     margin-right: 10px;
   }
   .tag-display.featured {
     color: var(--featured);
   }
-  .post-summary {
+  /* "Match reason": why this result is here. One container for both forms —
+     a highlighted snippet (muted, clamped to two lines) or a relation note
+     (same box, accent colour) — so the card never grows a second paragraph. */
+  .match-reason {
     color: var(--comp-text-sec);
-    font-size: 0.95rem;
+    font-size: 0.8rem;
     line-height: 1.5;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+    margin-top: 4px;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+  .match-reason--note {
+    color: var(--accent);
+  }
+  /* In a relation note the term is already part of the sentence: underline it
+     instead of dropping the snippet pill into the middle of a phrase. */
+  .match-reason--note mark.match {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    border-radius: 0;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   mark.match {
     background: var(--accent-dark);
@@ -504,7 +546,7 @@
 
   .results-header h3 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 1rem;
     color: var(--comp-text-sec);
     font-weight: 500;
     font-variation-settings: 'wght' 500;

@@ -26,5 +26,17 @@
     "scaffold",
     "create"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vanvanhasnophi/chronicle.git",
+    "directory": "packages/create-chronicle-blog"
+  },
+  "homepage": "https://github.com/vanvanhasnophi/chronicle#readme",
+  "bugs": {
+    "url": "https://github.com/vanvanhasnophi/chronicle/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT"
 }

@@ -500,11 +500,11 @@
   },
   "search": {
     "selectTags": "选择标签",
-    "placeholder": "搜索文章...",
+    "placeholder": "搜索...",
     "noTags": "未找到标签",
     "done": "完成",
     "loading": "正在加载...",
-    "noResults": "未找到符合条件的文章。"
+    "noResults": "未找到符合条件的内容。"
   },
   "setup": {
     "title": "创建管理员密码",

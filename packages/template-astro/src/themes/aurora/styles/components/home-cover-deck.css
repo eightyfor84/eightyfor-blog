@@ -8,7 +8,7 @@
   /* Shell — layout & positioning */
   .home-cover-deck .home-cover-deck--split{ transform-origin: left bottom; will-change: transform, opacity; }
   .home-cover-deck .hero{ position: relative; left: 15vw; top: -2vh; width: calc(100% - 15vw - 2rem); box-sizing: border-box; }
-  @media (max-width:760px) { .home-cover-deck .hero{ left: 60px; width: calc(100% - 60px - 1.25rem); } }
+  @media (max-width:760px) { .home-cover-deck .hero{ left: 60px; width: calc(100% - 110px); } }
 
   /* Cover content */
   .home-cover-deck .cover-title{ font-size:3.5rem; font-weight:600; font-variation-settings:"wght" 600; color:var(--app-text-pri); margin:0 0 1rem 0; line-height:1.1; white-space:normal; overflow-wrap:anywhere; }

@@ -8,6 +8,8 @@ import icon from 'astro-icon';
 import { checkContentModel, formatContentModelIssue } from '../shared/src/contentModel.ts';
 import { rebuildPostIndex } from '../gen/src/builder/indexer.mjs';
 import { normalizePostIndex } from '../shared/src/postIndex.ts';
+import { assignCollectionSlugs } from '../shared/src/collections.ts';
+import { readFriendStoryTerms } from './src/plugins/friends/data.ts';
 import { loadMergedSiteConfig } from './src/utils/pluginConfigs.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -633,9 +635,14 @@ export default defineConfig({
                   //  - #chr-bg-layer 背景视觉层（容器 fixed 已脱离流，子层迟到只影响铺满）
                   //  - .font-* 工具类 / .file-preview-body（后台）/ .math-tooltip（JS 动态浮层）/
                   //    .float-btn（页面型 critical 已覆盖）
+                  //  - #route-progress: fixed, empty 2px bar that only ever gets
+                  //    width/opacity from JS during navigation. It paints
+                  //    nothing at first paint, so it is not a CLS risk and is
+                  //    intentionally kept in the async sheet (see global.css).
                   const EXEMPT = (sel) =>
                     /^h[1-6](\s*,|$)/.test(sel) || /:(hover|active)/.test(sel) ||
                     sel.includes('#chr-bg-layer') || sel.includes('.top-fade') ||
+                    sel.includes('#route-progress') ||
                     /(^|,) ?\.(font-|file-preview-body|math-tooltip|float-btn)/.test(sel);
                   // 选择器规范化：剥注释 → 剥 @media / @keyframes 块（只比顶层规则，
                   // 避免 media 内移动端值覆盖顶层值，也避免 keyframe 的 `to`/`50%`
@@ -1056,8 +1063,63 @@ export default defineConfig({
               summary: entry.translationSummaries?.[locale] || entry.summary || '',
               tags: entry.translationTags?.[locale] || entry.tags || [],
               featured: entry.featured === true,
+              // Result kind: the client needs it to pick the type glyph
+              // (slides posts are articles by route but not by nature).
+              type: entry.type || 'article',
               body,
             });
+          }
+          // Collections and friend edges are search-only metadata: they live in
+          // the full index (fetched lazily) and never in posts/index.json.
+          try {
+            const siteConfig = loadMergedSiteConfig(DATA_DIR);
+            const list = Array.isArray(siteConfig?.collections?.collections)
+              ? siteConfig.collections.collections
+              : [];
+            const langPrefix = locale === 'zh-CN' ? 'zh' : 'en';
+            // Post ids in document order, so a collection can carry its members
+            // (searching a collection aggregates them under "from collection X").
+            const flattenPostIds = (nodes, out = []) => {
+              for (const node of Array.isArray(nodes) ? nodes : []) {
+                if (!node) continue;
+                if (node.type === 'post' && node.id) out.push(String(node.id));
+                if (node.type === 'group') flattenPostIds(node.children, out);
+              }
+              return out;
+            };
+            const byId = new Map(fullIndex.map((doc) => [doc.id, doc]));
+            for (const entry of assignCollectionSlugs({ collections: list })) {
+              const i18n = (entry.collection?.i18n && entry.collection.i18n[locale]) || {};
+              const title = String(i18n.name || entry.name || '');
+              const memberIds = flattenPostIds(entry.collection?.nodes);
+              fullIndex.push({
+                id: `collection:${entry.slug}`,
+                kind: 'collection',
+                type: 'collection',
+                url: `${BASE_PATH}${langPrefix}/collection/${entry.slug}/`,
+                title,
+                description: String(i18n.description || entry.collection?.description || ''),
+                date: '',
+                posts: memberIds,
+              });
+              // Let each member post say where it came from.
+              for (const id of memberIds) {
+                const doc = byId.get(id);
+                if (!doc) continue;
+                doc.collections = [...(doc.collections || []), { name: title, slug: entry.slug }];
+              }
+            }
+          } catch (e) {
+            console.warn('[chronicle-search] collections not indexed:', e);
+          }
+
+          try {
+            const storyTerms = readFriendStoryTerms(DATA_DIR);
+            for (const doc of fullIndex) {
+              if (storyTerms[doc.id]) doc.terms = storyTerms[doc.id];
+            }
+          } catch (e) {
+            console.warn('[chronicle-search] friend terms not indexed:', e);
           }
           return fullIndex;
         }

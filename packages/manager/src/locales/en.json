@@ -494,11 +494,11 @@
   },
   "search": {
     "selectTags": "Select Tags",
-    "placeholder": "Search posts...",
+    "placeholder": "Search...",
     "noTags": "No tags found",
     "done": "Done",
     "loading": "Loading...",
-    "noResults": "No posts found matching your criteria."
+    "noResults": "No content found matching your criteria."
   },
   "setup": {
     "title": "Create Admin Password",

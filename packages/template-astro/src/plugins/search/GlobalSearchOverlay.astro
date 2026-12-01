@@ -199,6 +199,16 @@ const {
       close();
       return;
     }
+    // Click on the dimmed shell itself (anywhere outside the panel) dismisses.
+    // The shell — not the loading mask — is what users actually hit when they
+    // click "the mask"; matching only [data-global-search-backdrop] left that
+    // click dead whenever the panel does not fill the overlay.
+    const shell = target && target.closest ? target.closest('[data-global-search-overlay]') : null;
+    const inPanel = target && target.closest ? target.closest('[data-global-search-panel]') : null;
+    if (shell && !inPanel) {
+      close();
+      return;
+    }
     // Blank area of the panel (transparent padding / empty space around the
     // search box and content) dismisses the overlay too — but clicks on the
     // search box or content stay interactive.

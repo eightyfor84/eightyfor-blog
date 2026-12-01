@@ -34,6 +34,12 @@ export interface DataSource {
   getFooterLinks(): FooterLinkConfig[] | null
   /** 标签元数据（data/tags.yml：别名、描述），无文件时为空数组 */
   getTags(): TagMeta[]
+  /**
+   * Optional: extra search terms per post id (e.g. a friend's name pointing at
+   * the story post their card links to). Supplied by a plugin data hook, so it
+   * is absent when that plugin is disabled.
+   */
+  getPostSearchTerms?(): Record<string, string[]>
 }
 
 // ── 共享类型 ──────────────────────────────────────────────
