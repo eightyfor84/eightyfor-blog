@@ -2,6 +2,7 @@ import { defineConfig, envField } from 'astro/config';
 import { readFileSync, existsSync, readdirSync, copyFileSync, mkdirSync, statSync, writeFileSync, rmSync, createReadStream } from 'fs';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 import { dirname, join, extname, parse, relative } from 'path';
 
 import icon from 'astro-icon';
@@ -37,10 +38,21 @@ const IMAGE_WIDTHS = [480, 960, 1440];
 const BG_VIDEO_RE = /\.(mp4|webm|mov|ogg)$/i;
 const BG_VIDEO_MAX_MB = Number(process.env.CHRONICLE_BG_VIDEO_MAX_MB || 10);
 let _sharpMod = null;
-async function loadSharp() {
-  if (!_sharpMod) {
-    try { _sharpMod = (await import('sharp')).default; }
-    catch { console.warn('[astro] sharp not available — skipping image compression'); }
+let _sharpLoaded = false;
+// Resolve sharp from the repository root, not from this package: Vite loads the
+// config with its own resolver and the workspace hoists sharp to the root
+// node_modules. A dynamic import() here runs after the Vite module runner has
+// closed, so this is a plain require.
+const _requireFromRoot = createRequire(join(__dirname, '..', '..', 'package.json'));
+function loadSharp() {
+  if (!_sharpLoaded) {
+    _sharpLoaded = true;
+    try {
+      _sharpMod = _requireFromRoot('sharp');
+    } catch (error) {
+      _sharpMod = null;
+      console.warn('[astro] sharp not available — skipping image compression', error?.message || '');
+    }
   }
   return _sharpMod;
 }
