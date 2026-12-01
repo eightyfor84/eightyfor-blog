@@ -115,9 +115,11 @@ if (fs.existsSync(path.join(ROOT, changelogRel))) {
   const text = fs.readFileSync(path.join(ROOT, changelogRel), 'utf-8')
   if (text.includes(`## [${version}]`)) {
     changes.push(`${changelogRel}: section for ${version} already exists`)
-  } else if (text.includes('## [Unreleased]')) {
+  } else {
     const date = new Date().toISOString().slice(0, 10)
-    const next = text.replace('## [Unreleased]', `## [Unreleased]\n\n## [${version}] — ${date}`)
+    const next = text.includes('## [Unreleased]')
+      ? text.replace('## [Unreleased]', `## [Unreleased]\n\n## [${version}] — ${date}`)
+      : text.replace(/^(## \[)/m, `## [Unreleased]\n\n## [${version}] — ${date}\n\n$1`)
     if (!dryRun) fs.writeFileSync(path.join(ROOT, changelogRel), next, 'utf-8')
     changes.push(`${changelogRel}: new section [${version}] — ${date}`)
   }

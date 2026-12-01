@@ -6,9 +6,7 @@ this project aims to follow [Semantic Versioning](https://semver.org/).
 Downstream repos: `npm run update` merges `upstream/main` into your branch and keeps `data/` and
 `.chronicle/` untouched, so treat this file as the list of framework changes you receive.
 
-## [Unreleased]
-
-## [4.0.0] — 2026-11-25 (Next Tale)
+## [4.0.0] — 2026-12-01 (Next Tale)
 
 Content model 1. Migrate an existing 3.x data directory with
 `npm run migrate:v4` (dry run by default with `--dry-run`; a real run backs the
@@ -36,10 +34,18 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   ai-enhance plugin; `aiTranslated` is an optional marker an external translation
   tool may set (Chronicle ships no translation engine and never hand-marks).
 
-- **Localized list surfaces** — the post index now carries
+- **Localized surfaces** — the post index carries
   `translationTitles` / `translationSummaries` / `translationTags`, so the blogs
   list, home cards, collection trees, prev/next, related posts, search results
-  and the RSS feed show the reader's language instead of the source language.
+  and the RSS feed show the reader's language; a translation without an explicit
+  `summary` derives one from its first paragraph (an authored `summary` still
+  wins). Full-text indexes are generated per locale (`full_index.<lang>.json`)
+  with translated title, summary, tags and body, falling back to the source.
+  Collections accept `i18n.<locale>.name/description` (group nodes
+  `i18n.<locale>.title`) and tag display names are locale-qualified aliases, so
+  lists, post tags, the collection sidebar and the search tag cloud use the
+  reader's language while canonical names still drive membership, slugs and
+  filtering.
 - **Site-wide compact footer** — profile links, legal pages, RSS, About and the
   copyright/ICP line now render on every scrollable content page, including the
   cover, cards and split homepages. The cover homepage is scrollable now so the
@@ -145,18 +151,6 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   (about 140 characters, `SUMMARY_MAX_LEN`) in the data and clamps the visible
   summary to two lines with a CSS ellipsis, so long paragraphs no longer stretch
   the card.
-- **Localized card summaries** — translations without an explicit `summary`
-  now derive one from the translated body's first paragraph, so home stream
-  cards, blog cards, collection lists and search metadata show the reader's
-  language instead of the source summary. An authored `summary` still wins.
-- **Localized full-text search** — full-text indexes are now generated per
-  locale (`full_index.json`, `full_index.zh-CN.json`). Translated posts are
-  indexed with their translated title/summary/tags/body; missing translations
-  fall back to the source. The search page/overlay loads the active locale's
-  index, so Chinese search finds Chinese content. Body matching stays in the
-  active language, while title/tag suggestions also match canonical tags,
-  aliases and source titles but display the localized label; the results
-  header localizes selected tag labels (`"指南" 的搜索结果`).
 - **Featured markers and search** — `featured` stays a boolean, but the UI now
   renders a virtual 精选/Featured marker on featured cards, the all-posts
   compact list, post pages and search result cards; the blogs “view all
@@ -169,14 +163,6 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   `home.viewAllTags` and `tag.featured` (search), plus collection labels
   (`home.collectionList`). Disabling a plugin no longer leaves its translations
   behind, and core locale files only describe core UI.
-- **Localized collections and tags** — collections accept
-  `i18n.<locale>.name/description` (group nodes accept `i18n.<locale>.title`)
-  while the canonical `name` stays the membership/slug key; tag display names
-  are locale-qualified aliases (`{ locale: zh-CN, name: 指南 }`), so lists,
-  post tags, the collection sidebar and the search tag cloud/cards use the
-  reader's language while canonical tags drive filtering. The home taxonomy tag
-  cloud uses the same localized labels but lists real tags only; the virtual
-  featured entry stays search-only.
 - **AI translation badge** — shown in the post meta row at the same level as the
   AI-generated warning, using the warning colour (only for files marked
   `aiTranslated` by an external tool; no built-in translation).
@@ -192,13 +178,25 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
 - **CMS additions** — Pages tab (about/legal CRUD), collection flags, a
   multi-collection display and a magazine plugin entry with its covers setting.
 - **`create-chronicle-blog`** — `npm create chronicle-blog my-site` scaffolds a
-  standalone site with starter content.
+  standalone site with starter content. The package now declares `repository`,
+  `homepage`, `bugs` and `publishConfig`, so it can be published.
 - **Responsive images** — the asset pipeline emits 480/960/1440 px WebP+AVIF
   variants and the page/Markdown renderers emit `srcset`/`sizes`; the dev server
   generates variants on demand.
 - **Migration and docs** — `migrate:v4` (marker, `__about__` → `pages/about`,
   backup, idempotent) plus `docs/content-model.md`, `docs/versioning.md` and
   `docs/builds.md`.
+
+- **Search result context** — each result row says why it matched: a highlighted
+  body snippet, or a relation note such as a friend story or a collection, plus
+  a kind glyph (article / slides / collection). Collections are indexed only in
+  `full_index.*.json`, so they appear as their own result kind and, on a title
+  hit, also surface the posts inside them; friend card names and aliases are
+  folded into the index as terms and matched ignoring case, spacing and word
+  boundaries.
+- **Mobile dismiss hint** — a glyph on the overlay shell above the search box's
+  right end. It is a hint, not a control: pointer events pass through to the
+  backdrop that closes the overlay.
 
 ### Changed
 
@@ -208,11 +206,35 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
 - **Build pipeline** — the generator remains a prebuild step and `astro build`
   is a supported entry point; image compression keeps its source-hash cache.
   A full rebuild stays the default; `--keep-astro-cache` is opt-in.
+  `#route-progress` is exempt from the base-sync layout check (it is fixed and
+  empty, so it cannot shift first paint).
 - **Sitemap** — includes nested plugin pages and published legal pages.
 - **RSS** — the custom endpoint stays.
+- **Search overlay** — the overlay markup ships inline as a single
+  `.global-search-overlay` node (~2 KB gzipped) instead of being extracted into
+  `/search-overlay.<lang>.html` and re-injected by `search-overlay-loader.js`,
+  so the dev server and production share one path. A small inline script
+  intercepts the nav trigger, tag chips and `/search` links at first paint,
+  opens the panel immediately (input disabled and dimmed while the engine chunk
+  is in flight) and replays the intent once the engine is ready; the engine
+  chunk itself is `modulepreload`ed from the document head.
+- **Load order** — prewarm starts at first contentful paint rather than
+  `window.load`, and the index is fetched only after the panel opens; it never
+  gates the panel.
+- **README** — says what the project is up front and calls out the monorepo
+  layout, so a theme-catalogue visitor finds `packages/template-astro` without
+  guessing.
 
 ### Fixed
 
+- **Page-relative Markdown links** — `../../collection/x` inside a page now
+  resolves against the page's own route; it used to resolve against the content
+  directory and produced `/data/collection/x`.
+- **Archive month counts** — render as parenthetical counts instead of a chip.
+- **Overlay close animation** — closing fades over 0.2 s instead of hiding in
+  the same task as the click.
+- **`astro check`** — `'PerformanceObserver' in window` narrowed `window` to
+  `never` in the else branch; switched to `typeof PerformanceObserver`.
 - Empty YAML frontmatter values (`author:`) are treated as absent instead of
   failing schema validation.
 - Collection prev/next navigation reads many-to-many memberships (primary
