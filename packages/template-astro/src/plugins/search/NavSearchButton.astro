@@ -17,6 +17,119 @@ const searchHref = buildLocalizedPath(locale, '/search');
 const isActive = activePath.startsWith('/search');
 ---
 
+<script is:inline data-keep-inline>
+  // First-paint interception for every in-site search entry point. The overlay
+  // markup now ships inline on the page, so opening it needs no lazy chunk:
+  // this script unhides the single overlay node in the same task as the click.
+  // `data-keep-inline` keeps the build from turning it into a deferred module.
+  (() => {
+    if (window.__chronicleSearchOpenBound) return;
+    window.__chronicleSearchOpenBound = true;
+
+    const CLOSE_MS = 220;
+
+    const detailFor = (target) => {
+      if (target.hasAttribute('data-global-search')) {
+        return {
+          keyword: target.getAttribute('data-search-keyword') || '',
+          tags: target.getAttribute('data-search-tags') || '',
+          view: target.getAttribute('data-search-view') || '',
+        };
+      }
+      // A tag chip inside a card link: open tag search, don't follow the post.
+      if (target.closest('.post-tags')) {
+        let label = (target.textContent || '').replace(/^#\s*/, '').trim();
+        if (label === 'Featured' || label === '精选') label = 'featured';
+        return label ? { keyword: '', tags: label, view: '' } : null;
+      }
+      try {
+        const url = new URL(target.getAttribute('href') || '', location.origin);
+        if (url.origin !== location.origin) return null;
+        const path = url.pathname.replace(/\/+$/, '');
+        if (path !== '/search' && !path.endsWith('/search')) return null;
+        return {
+          keyword: url.searchParams.get('keyword') || '',
+          tags: url.searchParams.get('tags') || '',
+          view: url.searchParams.get('view') || '',
+        };
+      } catch {
+        return null;
+      }
+    };
+
+    const closeOverlay = (event) => {
+      const overlay = document.querySelector('[data-global-search-overlay]');
+      if (overlay) {
+        overlay.classList.remove('is-open');
+        overlay.classList.remove('is-loading');
+        overlay.removeAttribute('aria-busy');
+        window.setTimeout(() => {
+          if (!overlay.classList.contains('is-open')) overlay.hidden = true;
+        }, CLOSE_MS);
+      }
+      document.body.style.overflow = '';
+      document.dispatchEvent(new CustomEvent('chronicle:global-search-close'));
+      if (event) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+
+    document.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element)) return;
+      const overlay = document.querySelector('[data-global-search-overlay]');
+
+      // Close: any click on the overlay that is not inside the panel.
+      if (overlay && !overlay.hidden && !event.target.closest('[data-global-search-panel]')) {
+        if (event.target.closest('[data-global-search-overlay]')) {
+          closeOverlay(event);
+          return;
+        }
+      }
+
+      const target = event.target.closest('[data-global-search], .post-tags .tag, a[href]');
+      if (!target) return;
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const detail = detailFor(target);
+      if (!detail) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      window.__chrSearchIntent = detail;
+      if (overlay) {
+        // Show the mask right away. The panel only gets `is-open` once the
+        // engine is ready, so its slide/fade plays from the closed state
+        // instead of being revealed late with the animation already spent.
+        overlay.hidden = false;
+        void overlay.offsetWidth;
+        overlay.classList.add('is-open');
+        // The panel is just markup: show it now. While the engine chunk is still
+        // on its way the input is disabled and dimmed, so it reads as loading
+        // instead of dead.
+        const ready = overlay.classList.contains('is-ready');
+        if (!ready) {
+          overlay.classList.add('is-loading');
+          overlay.setAttribute('aria-busy', 'true');
+          const pendingInput = overlay.querySelector('#search-input');
+          if (pendingInput) pendingInput.disabled = true;
+        }
+        document.body.style.overflow = 'hidden';
+        // The engine reads these when it initialises, so an intent captured
+        // before it exists is not lost.
+        if (detail.keyword) overlay.dataset.searchKeyword = detail.keyword;
+        else delete overlay.dataset.searchKeyword;
+        if (detail.tags) overlay.dataset.searchTags = detail.tags;
+        else delete overlay.dataset.searchTags;
+        if (detail.view) overlay.dataset.searchView = detail.view;
+        else delete overlay.dataset.searchView;
+      }
+      document.dispatchEvent(new CustomEvent('chronicle:global-search-open'));
+      document.dispatchEvent(new CustomEvent('chronicle:open-search', { detail }));
+      document.dispatchEvent(new CustomEvent('chronicle:search-apply', { detail }));
+    }, true);
+  })();
+</script>
+
 <a
   href={searchHref}
   class:list={["nav-action-link", "nav-search-btn", { "router-link-active": isActive }]}
