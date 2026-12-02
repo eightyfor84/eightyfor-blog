@@ -1,0 +1,78 @@
+{
+  "contentModel": 1,
+  "version": "4.0.0",
+  "generatedBy": "npm run entities:json",
+  "note": "Entity registry for schema-driven CMSes. Chronicle keeps its own editors; the schemas below are the interop contract.",
+  "entities": [
+    {
+      "id": "profiles",
+      "schemaId": "chronicle:entity/profiles",
+      "collection": {
+        "file": "data/profile.yml",
+        "format": "yaml",
+        "rootKey": "profiles"
+      },
+      "capabilities": {
+        "chronicleEditor": "profiles-settings",
+        "genericForm": true
+      },
+      "schema": "packages/shared/entities/entity-profiles.schema.json"
+    },
+    {
+      "id": "tags",
+      "schemaId": "chronicle:entity/tags",
+      "collection": {
+        "file": "data/tags.yml",
+        "format": "yaml",
+        "rootKey": "tags"
+      },
+      "capabilities": {
+        "chronicleEditor": "tags-settings",
+        "genericForm": true
+      },
+      "schema": "packages/shared/entities/entity-tags.schema.json"
+    },
+    {
+      "id": "collections",
+      "schemaId": "chronicle:entity/collections",
+      "collection": {
+        "file": "data/plugins/collections/content.yml",
+        "format": "yaml",
+        "rootKey": "collections"
+      },
+      "capabilities": {
+        "chronicleEditor": "schema-settings",
+        "genericForm": true
+      },
+      "schema": "packages/shared/entities/entity-collections.schema.json"
+    },
+    {
+      "id": "friends",
+      "schemaId": "chronicle:entity/friends",
+      "collection": {
+        "file": "data/plugins/friends/content.yml",
+        "format": "yaml",
+        "rootKey": "cards"
+      },
+      "capabilities": {
+        "chronicleEditor": "schema-settings",
+        "genericForm": true
+      },
+      "schema": "packages/shared/entities/entity-friends.schema.json"
+    },
+    {
+      "id": "pages",
+      "schemaId": "chronicle:entity/pages",
+      "collection": {
+        "dir": "data/pages",
+        "format": "markdown"
+      },
+      "capabilities": {
+        "chronicleEditor": "pages-manager",
+        "genericForm": true,
+        "filePerRecord": true
+      },
+      "schema": "packages/shared/entities/entity-pages.schema.json"
+    }
+  ]
+}

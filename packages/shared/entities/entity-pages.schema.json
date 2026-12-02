@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:entity/pages",
+  "title": "Pages",
+  "description": "Static pages (`about`, `legal/*`). One directory per page: data/pages/<id>/index.md holds the frontmatter and Markdown body, data/pages/<id>/index.<lang>.md holds a translation, and attachments stay next to the body. The record id is the directory name. See docs/entities.md.",
+  "type": "object",
+  "properties": {
+    "title": { "type": "string", "x-i18n": true },
+    "lang": { "type": "string", "description": "Source locale of the body, e.g. en / zh-CN." },
+    "status": { "enum": ["draft", "published"] },
+    "effectiveDate": { "type": "string", "format": "date" },
+    "updatedAt": { "type": "string", "format": "date" },
+    "body": { "type": "string", "x-format": "markdown", "description": "Markdown body stored after the frontmatter." }
+  },
+  "required": ["title", "status"],
+  "additionalProperties": true
+}

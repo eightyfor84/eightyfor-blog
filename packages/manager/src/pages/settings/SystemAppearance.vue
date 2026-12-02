@@ -1,5 +1,4 @@
 <template>
-  <div class="appearance-page">
     <h2>{{ $t('settings.appearance') }}</h2>
     <p class="hint">{{ $t('settings.appearanceHint') }}</p>
 
@@ -46,14 +45,15 @@
 
         <div class="form-row">
           <label>{{ $t('settings.uiBackground') }}</label>
-          <div style="display:flex; gap:8px; align-items:center;">
-            <div v-if="uiBackground" class="bg-preview"
-              :style="{ backgroundImage: `url(${getBackgroundPreviewUrl()})` }"></div>
-            <button class="secondary" @click.prevent="handleEditBackground">{{ uiBackground ? $t('settings.edit')
-              : $t('settings.add') }}</button>
-            <button v-if="uiBackground" class="secondary" @click.prevent="clearBackground">{{
-              $t('settings.clear') }}</button>
-          </div>
+          <!-- Same field as the site background: one Studio, one data shape. -->
+          <BackgroundStudioField
+            :model-value="uiBackground"
+            :meta="uiBackgroundMeta"
+            :allow-video="true"
+            storage="none"
+            @update:model-value="onBackgroundValue"
+            @update:meta="onBackgroundMeta"
+          />
         </div>
       </div>
       <div class="actions-wrapper">
@@ -63,18 +63,6 @@
         </div>
       </div>
     </section>
-  </div>
-  <!-- Background editor modal -->
-  <BackgroundEditorModal v-if="bgEditorOpen" :url="uiBackground" :initial="uiBackgroundMeta"
-    :sourcePath="uiBackgroundSourcePath" :sourceName="uiBackgroundSourceName" @save="(m) => {
-      uiBackground = m.url
-      uiBackgroundMeta = m
-      if (m.sourcePath !== undefined) {
-        uiBackgroundSourcePath = m.sourcePath
-        uiBackgroundSourceName = m.sourceName || ''
-      }
-      bgEditorOpen = false
-    }" @close="bgEditorOpen = false" />
 </template>
 
 <script setup lang="ts">
@@ -82,9 +70,9 @@ import { readYaml, readJson, writeJson, deleteFile } from '../../data/dataAccess
 import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import useToast from '../../composables/useToast.ts'
-import BackgroundEditorModal from '../../components/BackgroundEditorModal.vue'
+import BackgroundStudioField from '../../components/schema/fields/BackgroundStudioField.vue'
 import { hexToRgbString } from '@chronicle/shared/src/utils'
-import { resolveMediaUrl, discoverBackendBgUrlAsync } from '../../utils/backgroundSettings.ts'
+import { resolveMediaUrl } from '../../utils/backgroundSettings.ts'
 
 const { locale } = useI18n()
 const uiLocale = ref('follow')
@@ -95,8 +83,6 @@ const uiBackground = ref('')
 const uiBackgroundSourcePath = ref('')
 const uiBackgroundSourceName = ref('')
 const uiBackgroundMeta = ref<any>(null)
-
-const bgEditorOpen = ref(false)
 
 const { show } = useToast()
 const { t } = useI18n()
@@ -125,13 +111,11 @@ function buildDarkerColor(accent: string) {
 
 async function loadSettingsFromServer() {
   try {
-    const [site, ws, bgUrl] = await Promise.all([
+    const [site, ws] = await Promise.all([
       readYaml<Record<string, any>>('data/site.yml') ?? {},
       readJson<Record<string, any>>('.chronicle/workspace.json') ?? {},
-      discoverBackendBgUrlAsync(),
     ])
     const s = { ...site, ...ws }
-    if (bgUrl) s.uiBackground = bgUrl
     if (s.uiLocale) uiLocale.value = s.uiLocale
     if (s.uiFont) uiFont.value = s.uiFont
     if (s.uiTheme) uiTheme.value = s.uiTheme
@@ -188,15 +172,21 @@ function getBackgroundPreviewUrl() {
   return resolveMediaUrl(uiBackground.value)
 }
 
-function handleEditBackground() {
-  ensureMeta()
-  bgEditorOpen.value = true
-}
 
 function ensureMeta() {
   if (!uiBackgroundMeta.value) {
     uiBackgroundMeta.value = { posX: 50, posY: 50, size: 100, blur: 0, overlayColor: '#000000', overlayOpacity: 0 }
   }
+}
+
+function onBackgroundValue(value: string) {
+  uiBackground.value = value || ''
+  applyBackgroundToDom()
+}
+
+function onBackgroundMeta(value: any) {
+  uiBackgroundMeta.value = value || null
+  applyBackgroundToDom()
 }
 
 async function clearBackground() {
@@ -305,6 +295,7 @@ async function save() {
     uiFont: uiFont.value,
     uiAccent: uiAccent.value,
     uiTheme: uiTheme.value,
+    uiBackground: uiBackground.value || '',
     uiBackgroundMeta: backgroundMeta || undefined,
   }
 
@@ -371,11 +362,6 @@ function reset() {
 </script>
 
 <style scoped>
-.appearance-page {
-  max-width: 800px;
-  margin: auto;
-  padding: 2rem;
-}
 
 .hint {
   color: var(--app-text-sec);
@@ -400,9 +386,6 @@ function reset() {
   margin-bottom: 0;
 }
 
-.settings-card h3 {
-  margin-top: 5px;
-}
 
 .appearance-preview {
   --preview-accent: var(--accent);

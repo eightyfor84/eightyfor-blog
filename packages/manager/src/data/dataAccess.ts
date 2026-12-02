@@ -218,7 +218,9 @@ export async function readDir(relativePath: string): Promise<string[]> {
     const resp = await fetch(`/api/files?path=${encodeURIComponent(relativePath)}`)
     if (!resp.ok) return []
     const list = await resp.json()
-    return Array.isArray(list) ? list.map((f: any) => f.name) : []
+    // Callers want files (uploads, storage stats, pickers); the API also reports
+    // directories, which would otherwise show up as unopenable entries.
+    return Array.isArray(list) ? list.filter((f: any) => f?.type !== 'dir').map((f: any) => f.name) : []
   } catch { return [] }
 }
 

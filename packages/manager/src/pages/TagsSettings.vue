@@ -85,8 +85,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import YAML from 'yaml'
-import { readText, writeText } from '../data/dataAccess'
+import { readEntity, writeEntity } from '../data/entityStore'
 import { normalizeTagMetadata, type TagMeta } from '@chronicle/shared/src/tags'
 import EntityBrowser from '../components/ui/EntityBrowser.vue'
 import LanguageSelect from '../components/ui/LanguageSelect.vue'
@@ -149,10 +148,9 @@ function snapshot(tag: TagRow): string {
 }
 
 async function load() {
-  const raw = (await readText('data/tags.yml')) || ''
   let parsed: unknown = { tags: [] }
   try {
-    parsed = raw.trim() ? YAML.parse(raw) : { tags: [] }
+    parsed = await readEntity('tags')
   } catch {
     status.value = t('editor.tagsSettings.parseError')
   }
@@ -278,7 +276,7 @@ async function save(): Promise<boolean> {
   status.value = ''
   try {
     const payload = { tags: tags.value.map(toMeta).filter(tag => tag.name) }
-    const ok = await writeText('data/tags.yml', YAML.stringify(payload))
+    const ok = await writeEntity('tags', payload)
     if (!ok) status.value = t('editor.tagsSettings.saveFailed')
     return ok
   } finally {

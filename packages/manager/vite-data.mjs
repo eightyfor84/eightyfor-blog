@@ -1,7 +1,7 @@
 // Minimal data layer middleware for Vite dev server.
 // Serves /data/ and /.chronicle/ static files + CRUD for /api/* routes.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, unlinkSync, statSync, readdirSync, copyFileSync, renameSync, symlinkSync, cpSync } from 'node:fs'
-import { execSync } from 'node:child_process'
+import { execSync, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 let previewServer = null
@@ -12,6 +12,17 @@ import { extractBodySummary } from '../shared/src/utils/summary.ts'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const repoRoot = resolve(__dirname, '..', '..')
+
+// One app-update run at a time. The command is configurable so a dev instance
+// can be exercised without touching the real repository.
+const updateRun = {
+  running: false,
+  progress: 0,
+  stage: '',
+  exitCode: null,
+  startedAt: 0,
+  output: [],
+}
 const dataDir = process.env.CHRONICLE_DATA_DIR
   ? resolve(process.env.CHRONICLE_DATA_DIR)
   : join(repoRoot, 'data')
@@ -437,11 +448,19 @@ export default function chronicleData() {
             if (!dirAbs.startsWith(repoRoot)) return ok(res, [])
             if (!existsSync(dirAbs)) { ensureDir(dirAbs); return ok(res, []) }
             const entries = readdirSync(dirAbs, { withFileTypes: true })
-            const files = entries.filter(e => (e.isFile() || e.isDirectory()) && !e.name.startsWith('.')).map(e => ({
-              name: e.name, url: `/${dirRel.replace(/^\/+/, '')}/${encodeURIComponent(e.name)}`,
-              path: `/${dirRel.replace(/^\/+/, '')}/${encodeURIComponent(e.name)}`,
-              thumb: `/${dirRel.replace(/^\/+/, '')}/${encodeURIComponent(e.name)}`, type: 'file',
-            }))
+            // Directories are reported as such: a folder like data/assets/fonts is
+            // not a file, and listing it as one made the file manager preview a
+            // URL that does not resolve.
+            const files = entries.filter(e => (e.isFile() || e.isDirectory()) && !e.name.startsWith('.')).map(e => {
+              const rel = `${dirRel.replace(/^\/+/, '')}/${encodeURIComponent(e.name)}`
+              return {
+                name: e.name,
+                url: `/${rel}`,
+                path: `/${rel}`,
+                thumb: `/${rel}`,
+                type: e.isDirectory() ? 'dir' : 'file',
+              }
+            })
             return ok(res, files)
           }
 
@@ -543,7 +562,49 @@ export default function chronicleData() {
 
           // ── POST /api/preview/start ────────────────────
           // Start preview server (does NOT rebuild). Fails if port in use.
-          if (method === 'POST' && urlPath === '/api/preview/start') {
+          // ── POST /api/app/update-dev ─────────────────────
+// The CMS card cannot run npm from the browser. It asks the dev server to
+// print the instruction here instead, so the terminal that runs `dev:cms`
+// shows exactly what the click meant.
+if (method === 'POST' && urlPath === '/api/app/update-dev') {
+  if (updateRun.running) return ok(res, { started: false, ...updateRun })
+  const command = process.env.CHRONICLE_UPDATE_CMD || 'node scripts/update-app.mjs --force-latest'
+  Object.assign(updateRun, { running: true, progress: 5, stage: 'starting', exitCode: null, startedAt: Date.now(), output: [] })
+  console.log('[update] starting:', command)
+  try {
+    const child = spawn(command, { cwd: repoRoot, shell: true, env: process.env })
+    const push = (line) => {
+      const text = String(line).trim()
+      if (!text) return
+      updateRun.output.push(text)
+      if (updateRun.output.length > 200) updateRun.output.shift()
+      updateRun.stage = text.slice(0, 160)
+      updateRun.progress = Math.min(90, updateRun.progress + 6)
+      console.log('[update]', text)
+    }
+    child.stdout?.on('data', (chunk) => String(chunk).split(/\r?\n/).forEach(push))
+    child.stderr?.on('data', (chunk) => String(chunk).split(/\r?\n/).forEach(push))
+    child.on('exit', (code) => {
+      updateRun.running = false
+      updateRun.exitCode = code
+      updateRun.progress = 100
+      updateRun.stage = code === 0 ? 'done' : 'failed'
+      console.log('[update] finished with code', code)
+    })
+    return ok(res, { started: true })
+  } catch (error) {
+    updateRun.running = false
+    updateRun.exitCode = -1
+    updateRun.stage = String(error?.message || error)
+    console.error('[update] failed to start:', updateRun.stage)
+    return json(res, { started: false, error: updateRun.stage }, 500)
+  }
+}
+
+if (method === 'GET' && urlPath === '/api/app/update-status') {
+  return ok(res, updateRun)
+}
+if (method === 'POST' && urlPath === '/api/preview/start') {
             try {
               const previewUrl = await startPreviewServer()
               return ok(res, { success: true, previewUrl })
@@ -605,16 +666,31 @@ export default function chronicleData() {
 
           /** git add + commit (template message); push only when requested. */
           function gitAddCommitPush(message, doPush) {
+            const started = Date.now()
+            console.log('[git] add -A')
             execSync('git add -A', { cwd: repoRoot, timeout: 15000, encoding: 'utf-8' })
+            let staged = true
             try {
               execSync('git diff --cached --quiet', { cwd: repoRoot, timeout: 5000 })
-            } catch {
+              staged = false
+            } catch { /* exit 1 = staged changes exist */ }
+            if (!staged) {
+              console.log('[git] nothing to commit')
+            } else {
               const safeMsg = String(message || 'Update: changes').replace(/"/g, '\\"')
+              console.log('[git] commit -m "' + safeMsg + '"')
               execSync('git commit -m "' + safeMsg + '"', { cwd: repoRoot, timeout: 15000, encoding: 'utf-8' })
             }
             if (doPush) {
-              execSync('git push', { cwd: repoRoot, timeout: 120000, maxBuffer: 10 * 1024 * 1024, encoding: 'utf-8' })
+              console.log('[git] push')
+              try {
+                execSync('git push', { cwd: repoRoot, timeout: 120000, maxBuffer: 10 * 1024 * 1024, encoding: 'utf-8' })
+              } catch (error) {
+                console.error('[git] push failed:', String(error?.stderr || error?.message || error).trim())
+                throw error
+              }
             }
+            console.log('[git] done in ' + (Date.now() - started) + 'ms')
           }
 
           /** Auto-commit hook after a save when gitAutoCommit is enabled. */
@@ -635,6 +711,7 @@ export default function chronicleData() {
               // Manual full sync: commit (with workspace template) + always push.
               const g = readGitSettings()
               const message = applyTemplate(g.commitTemplate, { title: 'changes' })
+              console.log('[git] template:', JSON.stringify(g.commitTemplate), '->', JSON.stringify(message))
               gitAddCommitPush(message, true)
               console.log('[vite-data] git sync OK')
               return ok(res, { success: true })
@@ -668,3 +745,4 @@ export default function chronicleData() {
     },
   }
 }
+

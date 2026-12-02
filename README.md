@@ -57,6 +57,11 @@ demo/                        — demo content, fetched from the `demo` branch an
 .chronicle/                  — local CMS state, generated on first launch and git-ignored
 ```
 
+Created the site with GitHub's **Use this template**? The whole tree comes along,
+including the `.github/assets/` screenshots and the `demo/` checkout. Run `npm run init`
+once to drop them and replace this README with the starter one — skipping it does
+not affect the build or the site.
+
 ## Architecture
 
 **Identity:** `template-astro` is a PaperMod-style, content-agnostic rendering layer. Heavy features (comments / search / Marp slides / collections / friends) are optional capabilities registered through an open abstraction layer — a light theme by default, growing heavy features only when a content source enables them. `data/` + `gen` + `manager` are the official reference implementation around it.

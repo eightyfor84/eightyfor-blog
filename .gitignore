@@ -24,6 +24,7 @@ docs/*
 !docs/astro-ecosystem.md
 !docs/migration-report-4.0.md
 !docs/catalogue-listing.md
+!docs/entities.md
 
 # Astro 鈥?track type declarations, ignore dev artifacts
 packages/template-astro/.astro/collections/

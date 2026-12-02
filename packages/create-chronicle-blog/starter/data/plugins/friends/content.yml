@@ -1,2 +1,2 @@
-﻿cards: []
-
+# Friend cards shown on the friends page. Layout lives in config.yml.
+cards: []

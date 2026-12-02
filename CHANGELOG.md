@@ -198,7 +198,24 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   right end. It is a hint, not a control: pointer events pass through to the
   backdrop that closes the overlay.
 
+- **Background studio layers** — images and videos carry their own fit
+  (cover / contain / fill / tile / custom, with position and size) and the CMS
+  shell renders html effect layers, not just a single image. Site background and
+  CMS background are separate settings sharing one engine.
+- **Entity contract** — `entities.json` plus contract-only schemas describe
+  tags, profiles, pages, collections and friends for other schema-driven CMSes,
+  while the Chronicle editors keep their own UI.
+- **App update and sync feedback** — the version group reports the running
+  version and upstream releases, dev-build requests print in the CLI and show an
+  in-app notification, and git add/commit/push log every step.
+
 ### Changed
+
+- **`npm run update`** — merges the latest release tag instead of the branch
+  head (`update:force-latest` opts into dev code); `data/`, `.chronicle/`,
+  `docs/`, `demo/`, `.github/assets/` and the READMEs are treated as local and
+  restored after the merge, then the data version is checked and migrations run
+  automatically.
 
 - **Content model 1** — the data layout is pinned by `contentModel: 1` in
   `site.yml`; `posts/index.json` uses `{ indexVersion: 2, posts: [...] }`; flat

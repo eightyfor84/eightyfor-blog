@@ -223,6 +223,41 @@ export const HTML_TEXTURES: BackgroundTexture[] = [
 
 /** Normalize the layers array from background.yml, keeping at most one video.
  *  Order is top-first: index 0 is the topmost layer, the last item the bottom. */
+/**
+ * Inline styles for an image/video background layer, shared by the Astro
+ * renderer, the CMS shell and the Background Studio preview so the three never
+ * drift apart.
+ *
+ * cover / contain / fill map to `object-fit`; tile and custom need
+ * background-size / background-position / repeat, which an <img> cannot express.
+ */
+export function resolveMediaLayerStyle(layer: BackgroundLayer): Record<string, string> {
+  const url = layer.src || layer.fallback || ''
+  if (!url) return {}
+  const size = Number(layer.size ?? 100)
+  const mode = layer.mode || 'cover'
+
+  if (layer.type === 'video') {
+    if (mode === 'custom') {
+      return {
+        objectFit: 'cover',
+        objectPosition: `${layer.posX ?? 50}% ${layer.posY ?? 50}%`,
+        transform: `scale(${size / 100})`,
+      }
+    }
+    return { objectFit: mode === 'contain' ? 'contain' : mode === 'fill' ? 'fill' : 'cover' }
+  }
+
+  if (mode === 'tile' || mode === 'custom') {
+    return {
+      backgroundImage: `url("${url}")`,
+      backgroundSize: `${size}%`,
+      backgroundPosition: mode === 'custom' ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0',
+      backgroundRepeat: mode === 'tile' ? 'repeat' : 'no-repeat',
+    }
+  }
+  return { objectFit: mode === 'contain' ? 'contain' : mode === 'fill' ? 'fill' : 'cover' }
+}
 export function normalizeBackgroundLayers(input: unknown): BackgroundLayer[] {
   if (!Array.isArray(input)) return []
   const out: BackgroundLayer[] = []

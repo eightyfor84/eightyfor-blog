@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:entity/collections",
+  "title": "Collections",
+  "description": "Curated collection trees owned by the collections plugin. Each entry is a collection (name, slug, cover, localized labels) with an ordered node tree of posts and groups.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "cover": {
+      "type": "string"
+    },
+    "i18n": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      },
+      "x-i18n": true
+    },
+    "primary": {
+      "type": "boolean"
+    },
+    "appendMode": {
+      "enum": [
+        "start",
+        "end"
+      ]
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "slug"
+  ],
+  "additionalProperties": true
+}

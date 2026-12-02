@@ -707,9 +707,31 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
       {[...backgroundLayers].reverse().map((layer) => {
         const themeClass = layer.displayMode === 'light' ? 'bg-layer--light-only' : layer.displayMode === 'dark' ? 'bg-layer--dark-only' : '';
         if (layer.type === 'image') {
+          // Per-layer fit: cover/contain/fill map to object-fit (the image keeps
+          // its natural decoding path); tile and custom need background-size /
+          // background-position, which an <img> cannot express.
+          const imageUrl = layer.src || layer.fallback || '';
+          const tiled = layer.mode === 'tile';
+          const custom = layer.mode === 'custom';
+          const mediaOpacity = layer.opacity != null ? layer.opacity / 100 : undefined;
+          if ((tiled || custom) && imageUrl) {
+            return (
+              <div
+                class:list={['bg-layer', 'bg-layer-image', themeClass]}
+                data-bg-src={imageUrl}
+                style={{
+                  opacity: mediaOpacity,
+                  backgroundImage: `url("${imageUrl}")`,
+                  backgroundSize: `${Number(layer.size ?? 100)}%`,
+                  backgroundPosition: custom ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0',
+                  backgroundRepeat: tiled ? 'repeat' : 'no-repeat',
+                }}
+              />
+            );
+          }
           return (
-            <div class:list={['bg-layer', 'bg-layer-image', themeClass]} data-bg-src={layer.src || ''} style={{ opacity: layer.opacity != null ? layer.opacity / 100 : undefined }}>
-              {layer.src || layer.fallback ? <img class="bg-layer-image-src" src={layer.src || layer.fallback} alt="" style={{ objectFit: layerImageFit(layer) }} /> : null}
+            <div class:list={['bg-layer', 'bg-layer-image', themeClass]} data-bg-src={layer.src || ''} style={{ opacity: mediaOpacity }}>
+              {imageUrl ? <img class="bg-layer-image-src" src={imageUrl} alt="" style={{ objectFit: layerImageFit(layer) }} /> : null}
             </div>
           );
         }

@@ -1,0 +1,10 @@
+enabled: true
+comments:
+  comments: true
+  backend: ""
+  walineServerUrl: ""
+  attitude: true
+  showGeoAddress: true
+  imageUploadEnabled: false
+  imageUploadEndpoint: ""
+  imageUploadToken: ""

@@ -3,8 +3,10 @@ import { readJson, writeJson } from '../data/dataAccess'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ShellIcons } from '../utils/shellIcons'
+import { Icons } from '../utils/icons'
 import { ensureNotoLoaded } from '../utils/fontLoader'
 import { hexToRgbString, darkenHex } from '@chronicle/shared/src/utils'
+import { resolveMediaLayerStyle, resolvePresetParams, resolveTextureParams, textureMaskUrl, textureMaskSize } from '@chronicle/shared/src/background'
 import { resolveBackgroundCompression, resolveBackgroundUrl, buildApiFallbackUrl, retryVideoConversion } from '../utils/backgroundSettings'
 import { useSchemaNav, type NavGroup } from '../composables/useSchemaNav'
 import { syncSchemas } from '../composables/schemaApi'
@@ -16,6 +18,8 @@ import useToast from '../composables/useToast'
 import { getNotificationCenter, registerToastEmitter } from '../composables/useNotificationCenter'
 import { triggerBuild } from '../composables/useAstroBuild'
 import { usePreferences } from '../composables/usePreferences'
+import { UI_LOCALES } from '../data/uiLocales'
+import { getLanguageLabel } from '../data/languages'
 import { useI18n } from 'vue-i18n'
 
 const route = useRoute()
@@ -43,6 +47,8 @@ let bgRenderVersion = 0
 const backgroundPreparedCache = new Map<string, Promise<{ ok: boolean; preparedUrl: string }>>()
 const backgroundObjectUrls = new Set<string>()
 let currentBackgroundUrl = ''
+let currentBackgroundLayers = ''
+let lastBackgroundSignature = ''
 let backgroundSuspended = false
 let bgRouteSuspendTimer: number | null = null
 
@@ -233,10 +239,146 @@ async function stageBackgroundLayer(
     if (!layer) return
     if (backgroundSuspended) return
 
+    // Re-rendering the same background would restart its CSS animations, so a
+    // route change must not touch the layer unless the data actually changed.
+    const stageSignature = JSON.stringify({
+      url: String(imageUrl || ''),
+      layers: Array.isArray(meta?.layers) ? meta.layers : [],
+      blur: Number(meta?.blur || 0),
+      overlay: String(overlayValue || ''),
+    })
+    if (stageSignature === lastBackgroundSignature) return
+    lastBackgroundSignature = stageSignature
+
     const imgEl = layer.querySelector('.bg-image') as HTMLElement | null
     const surfaceEl = layer.querySelector('.bg-surface') as HTMLElement | null
     const overlayEl = layer.querySelector('.bg-overlay') as HTMLElement | null
     const renderId = ++bgRenderVersion
+
+    // ── Layer background (Background Studio) ─────────────────────────────
+    // When the studio saved a layer list, render it the same way the Astro
+    // shell does instead of collapsing it into one `--backend-bg-image`.
+    const layers = Array.isArray(meta?.layers) ? meta.layers.filter(Boolean) : []
+    layer.querySelectorAll('[data-cms-bg-layer]').forEach((el) => el.remove())
+    if (layers.length) {
+      console.debug('[cms-bg] rendering layers', layers.length, layers.map((l: any) => l.type + ':' + (l.mode || 'cover')))
+      if (imgEl) imgEl.style.backgroundImage = 'none'
+      if (overlayEl) overlayEl.style.background = overlayValue || 'transparent'
+      for (const [index, item] of [...layers].reverse().entries()) {
+        const style = resolveMediaLayerStyle(item)
+        const host = document.createElement('div')
+        host.dataset.cmsBgLayer = String(index)
+        host.style.cssText = 'position:absolute;inset:0;overflow:hidden;z-index:2;'
+        host.style.opacity = String((item.opacity ?? 100) / 100)
+        if (item.mode === 'light') host.dataset.displayMode = 'light'
+        if (item.mode === 'dark') host.dataset.displayMode = 'dark'
+        if (item.displayMode === 'light' || item.displayMode === 'dark') {
+          host.classList.add(item.displayMode === 'light' ? 'bg-layer--light-only' : 'bg-layer--dark-only')
+        }
+        if (style.backgroundImage) {
+          host.style.backgroundImage = style.backgroundImage
+          host.style.backgroundSize = style.backgroundSize || 'cover'
+          host.style.backgroundPosition = style.backgroundPosition || 'center'
+          host.style.backgroundRepeat = style.backgroundRepeat || 'no-repeat'
+        } else if (item.type === 'video') {
+          const video = document.createElement('video')
+          video.src = item.src || ''
+          video.muted = true
+          video.playsInline = true
+          video.loop = item.loop !== false
+          video.autoplay = item.autoplay !== false
+          video.style.cssText = 'width:100%;height:100%;display:block;'
+          Object.assign(video.style, {
+            objectFit: (style.objectFit as any) || 'cover',
+            objectPosition: style.objectPosition || 'center',
+            transform: style.transform || '',
+          })
+          host.appendChild(video)
+        } else if (item.type === 'html') {
+          // Effect layer: same DOM + CSS variables the Astro shell uses, so the
+          // preset rules (aurora/gradient/texture) actually paint.
+          const resolved = resolvePresetParams(item.preset, item.params || {})
+          const type = item.htmlType || 'fx'
+          const fallbackColor = type === 'texture' ? '#94a3b8' : 'transparent'
+          const color1 = type === 'texture'
+            ? String(item.params?.color1 ?? fallbackColor)
+            : String(resolved.color1 ?? resolved.color ?? item.color ?? fallbackColor)
+          const color2 = String(resolved.color2 ?? item.color2 ?? color1)
+          const color3 = String(resolved.color3 ?? color2)
+          const speed = Math.max(0.25, Number(resolved.speed ?? 1))
+          const scan = resolveTextureParams(item.texture, item.params || {})
+          host.style.setProperty('--bg-preset-color1', color1 || 'transparent')
+          host.style.setProperty('--bg-preset-color2', color2 || color1 || 'transparent')
+          host.style.setProperty('--bg-preset-color3', color3 || color1 || 'transparent')
+          host.style.setProperty('--bg-preset-angle', String(Number(resolved.angle ?? 135)) + 'deg')
+          host.style.setProperty('--bg-preset-density', String(Number(resolved.density ?? 3)) + 'px')
+          host.style.setProperty('--bg-preset-scale', String(Number(resolved.scale ?? 100) / 100))
+          host.style.setProperty('--bg-preset-duration', String(18 / speed) + 's')
+          host.style.setProperty('--bg-scan-angle', String(Number(scan.angle ?? 0)) + 'deg')
+          host.style.setProperty('--bg-scan-duration', String(Math.max(1, Number(scan.speed ?? 4))) + 's')
+          if (type === 'texture') {
+            // Texture layers paint through a masked child, exactly like Astro.
+            const scan = resolveTextureParams(item.texture, item.params || {})
+            const maskUrl = textureMaskUrl(item.texture, Number(scan.density ?? 30))
+            const maskSize = textureMaskSize(item.texture, Number(scan.density ?? 30))
+            const sphere = item.texture === 'sphere'
+            const lines = document.createElement('div')
+            lines.className = 'bg-texture-lines'
+            lines.style.cssText = 'position:absolute;inset:0;'
+            Object.assign(lines.style, {
+              maskImage: 'url("' + maskUrl + '")',
+              WebkitMaskImage: 'url("' + maskUrl + '")',
+              maskSize: maskSize,
+              WebkitMaskSize: maskSize,
+              maskRepeat: sphere ? 'no-repeat' : 'repeat',
+              WebkitMaskRepeat: sphere ? 'no-repeat' : 'repeat',
+              maskPosition: sphere ? 'center' : '0 0',
+              WebkitMaskPosition: sphere ? 'center' : '0 0',
+            })
+            const color = document.createElement('div')
+            color.className = 'bg-texture-color'
+            lines.appendChild(color)
+            if (item.scan) {
+              const scanEl = document.createElement('div')
+              scanEl.className = 'bg-texture-scan'
+              lines.appendChild(scanEl)
+            }
+            host.appendChild(lines)
+          }
+          if (type === 'overlay') {
+            // Overlay layers are a flat tint + optional blur over everything below.
+            const params = item.params || {}
+            const color = String(params.overlayColor || 'transparent')
+            const alpha = Number(params.overlayOpacity ?? 0) / 100
+            host.style.background = color
+            host.style.opacity = String(alpha)
+            if (params.overlayBlur) host.style.backdropFilter = 'blur(' + Number(params.overlayBlur) + 'px)'
+          }
+          if (type === 'custom' && item.html) {
+            host.innerHTML = String(item.html)
+          } else if (type === 'fx' && item.preset && item.preset !== 'none') {
+            host.classList.add('bg-preset-' + item.preset)
+          }
+          if (item.blur) host.style.filter = 'blur(' + Number(item.blur) + 'px)'
+        } else if (item.src || item.fallback) {
+          const img = document.createElement('img')
+          img.src = item.src || item.fallback || ''
+          img.alt = ''
+          img.style.cssText = 'width:100%;height:100%;display:block;'
+          Object.assign(img.style, {
+            objectFit: (style.objectFit as any) || 'cover',
+            objectPosition: style.objectPosition || 'center',
+            transform: style.transform || '',
+          })
+          host.appendChild(img)
+        }
+        // Keep the overlay above the media layers, like the Astro shell does.
+        if (overlayEl && overlayEl.parentElement === layer) layer.insertBefore(host, overlayEl)
+        else layer.appendChild(host)
+      }
+      try { layer.classList.add('is-ready') } catch (e) { }
+      return
+    }
 
     // stage start
 
@@ -661,7 +803,10 @@ function applySettingsFromStore(s: Record<string, any>) {
           }
           // Avoid re-staging the same background and don't block navigation.
           try {
-            if (!backgroundSuspended && String(activeUrl || '').trim() && String(activeUrl || '').trim() !== currentBackgroundUrl) {
+            const layersSig = Array.isArray(bm?.layers) ? JSON.stringify(bm.layers) : ''
+            const layersChanged = layersSig !== currentBackgroundLayers
+            const hasLayerStack = layersSig !== ''
+            if (!backgroundSuspended && (String(activeUrl || '').trim() || hasLayerStack) && (String(activeUrl || '').trim() !== currentBackgroundUrl || layersChanged)) {
               // Do not await; let background render asynchronously and be cancellable by bgRenderVersion.
               void stageBackgroundLayer(activeUrl, bm, activeOverlay)
             }
@@ -927,6 +1072,8 @@ const isAvailable = ref(true)
 const previewRunning = ref(false)
 const previewUrl = ref('')
 const quickOpen = ref(false)
+const syncing = ref(false)
+const { setLocale: setUiLocale } = usePreferences()
 
 // ── Notification Center ──
 const nc = getNotificationCenter()
@@ -939,6 +1086,20 @@ function onQuickMenuFocusOut(e: FocusEvent) {
   if (!target || !target.closest('.quick-menu')) {
     quickOpen.value = false
   }
+}
+function toggleQuickLocale() {
+  // UI language lives in the same preference store as the theme; the settings
+  // page still writes it to .chronicle/workspace.json, this is the shortcut.
+  // Cycle the shipped UI locale list rather than a hard-coded pair.
+  const list = UI_LOCALES as string[]
+  const index = list.indexOf(locale.value)
+  const next = list[(index + 1) % list.length] || list[0]
+  // Drive the i18n locale directly (this is what the UI renders from) and keep
+  // the preference store in sync; nothing here should trigger a reload.
+  locale.value = next
+  try { setUiLocale(next) } catch (e) { }
+  try { localStorage.setItem('locale', next) } catch (e) { }
+  quickOpen.value = false
 }
 function doQuit() { quickOpen.value = false; /* Electron: window.close() */ if (typeof window !== 'undefined' && (window as any).chronicleElectron?.isElectron) { (window as any).chronicleElectron.windowClose() } }
 const groupIcons: Record<string, string> = { template: 'palette', system: 'settings' }
@@ -1087,6 +1248,13 @@ async function syncNow() {
             </div>
             <div class="quick-sep"></div>
             <div class="quick-section">
+              <button type="button" @click.prevent="toggleQuickLocale()">
+                <span class="icon-svg" v-html="Icons.globe"></span>
+                {{ t('nav.language') }} · {{ getLanguageLabel(locale, locale) }}
+              </button>
+            </div>
+            <div class="quick-sep"></div>
+            <div class="quick-section">
               <button @click="quickOpen = false; router.push('/')">
                 <span class="icon-svg"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
                 {{ $t('nav.welcome') || 'Welcome' }}
@@ -1098,9 +1266,9 @@ async function syncNow() {
             </div>
             <div class="quick-sep"></div>
             <div class="quick-section">
-              <button @click="quickOpen = false; syncNow()">
+              <button :disabled="syncing" @click="syncNow()">
                 <span class="icon-svg" v-html="ShellIcons.sync"></span>
-                {{t('nav.syncNow')}}
+                {{ syncing ? (t('nav.syncing') || 'Syncing…') : t('nav.syncNow') }}
               </button>
               <button @click="quickOpen = false; previewSite()" :disabled="!isAvailable || nc.isBuilding.value"
                 :class="{ inprogress: isRebuilding || nc.isBuilding.value }">

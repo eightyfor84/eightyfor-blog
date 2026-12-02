@@ -57,12 +57,12 @@
           </div>
           <div class="bg-studio__stage" :class="`preview-theme-${previewTheme}`" :style="previewStageStyle">
             <template v-for="layer in previewLayers" :key="layer.id">
-              <div v-if="!isViewHidden(layer) && layer.type === 'image'" class="studio-layer studio-image" :class="themeClass(layer)" :style="{ opacity: (layer.opacity ?? 100) / 100 }">
-                <img v-if="layer.src || layer.fallback" :src="layer.src || layer.fallback" :style="{ objectFit: imageFit(layer) }" alt="" />
+              <div v-if="!isViewHidden(layer) && layer.type === 'image'" class="studio-layer studio-image" :class="themeClass(layer)" :style="{ opacity: (layer.opacity ?? 100) / 100, ...fitStyle(layer) }">
+                <img v-if="(layer.src || layer.fallback) && !usesBackgroundFit(layer)" :src="layer.src || layer.fallback" :style="{ objectFit: imageFit(layer) }" alt="" />
               </div>
               <div v-else-if="!isViewHidden(layer) && layer.type === 'video'" class="studio-layer studio-video" :class="themeClass(layer)" :style="{ opacity: (layer.opacity ?? 100) / 100 }">
-                <img v-if="layer.fallback" :src="layer.fallback" alt="" />
-                <video v-if="layer.src" :src="layer.src" muted :loop="layer.loop !== false" :autoplay="layer.autoplay !== false" playsinline />
+                <img v-if="layer.fallback" :src="layer.fallback" alt="" :style="videoFitStyle(layer)" />
+                <video v-if="layer.src" :src="layer.src" muted :loop="layer.loop !== false" :autoplay="layer.autoplay !== false" playsinline :style="videoFitStyle(layer)" />
               </div>
               <div v-else-if="!isViewHidden(layer)" class="studio-layer studio-html" :class="[themeClass(layer), ...htmlClasses(layer)]" :style="htmlStyle(layer)">
                 <div v-if="(layer.htmlType || 'fx') === 'texture' && textureSupportsScan(layer)" class="bg-texture-lines" :style="textureMaskStyle(layer)">
@@ -99,6 +99,36 @@
               <label>{{ t('backgroundEditor.opacity') }} <span>{{ selectedLayer.opacity ?? 100 }}%</span></label>
               <input v-model.number="selectedLayer.opacity" type="range" min="0" max="100" step="1" />
             </div>
+
+            <template v-if="selectedLayer.type === 'image' || selectedLayer.type === 'video'">
+              <div class="studio-field">
+                <label>{{ t('backgroundEditor.fitMode') }}</label>
+                <select v-model="selectedLayer.mode">
+                  <option value="cover">{{ t('backgroundEditor.fitCover') }}</option>
+                  <option value="contain">{{ t('backgroundEditor.fitContain') }}</option>
+                  <option value="fill">{{ t('backgroundEditor.fitFill') }}</option>
+                  <option value="tile">{{ t('backgroundEditor.fitTile') }}</option>
+                  <option value="custom">{{ t('backgroundEditor.fitCustom') }}</option>
+                </select>
+              </div>
+              <template v-if="selectedLayer.mode === 'custom'">
+                <div class="studio-field">
+                  <label>{{ t('backgroundEditor.posX') }} <span>{{ selectedLayer.posX ?? 50 }}%</span></label>
+                  <input v-model.number="selectedLayer.posX" type="range" min="0" max="100" step="1" />
+                </div>
+                <div class="studio-field">
+                  <label>{{ t('backgroundEditor.posY') }} <span>{{ selectedLayer.posY ?? 50 }}%</span></label>
+                  <input v-model.number="selectedLayer.posY" type="range" min="0" max="100" step="1" />
+                </div>
+              </template>
+              <div
+                v-if="selectedLayer.mode === 'custom' || selectedLayer.mode === 'tile'"
+                class="studio-field"
+              >
+                <label>{{ t('backgroundEditor.fitSize') }} <span>{{ selectedLayer.size ?? 100 }}%</span></label>
+                <input v-model.number="selectedLayer.size" type="range" min="10" max="200" step="1" />
+              </div>
+            </template>
 
             <template v-if="selectedLayer.type === 'image'">
               <div class="studio-field">
@@ -362,8 +392,18 @@ function createLayers(): StudioLayer[] {
 }
 
 function layerLabel(layer: StudioLayer): string {
-  if (layer.type === 'html') return localeLabel(HTML_PRESETS.find(preset => preset.id === (layer.preset || 'none'))?.label) || 'HTML'
-  return layer.src || t('backgroundEditor.notSet')
+  if (layer.type !== 'html') return layer.src || t('backgroundEditor.notSet')
+  // The row label follows htmlType: a texture or an overlay has no fx preset,
+  // so looking one up made every non-fx layer read as the "none" preset.
+  const kind = layer.htmlType || 'fx'
+  if (kind === 'texture') {
+    const name = localeLabel(HTML_TEXTURES.find((texture: any) => texture.id === (layer.texture || 'none'))?.label)
+    const base = t('backgroundEditor.htmlTypeTexture') || 'Texture'
+    return name ? base + ': ' + name : base
+  }
+  if (kind === 'overlay') return t('backgroundEditor.htmlTypeOverlay') || 'Overlay'
+  if (kind === 'custom') return t('backgroundEditor.customHtml') || 'Custom HTML'
+  return localeLabel(HTML_PRESETS.find(preset => preset.id === (layer.preset || 'none'))?.label) || 'HTML'
 }
 
 function localeLabel(label?: { en: string; 'zh-CN': string }): string {
@@ -386,8 +426,12 @@ function setHtmlType(layer: StudioLayer, type: BackgroundHtmlType) {
   layer.htmlType = type
   if (type === 'texture') {
     layer.texture = layer.texture && layer.texture !== 'none' ? layer.texture : 'dots'
+    // A texture is not a preset; keeping `aurora` here made the shell paint the
+    // texture layer as a second aurora.
+    layer.preset = 'none'
   } else if (type === 'fx') {
     layer.preset = layer.preset && layer.preset !== 'none' ? layer.preset : 'aurora'
+    layer.texture = 'none'
   } else if (type === 'overlay') {
     layer.params = { ...(layer.params || {}), overlayColor: '', overlayOpacity: 0, overlayBlur: 0 }
   }
@@ -405,6 +449,9 @@ function typeIcon(layer: StudioLayer): string {
 }
 
 function remove(index: number) {
+  // Deleting a layer is destructive (its src/params leave the payload), so ask first.
+  const label = layers.value[index]?.type || 'layer'
+  if (typeof window !== 'undefined' && !window.confirm(t('backgroundEditor.confirmRemove', { type: label }))) return
   layers.value.splice(index, 1)
   if (selectedIndex.value >= layers.value.length) selectedIndex.value = Math.max(0, layers.value.length - 1)
 }
@@ -505,6 +552,37 @@ function imageFit(layer: StudioLayer): 'cover' | 'contain' | 'fill' {
   if (layer.mode === 'contain') return 'contain'
   if (layer.mode === 'fill') return 'fill'
   return 'cover'
+}
+
+/** Tile/custom cannot be expressed with object-fit; the layer paints a background instead. */
+function usesBackgroundFit(layer: StudioLayer): boolean {
+  return layer.mode === 'tile' || layer.mode === 'custom'
+}
+
+/** Background styles for tile/custom image layers, mirroring the template renderer. */
+function fitStyle(layer: StudioLayer): Record<string, string> {
+  const url = layer.src || layer.fallback || ''
+  if (!url || !usesBackgroundFit(layer)) return {}
+  const size = Number(layer.size ?? 100)
+  return {
+    backgroundImage: `url("${url}")`,
+    backgroundSize: `${size}%`,
+    backgroundPosition:
+      layer.mode === 'custom' ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0',
+    backgroundRepeat: layer.mode === 'tile' ? 'repeat' : 'no-repeat',
+  }
+}
+
+/** Video custom fit: keep the frame covering, then pan and scale it. */
+function videoFitStyle(layer: StudioLayer): Record<string, string> {
+  if (layer.mode === 'custom') {
+    return {
+      objectFit: 'cover',
+      objectPosition: `${layer.posX ?? 50}% ${layer.posY ?? 50}%`,
+      transform: `scale(${Number(layer.size ?? 100) / 100})`,
+    }
+  }
+  return { objectFit: imageFit(layer) }
 }
 
 function htmlClasses(layer: StudioLayer): string[] {
@@ -672,7 +750,7 @@ function save() {
 }
 </script>
 
-<style scoped>
+<style>
 .bg-studio-wrap { width: 100%; height: 100%; }
 .bg-studio { width: 100%; height: min(640px, 70vh); display: flex; flex-direction: column; overflow: hidden; border: none; border-radius: 0; background: transparent; box-shadow: none; }
 .bg-studio--fill { height: 100%; }

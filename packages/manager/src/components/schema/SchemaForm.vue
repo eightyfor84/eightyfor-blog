@@ -1,8 +1,8 @@
 <template>
   <div class="schema-form">
     <!-- Tab bar — each tab is a route link -->
-    <div class="sticky-tabs-wrapper">
-      <nav v-if="tabs.length > 1" class="segment-control-bar schema-tabs ">
+    <div v-if="tabs.length > 1" class="sticky-tabs-wrapper">
+      <nav class="segment-control-bar schema-tabs">
         <RouterLink v-for="tab in tabs" :key="tab.key" :to="'/settings/' + tab.key"
           class="segment-control-item icon-label-btn schema-tab"
           :class="{ active: $route.path === '/settings/' + tab.key }">
@@ -424,8 +424,8 @@ function onToggleMeta(group: GroupDef, v: any) {
 
 .group-card {
   background: var(--comp-bg-blur);
-  padding: 1.5rem;
-  border-radius: 12px;
+  padding: 1.2rem;
+  border-radius: 1rem;
   border: 1px solid var(--border-color);
   margin-bottom: 1rem;
 }
