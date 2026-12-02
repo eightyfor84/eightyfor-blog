@@ -219,6 +219,8 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | 命令 | 作用 |
 |:--|:--|
 | `npm run update` | 合并上游框架更新，保留 `data/` 与 `.chronicle/` |
+| `npm run update:force-latest` | 同 `npm run update`，但对齐上游分支头而非最新发布 tag（开发版） |
+| `npm run entities:json` | 从实体注册表与契约 schema 重新生成 `packages/shared/entities/entities.json` |
 | `npm run reset:site` | 把设置 YAML 重置为 schema 默认值 |
 | `npm run reset:cms` | 重置 `.chronicle/` 的 CMS 状态 |
 | `npm run reset:data` | 删除内容：文章、评论、媒体。页面和设置保留 |

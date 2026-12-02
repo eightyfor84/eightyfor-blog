@@ -227,6 +227,8 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 | Command | What it does |
 |:--|:--|
 | `npm run update` | Merge upstream framework changes, keeping `data/` and `.chronicle/` |
+| `npm run update:force-latest` | Same as `npm run update`, but tracks the upstream branch head instead of the latest release tag (development builds) |
+| `npm run entities:json` | Regenerate `packages/shared/entities/entities.json` from the entity registry and the contract schemas |
 | `npm run reset:site` | Reset settings YAML to schema defaults |
 | `npm run reset:cms` | Reset `.chronicle/` CMS state |
 | `npm run reset:data` | Delete content: posts, comments, media. Pages and settings stay. |
