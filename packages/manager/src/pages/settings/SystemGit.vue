@@ -22,10 +22,13 @@
           <span class="desc">{{ $t('settings.gitCommitTemplateHint') || 'Use {title} and {slug} as placeholders.' }}</span>
         </div>
         <div class="form-row">
-          <button class="secondary" @click="syncNow">{{ $t('nav.syncNow') || 'Sync Now' }}</button>
+          <button class="primary" @click="syncNow">{{ $t('nav.syncNow') || 'Sync Now' }}</button>
           <span v-if="lastSync" class="desc">Last sync: {{ lastSync }}</span>
         </div>
       </div>
+
+      
+
 
       <!-- ── Local Preview ── -->
       <div class="settings-card">
@@ -54,6 +57,9 @@
           <span class="desc">🔗 <a :href="previewUrl" target="_blank" rel="noopener">{{ previewUrl }}</a></span>
         </div>
       </div>
+      
+
+      <TemplateUpdateCard />
 
       <div class="actions-wrapper">
         <div class="actions">
@@ -68,6 +74,7 @@
 import { readJson, writeJson } from '../../data/dataAccess'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import TemplateUpdateCard from '../../components/TemplateUpdateCard.vue'
 import useToast from '../../composables/useToast.ts'
 import { triggerBuild } from '../../composables/useAstroBuild'
 import CheckRow from '../../components/ui/CheckRow.vue'
@@ -178,11 +185,9 @@ async function stopPreview() {
 </script>
 
 <style scoped>
-.appearance-page { max-width: 800px; margin: auto; padding: 2rem; }
 .hint { color: var(--app-text-sec); margin-top: -4px; margin-bottom: 12px; }
 .form-row { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
 .form-row:last-child { margin-bottom: 0; }
-.settings-card h3 { margin-top: 5px; }
 .desc { font-size: 0.82rem; color: var(--app-text-sec); }
 button:disabled { opacity: 0.6; cursor: not-allowed; pointer-events: none; }
 </style>

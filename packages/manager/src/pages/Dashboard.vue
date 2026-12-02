@@ -19,6 +19,7 @@ async function fetchStorage() {
 import { syncSettings } from '../composables/settingsApi';
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { APP_VERSION } from '../version'
 import { useRouter } from 'vue-router'
 
 type PostRecord = {
@@ -76,8 +77,11 @@ onMounted(async () => {
     posts.value = Object.entries(idx).map(([id, entry]: [string, any]) => ({ id, ...entry }))
     totalUploads.value = files.length
     storageData.value = await fetchStorage() as any
-    if (pkg) templateInfo.value = { name: pkg.name, version: pkg.version }
-    else templateError.value = true
+    // The template package.json is not readable in every host (packaged CMS,
+    // restricted file API), so fall back to the build-time version: a build
+    // always knows its own version, and the tile should not read N/A.
+    templateInfo.value = { name: pkg?.name || 'Chronicle', version: pkg?.version || APP_VERSION }
+    if (!pkg) templateError.value = true
     await syncSettings()
   } catch (err) { error.value = t('dashboard.loadFailed')
   } finally {
@@ -102,7 +106,7 @@ const overviewCards = computed(() => {
     { label: t('dashboard.totalPosts'), value: publishedPosts, note: featuredPosts > 0 ? t('dashboard.featuredCount', { count: featuredPosts }) : '', noteClass: featuredPosts > 0 ? 'featured-note' : '' },
     { label: t('dashboard.drafts'), value: draftPosts, note: '', noteClass: '' },
     { label: t('dashboard.storageUsage'), value: formatBytes(totalUsed), note: topCat ? `${l[topCat[0]] || topCat[0]}: ${formatBytes(topCat[1] as number)}` : '', noteClass: '' },
-    { label: t('dashboard.templateVersion'), value: templateInfo.value.version || 'N/A', note: templateInfo.value.name || t('dashboard.templateError'), noteClass: templateError.value ? 'error-note' : '' },
+    { label: t('dashboard.templateVersion'), value: templateInfo.value.version || 'N/A', note: templateInfo.value.name || t('dashboard.templateError'), noteClass: !templateInfo.value.name && templateError.value ? 'error-note' : '' },
   ]
 })
 

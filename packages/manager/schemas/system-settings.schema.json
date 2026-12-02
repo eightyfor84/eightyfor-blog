@@ -26,8 +26,8 @@
         "icon": "git",
         "order": 2,
         "label": {
-          "en": "Git & Preview",
-          "zh": "Git 与预览"
+          "en": "Version & Preview",
+          "zh": "版本与预览"
         }
       },
       "system-reset": {

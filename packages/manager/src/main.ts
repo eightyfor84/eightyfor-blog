@@ -9,13 +9,9 @@ import { createI18n } from 'vue-i18n'
 import { APP_VERSION, APP_BUILD_TIME } from './version'
 
 // Load locale messages
-import en from './locales/en.json'
-import zh from './locales/zh-CN.json'
+import { UI_MESSAGES } from './data/uiLocales'
 
-const messages = {
-  en,
-  'zh-CN': zh
-}
+const messages = UI_MESSAGES
 
 const isElectron = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
 

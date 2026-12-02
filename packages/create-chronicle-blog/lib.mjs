@@ -17,7 +17,7 @@ const SKIP_FILES = new Set([
   'NEXT-SESSION.md', 'CHANGELOG.md', 'README.zh.md', 'package-lock.json',
 ])
 const SKIP_SCRIPTS = new Set([
-  'release', 'update',
+  'release', 'update', 'init',
   'demo:fetch', 'demo:commit', 'dev:demo', 'build:demo', 'preview:demo',
   'verify:isolation', 'verify:isolation:all',
 ])

@@ -1,5 +1,4 @@
 <template>
-  <div class="appearance-page">
     <h2>{{ $t('settings.reset') || 'Reset' }}</h2>
     <p class="hint">{{ $t('settings.resetHint') || 'Global reset operations. Use with care — each action is destructive and irreversible.' }}</p>
 
@@ -9,7 +8,7 @@
         <h3>{{ $t('settings.resetTemplate') || 'Reset Template Settings' }}</h3>
         <p class="desc">{{ $t('settings.resetTemplateHint') || 'Reset site/profile/friends/collections/background.yml back to schema defaults. Comments in files are preserved.' }}</p>
         <div class="form-row">
-          <button class="danger font-medium" :disabled="running" @click="onResetSite">
+          <button class="danger font-bold" :disabled="running" @click="onResetSite">
             {{ $t('settings.resetTemplateAction') || 'Reset Template Settings' }}
           </button>
         </div>
@@ -20,7 +19,7 @@
         <h3>{{ $t('settings.resetCms') || 'Reset CMS Configuration' }}</h3>
         <p class="desc">{{ $t('settings.resetCmsHint') || 'Reset .chronicle/workspace.json (editor theme, git settings, preview) to defaults.' }}</p>
         <div class="form-row">
-          <button class="danger" :disabled="running" @click="onResetCms">
+          <button class="danger font-bold" :disabled="running" @click="onResetCms">
             {{ $t('settings.resetCmsAction') || 'Reset CMS Configuration' }}
           </button>
         </div>
@@ -31,13 +30,12 @@
         <h3>{{ $t('settings.resetData') || 'Clear data/' }}</h3>
         <p class="desc">{{ $t('settings.resetDataHint') || 'Delete all posts, comments, media, about and legal pages — back to a fresh blog. Site/profile/friends/collections settings are kept.' }}</p>
         <div class="form-row">
-          <button class="danger" :disabled="running" @click="onResetData">
+          <button class="danger font-bold" :disabled="running" @click="onResetData">
             {{ $t('settings.resetDataAction') || 'Clear data/' }}
           </button>
         </div>
       </div>
     </section>
-  </div>
 </template>
 
 <script setup lang="ts">
@@ -79,20 +77,8 @@ async function onResetData() {
 </script>
 
 <style scoped>
-.appearance-page { max-width: 900px; margin: 0 auto; padding: 1rem 0; }
 .settings-grid { display: flex; flex-direction: column; gap: 1rem; }
-.settings-card {
-  background: var(--comp-bg-blur); padding: 1.5rem; border-radius: 12px;
-  border: 1px solid var(--border-color);
-}
-.settings-card h3 { margin: 0 0 0.5rem; }
 .desc { margin: 0 0 1rem; color: var(--comp-text-sec); font-size: 0.9rem; line-height: 1.5; }
 .form-row { display: flex; align-items: center; }
-.danger {
-  background: transparent; color: var(--danger, #e5484d); border: 1px solid var(--danger, #e5484d);
-  padding: 0.55rem 1.1rem; border-radius: 8px; cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-.danger:hover { background: var(--danger, #e5484d); color: #fff; }
-.danger:disabled { opacity: 0.5; cursor: not-allowed; }
+button.danger{ width:100%;}
 </style>

@@ -149,8 +149,8 @@ onMounted(() => { load() })
 <style scoped>
 .group-card {
   background: var(--comp-bg-blur);
-  padding: 1.5rem;
-  border-radius: 12px;
+  padding: 1.2rem;
+  border-radius: 1rem;
   border: 1px solid var(--border-color);
   margin-bottom: 1rem;
 }
@@ -195,9 +195,6 @@ onMounted(() => { load() })
   user-select: none;
 }
 
-h2.settings-title {
-  margin-bottom: 1rem;
-}
 .plugin-entries { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .plugin-entry-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 10px; background: var(--app-bg-sec); border: 1px solid var(--border-color); transition: border-color 0.15s; }
 .plugin-entry-row:hover { border-color: var(--accent); }

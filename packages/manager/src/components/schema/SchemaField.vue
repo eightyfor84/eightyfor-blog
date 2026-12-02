@@ -45,7 +45,7 @@ import ImagePickerField from './fields/ImagePickerField.vue'
 import PostPickerField from './fields/PostPickerField.vue'
 import ProfilePickerField from './fields/ProfilePickerField.vue'
 import LinkListField from './fields/LinkListField.vue'
-import BackgroundEditorField from './fields/BackgroundEditorField.vue'
+import BackgroundStudioField from './fields/BackgroundStudioField.vue'
 import BrandingEditorField from './fields/BrandingEditorField.vue'
 import FontSourcesField from './fields/FontSourcesField.vue'
 import CardListField from './fields/CardListField.vue'
@@ -68,7 +68,7 @@ const COMPONENT_MAP: Record<string, any> = {
   'post-picker':         PostPickerField,
   'profile-picker':      ProfilePickerField,
   'link-list':           LinkListField,
-  'background-editor':   BackgroundEditorField,
+  'background-editor':   BackgroundStudioField,
   'branding-editor':     BrandingEditorField,
   'font-sources':        FontSourcesField,
   'card-list':           CardListField,
@@ -129,7 +129,7 @@ const resolvedComponent = computed(() => {
     'post-picker':      PostPickerField,
     'profile-picker':   ProfilePickerField,
     'link-list':        LinkListField,
-    'background-editor':BackgroundEditorField,
+    'background-editor':BackgroundStudioField,
     'branding-editor':  BrandingEditorField,
     'font-sources':     FontSourcesField,
     'card-list':        CardListField,

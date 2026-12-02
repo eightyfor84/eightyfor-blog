@@ -147,7 +147,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { readYaml, writeYaml } from '../data/dataAccess'
+import { readEntity, writeEntity } from '../data/entityStore'
 import EntityBrowser from '../components/ui/EntityBrowser.vue'
 import ImagePickerField from '../components/schema/fields/ImagePickerField.vue'
 import LanguageSelect from '../components/ui/LanguageSelect.vue'
@@ -313,7 +313,7 @@ function removeTranslation(locale: string) {
 
 async function load() {
   error.value = ''
-  const raw = (await readYaml<Record<string, any>>(FILE)) || {}
+  const raw = ((await readEntity('profiles')) as Record<string, any>) || {}
   topLevel.value = { ...raw }
   const profiles = raw.profiles && typeof raw.profiles === 'object' && !Array.isArray(raw.profiles)
     ? raw.profiles
@@ -451,7 +451,7 @@ async function persist() {
     }
     if (!profiles.site) throw new Error(t('profiles.siteMissing'))
     const payload = { ...topLevel.value, profiles }
-    const ok = await writeYaml(FILE, payload)
+    const ok = await writeEntity('profiles', payload)
     if (!ok) throw new Error(t('profiles.saveFailed'))
   } catch (e: any) {
     error.value = e?.message || String(e)
