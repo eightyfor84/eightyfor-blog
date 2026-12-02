@@ -206,10 +206,15 @@ export function retryVideoConversion(t: (key: string) => string): Promise<void> 
 }
 
 /** Resolve background URL for any scope. Directory-based auto-discovery. */
-export function resolveBackgroundUrl(_raw: any, scope: BackgroundScope): string {
-  if (scope === 'backend') return _backendBgUrlCache || '/.chronicle'
-  return _bgUrlCache || `/${getBackgroundDir('frontend')}`
+export function resolveBackgroundUrl(raw: any, _scope: BackgroundScope): string {
+  // Explicit value only: a background is whatever the settings point at, never
+  // "the first image found in a directory" (that made the CMS read the site's
+  // data/background while the setting lived in workspace.json).
+  if (typeof raw === 'string') return raw
+  if (raw && typeof raw === 'object' && typeof raw.url === 'string') return raw.url
+  return ''
 }
+
 
 let _backendBgUrlCache: string | null = null
 export async function discoverBackendBgUrlAsync(): Promise<string> {

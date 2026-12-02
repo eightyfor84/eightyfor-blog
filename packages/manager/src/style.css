@@ -540,12 +540,16 @@ button {
   font-size: 1em;
   font-weight: 500;
   font-family: inherit;
-  background-color: var(--comp-bg-alt);
+  background-color: var(--comp-bg-glass);
   color: var(--comp-text-pri);
   cursor: pointer;
-  transition: border-color 0.25s;
+  transition: background-color 0.2s, color 0.2s;
   touch-action: manipulation;
   -webkit-tap-hl-color: transparent;
+}
+
+button:hover {
+  background-color: var(--comp-bg-blur-hvr);
 }
 
 
@@ -623,10 +627,6 @@ input[type="range"] {
 
 
 
-html:not(.is-mobile) button:hover {
-  border-color: var(--accent);
-}
-
 button:focus,
 button:focus-visible {
   outline: none;
@@ -635,7 +635,6 @@ button:focus-visible {
 button.primary {
   background: var(--accent);
   color: #fff;
-  transition: all 0.3s ease;
 }
 
 html:not(.is-mobile) button.primary:hover {
@@ -644,18 +643,24 @@ html:not(.is-mobile) button.primary:hover {
 
 button.secondary {
   background: transparent;
-  border-color: var(--accent) !important;
-  color: var(--accent);
+  border-color: transparent !important;
+  color: var(--comp-text-sec);
 }
 
 button.danger {
   background: transparent;
-  border-color: var(--status-error) !important;
+  border-color: transparent !important;
   color: var(--status-error);
 }
 
 html:not(.is-mobile) button.danger:hover {
   background: var(--status-error-bg);
+  color: var(--status-error);
+}
+
+html:not(.is-mobile) button.secondary:hover {
+  background: var(--hover);
+  color: var(--comp-text-pri);
 }
 
 .titlebar-btn {
@@ -990,8 +995,8 @@ select:hover option {
 
 .settings-card {
   background: var(--comp-bg-blur);
-  padding: 1rem 1.5rem;
-  border-radius: 12px;
+  padding: 1.2rem;
+  border-radius: 1rem;
   border: 1px solid var(--border-color);
 }
 
@@ -999,14 +1004,14 @@ select:hover option {
 .settings-card .actions,
 .settings-page .actions,
 .build-page .actions {
-  padding: 0.85rem 1rem;
+  padding: 0.65rem 0.8rem;
   border: 1px solid var(--border-color-blur);
   border-radius: 14px;
   background: var(--comp-bg-blur);
   box-shadow: var(--shadow-elev-1);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
   display: flex;
-  gap: 0.8rem;
+  gap: 0.6rem;
 }
 
 .actions-wrapper {
@@ -1029,11 +1034,6 @@ select:hover option {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   padding-top: 1rem;
-}
-
-
-.settings-card h3 {
-  font-size: 1.3rem;
 }
 
 /* Shared styles for feature toggles used across settings pages */
@@ -1300,31 +1300,27 @@ textarea {
 }
 .settings-page {
   gap: 0.9rem;
-  padding: 1.35rem;
+  padding: 1.2rem;
 }
 .settings-grid {
-  gap: 1.35rem;
+  gap: 1.2rem;
 }
 .schema-settings-page[class] {
   padding: 0.9rem 0;
 }
 .schema-settings-page[class] .group-card {
-  padding: 1.35rem;
+  padding: 1.2rem;
   margin-bottom: 0.9rem;
 }
 .schema-settings-page[class] .group-title {
   margin-bottom: 0.9rem;
   font-size: 0.85rem;
 }
-.settings-card {
-  padding: 0.9rem 1.35rem;
+.actions button {
+  font-weight: 600;
+  font-variation-settings: 'wght' 600;
 }
-.settings-card .actions,
-.settings-page .actions,
-.build-page .actions {
-  padding: 0.75rem 0.9rem;
-  gap: 0.7rem;
-}
+
 .actions-wrapper {
   padding-bottom: 0.9rem;
   margin-top: 0.9rem;
@@ -1341,20 +1337,13 @@ textarea {
   gap: 0.9rem;
   padding: 0.55rem 0.7rem;
 }
-.form-row {
-  margin-bottom: 0.55rem;
-  gap: 0.35rem;
-}
 .modern-input,
 .modern-textarea {
   padding: 0.55rem 0.7rem;
   font-size: 0.9rem;
 }
-h2.settings-title {
-  font-size: 1.35rem;
-  margin-bottom: 0.9rem;
-}
 .settings-card h3 {
+  margin-top: 0;
   font-size: 1.2rem;
 }
 .form-row label,
@@ -1367,6 +1356,12 @@ h2.settings-title {
 }
 .form-row.is-disabled {
   opacity: 0.55;
+}
+
+p.small.muted {
+  font-size: 0.75rem;
+  color: var(--comp-text-sec);
+  margin: .2rem 0;
 }
 /* Native focus rings default to the browser's black/white ring, which reads
    as a black frame on the dark console. Use the input's own text color
@@ -1638,10 +1633,11 @@ input[type="radio"]:focus-visible {
 }
 
 .form-row {
-  margin-bottom: 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin-bottom: 0.55rem;
+  gap: 0.35rem;
 }
 
 .grid-item {
@@ -1763,6 +1759,7 @@ input[type="radio"]:focus-visible {
   font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
+  font-variation-settings: 'wght' 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
