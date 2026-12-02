@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:entity/tags",
+  "title": "Tags",
+  "description": "Tag metadata: canonical names, aliases and localized display labels.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Canonical display name used in lists and filters."
+    },
+    "slug": {
+      "type": "string",
+      "description": "Optional URL-ish id, reserved for future tag views."
+    },
+    "description": { "type": "string" },
+    "aliases": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Alternative spellings that resolve to this tag."
+    },
+    "localizedNames": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "x-i18n": true,
+      "description": "Locale-qualified display names keyed by BCP 47 code."
+    },
+    "localizedAliases": {
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "type": "string" } },
+      "x-i18n": true
+    },
+    "featured": {
+      "type": "boolean",
+      "description": "Marks the tag as the featured entry for the home/search surfaces."
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": true
+}

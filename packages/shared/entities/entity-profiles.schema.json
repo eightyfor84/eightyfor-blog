@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:entity/profiles",
+  "title": "Profiles",
+  "description": "Author/project profiles keyed by id; `site` is the pinned site owner.",
+  "type": "object",
+  "properties": {
+    "kind": { "enum": ["person", "project"] },
+    "name": { "type": "string" },
+    "avatar": { "type": "string" },
+    "bio": { "type": "string" },
+    "loc": { "type": "string" },
+    "link": { "type": "string" },
+    "accounts": { "type": "array", "items": { "type": "object" } },
+    "attributes": { "type": "object", "additionalProperties": { "type": "string" } },
+    "i18n": {
+      "type": "object",
+      "additionalProperties": { "type": "object" },
+      "x-i18n": true
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": true
+}
