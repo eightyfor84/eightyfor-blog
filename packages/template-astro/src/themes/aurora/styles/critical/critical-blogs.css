@@ -416,6 +416,7 @@ html.blogs-query-loading .blog-container #featured-section {
   color: var(--comp-text-sec);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .blog-container .month-label:hover .month-name {
@@ -453,9 +454,6 @@ html.blogs-query-loading .blog-container #featured-section {
   border-radius: 8px;
 }
 
-.blog-container .archive-list.is-timeline .month-label:hover {
-  background: var(--comp-bg-hvr);
-}
 
 .blog-container .archive-list.is-timeline .month-count {
   font-size: 0.8em;
@@ -643,7 +641,7 @@ html.blogs-query-loading .blog-container #featured-section {
 
 @media (max-width: 768px) {
   .blog-container {
-    padding: 24px 20px;
+    padding: 32px;
   }
 
   .blog-container .section-header {
@@ -670,9 +668,19 @@ html.blogs-query-loading .blog-container #featured-section {
     align-self: flex-start;
   }
 
+  .blog-container .month-row {
+    flex-direction: column;
+    margin-bottom: 14px;
+  }
+
   .blog-container .month-label {
-    width: 50px;
-    padding: 10px 10px 0 0;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    text-align: left;
+    padding: 0 0 .75rem;
   }
 
   .blog-container .featured-grid {

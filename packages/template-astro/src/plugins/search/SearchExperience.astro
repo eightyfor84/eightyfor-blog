@@ -3,6 +3,7 @@ import './styles/search-experience.css';
 import SearchBox from "./SearchBox.astro";
 import { withBase } from "../../utils/basePath";
 import { dataSource } from '../../data';
+import { getPostTypeBadges } from '../registry';
 import { localizedTagName } from '@chronicle/shared/src/tags';
 
 interface Props {
@@ -61,6 +62,12 @@ for (const meta of dataSource.getTags()) {
   }
 }
 
+// Type icons come from the plugins that own each type (slides declares its own
+// badge icon); search only supplies the core fallbacks.
+// Collection documents and friend edges are NOT configured here: they are
+// folded into full_index.json at build time, so pages stay free of them.
+const typeBadges = getPostTypeBadges();
+
 // SSR-injected client i18n (single source = locales JSON). search-engine.ts
 // reads this — no builtin translation table in client code.
 const searchI18n: Record<string, string> = {
@@ -70,6 +77,8 @@ const searchI18n: Record<string, string> = {
   'search.resultsTitle': t('search.resultsTitle'),
   'search.resultsCount': t('search.resultsCount'),
   'search.suggestionEmpty': t('search.suggestionEmpty'),
+  'search.reasonFriend': t('search.reasonFriend'),
+  'search.reasonCollection': t('search.reasonCollection'),
 };
 
 // Serialized to the DOM so the lazy-loaded search engine can read it without
@@ -90,6 +99,7 @@ const searchConfig = {
   tagLabels,
   tagSearchTerms,
   tagAliases,
+  typeBadges,
 };
 ---
 

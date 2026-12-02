@@ -226,7 +226,10 @@ const blogI18n = {
                       data-month-key={`${year}-${monthIndex}`}
                     >
                       <span class="month-name">{monthInfo.monthName}</span>
-                      <span class="month-count">{monthInfo.posts.length}</span>
+                      <span
+                        class="month-count"
+                        data-count-tpl={t('blog.monthCount')}
+                      >{t('blog.monthCount').replace('{count}', String(monthInfo.posts.length))}</span>
                     </button>
                     <div class="month-posts" id={`month-posts-${year}-${monthIndex}`}>
                       {monthInfo.posts.map((post: any) => (
@@ -483,8 +486,12 @@ const blogI18n = {
           btn.setAttribute('aria-expanded', String(!collapsed));
           posts.hidden = collapsed;
           posts.style.overflow = '';
-          const countEl = row.querySelector('.month-count');
-          if (countEl) countEl.textContent = String(row.querySelectorAll('.post-card-item').length);
+          const countEl = row.querySelector<HTMLElement>('.month-count');
+          if (countEl) {
+            // Keep the unit: a bare numeral under the month name reads as a day.
+            const tpl = countEl.dataset.countTpl || '{count}';
+            countEl.textContent = tpl.replace('{count}', String(row.querySelectorAll('.post-card-item').length));
+          }
         });
         updateTimelineButton();
         updateYearButtons();

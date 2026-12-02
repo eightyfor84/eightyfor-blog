@@ -9,9 +9,13 @@
 
 **Live demo:** [chr.eightyfor.top](https://chr.eightyfor.top) — built from the `demo` branch of this repository. Your copy starts empty: `data/` ships schema defaults and no posts.
 
-A Jamstack blog template. Clone and go — Markdown + YAML content, Git version control, one-command deploy to static CDN. Local-first: no database, no API server, no runtime.
+A Jamstack blog template. Clone and go — Markdown + YAML content, Git version control, one-command deploy to static CDN. Local-first: no database, no API server, no runtime by default.
 
 Content is YAML + Markdown on the filesystem. [Astro](https://astro.build) SSG → static HTML. `git push` → CI → CDN.
+
+**What you get:** an Astro blog plus a local-first CMS — write in Markdown + YAML, save with Git, deploy as static files. Search (with full-text), collections, slides, comments and a blogroll are plugins: a site ships only what it switches on.
+
+> **Repo layout:** this is a monorepo. The theme is `packages/template-astro`, the CMS is `packages/manager`, the build pipeline is `packages/gen`. `npm run init` at the root installs all of them — see [Quick Start](#quick-start).
 
 ## Features
 
@@ -22,7 +26,7 @@ Content is YAML + Markdown on the filesystem. [Astro](https://astro.build) SSG �
 
 <p align="center">
   <a href="https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fchr.eightyfor.top%2Fen%2F" target="_blank" rel="noopener">
-    <img src=".github/assets/pagespeed.png" alt="PageSpeed Insights: 100 Performance, Accessibility, Best Practices and SEO" width="70%">
+    <img src=".github/assets/pagespeed.png" alt="PageSpeed Insights: 100 Performance, Accessibility, Best Practices and SEO">
   </a>
 </p>
 

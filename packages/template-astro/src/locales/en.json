@@ -45,6 +45,7 @@
     "clearFilter": "Clear",
     "back": "All posts",
     "resultsCount": "{count} posts",
+    "monthCount": "({count})",
     "noMatchingPosts": "No posts match this filter.",
     "allPosts": "All Posts",
     "loadingPosts": "Loading posts...",

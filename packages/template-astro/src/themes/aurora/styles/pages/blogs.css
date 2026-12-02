@@ -418,6 +418,10 @@ html.blogs-query-loading .blog-container #featured-section {
   line-height: 1.1;
 }
 
+/* Count, not a bare numeral: a lone digit under the month name reads as a
+   day-of-month (the archive's cards render the day in this same column), which
+   made "12月 / 3" indistinguishable from a date. Parentheses mark it as an
+   annotation in every language, so no unit and no chip chrome is needed. */
 .blog-container .month-count {
   font-size: 0.62em;
   font-weight: 500;
@@ -425,6 +429,7 @@ html.blogs-query-loading .blog-container #featured-section {
   color: var(--comp-text-sec);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .blog-container .month-label:hover .month-name {
@@ -460,10 +465,11 @@ html.blogs-query-loading .blog-container #featured-section {
   text-align: left;
   padding: 10px 12px;
   border-radius: 8px;
+  transition: background 0.2s;
 }
 
 .blog-container .archive-list.is-timeline .month-label:hover {
-  background: var(--comp-bg-hvr);
+  background: var(--hover);
 }
 
 .blog-container .archive-list.is-timeline .month-count {
@@ -652,7 +658,7 @@ html.blogs-query-loading .blog-container #featured-section {
 
 @media (max-width: 768px) {
   .blog-container {
-    padding: 24px 20px;
+    padding: 32px;
   }
 
   .blog-container .section-header {
@@ -679,9 +685,21 @@ html.blogs-query-loading .blog-container #featured-section {
     align-self: flex-start;
   }
 
+  /* The 50px gutter can't hold "11 posts": stack the month label into a
+     header row so the name and its count share one line, left aligned. */
+  .blog-container .month-row {
+    flex-direction: column;
+    margin-bottom: 14px;
+  }
+
   .blog-container .month-label {
-    width: 50px;
-    padding: 10px 10px 0 0;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    text-align: left;
+    padding: 0 0 .75rem;
   }
 
   .blog-container .featured-grid {

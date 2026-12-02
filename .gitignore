@@ -14,7 +14,7 @@ node_modules/
 CLAUDE.md
 .dsh/
 
-# Local dev docs (not committed) — public docs are allow-listed
+# Local dev docs (not committed) 鈥?public docs are allow-listed
 docs/*
 !docs/aurora-assessment-2026-11-18.md
 !docs/roadmap.md
@@ -23,8 +23,9 @@ docs/*
 !docs/builds.md
 !docs/astro-ecosystem.md
 !docs/migration-report-4.0.md
+!docs/catalogue-listing.md
 
-# Astro — track type declarations, ignore dev artifacts
+# Astro 鈥?track type declarations, ignore dev artifacts
 packages/template-astro/.astro/collections/
 packages/template-astro/.astro/content-assets.mjs
 packages/template-astro/.astro/content-modules.mjs
@@ -44,7 +45,7 @@ site.legacy/
 src/plugins/generated-registry.ts
 src/plugins/generated-locales.ts
 
-# CMS local state — generated on first launch from the settings schema.
+# CMS local state 鈥?generated on first launch from the settings schema.
 # To sync CMS settings across devices: git add -f .chronicle/workspace.json
 .chronicle/
 

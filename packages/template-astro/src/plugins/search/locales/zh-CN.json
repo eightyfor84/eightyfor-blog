@@ -1,17 +1,19 @@
 {
   "search": {
     "selectTags": "选择标签",
-    "placeholder": "搜索文章...",
+    "placeholder": "搜索...",
     "noTags": "未找到标签",
     "done": "完成",
     "loading": "正在加载...",
-    "noResults": "未找到符合条件的文章。",
+    "noResults": "未找到符合条件的内容。",
     "selectedTags": "已选",
     "resultsTitle": "搜索结果",
     "resultsCount": "{count} 条",
     "resultDescription": "{searchDescription} 的搜索结果",
     "items": "{count} 条",
     "allPosts": "所有内容",
+    "reasonFriend": "{name} 的故事",
+    "reasonCollection": "来自合集 “{name}”",
     "suggestionEmpty": "无匹配建议"
   },
   "home": {

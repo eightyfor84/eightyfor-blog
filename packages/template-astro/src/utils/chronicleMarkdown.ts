@@ -69,7 +69,7 @@ md.validateLink = (url: string) => {
 let _currentPostId = ''
 /** Explicit base for relative asset URLs (pages live under /data/pages/<id>). */
 let _relativeBase = ''
-export function setRenderPostId(id: string) { _currentPostId = id; _relativeBase = '' }
+export function setRenderPostId(id: string) { _currentPostId = id; _relativeBase = ''; _pageRoute = '' }
 /** Point relative asset URLs at a document's own directory (pages). */
 export function setRelativeAssetBase(base: string) { _relativeBase = base }
 
@@ -82,6 +82,14 @@ function relativeAssetBase(): string {
 
 let _currentLocale = 'en'
 export function setRenderLocale(locale: string) { _currentLocale = locale }
+/**
+ * Public route of the page being rendered (e.g. `/zh/p/manual/`). Markdown pages
+ * are authored inside `pages/<id>/`, so `../collection/x` refers to the route,
+ * not to the content directory; resolving it against the asset base produced
+ * links like `/data/collection/x`.
+ */
+let _pageRoute = ''
+export function setRenderPageRoute(route: string) { _pageRoute = route }
 
 /** Prefix a site-root URL once, leaving external and relative URLs alone. */
 function withSiteBase(src: string): string {
@@ -120,7 +128,18 @@ md.normalizeLink = (url: string) => {
   if (url.startsWith('post://')) return resolvePostUrl(url.slice(7));
   if (url.startsWith('page://')) return resolvePageUrl(url.slice(7));
   // Relative path → resolve to the document's directory (post attachments / pages)
-  if (relativeAssetBase() && !url.startsWith('/') && !url.startsWith('#') && !/^[a-zA-Z][\w+.-]*:/.test(url)) {
+  // A parent-relative URL inside a page refers to the site, not to the content
+  // directory: resolve it against the page's own route first.
+  if (_pageRoute && !url.startsWith('/') && !/^[a-zA-Z][\w+.-]*:/.test(url) && /^\.\.?(\/|$)/.test(url)) {
+    const segments = withBase(_pageRoute).replace(/\/+$/, '').split('/').filter(Boolean)
+    for (const segment of url.split('/')) {
+      if (!segment || segment === '.') continue
+      if (segment === '..') segments.pop()
+      else segments.push(segment)
+    }
+    const resolved = '/' + segments.join('/')
+    return _normalizeLink(url.endsWith('/') ? resolved + '/' : resolved)
+  }  if (relativeAssetBase() && !url.startsWith('/') && !url.startsWith('#') && !/^[a-zA-Z][\w+.-]*:/.test(url)) {
     const base = withBase(relativeAssetBase());
     return `${base}/${encodeFilename(url)}`;
   }

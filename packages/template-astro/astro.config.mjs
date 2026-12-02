@@ -2,12 +2,15 @@ import { defineConfig, envField } from 'astro/config';
 import { readFileSync, existsSync, readdirSync, copyFileSync, mkdirSync, statSync, writeFileSync, rmSync, createReadStream } from 'fs';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 import { dirname, join, extname, parse, relative } from 'path';
 
 import icon from 'astro-icon';
 import { checkContentModel, formatContentModelIssue } from '../shared/src/contentModel.ts';
 import { rebuildPostIndex } from '../gen/src/builder/indexer.mjs';
 import { normalizePostIndex } from '../shared/src/postIndex.ts';
+import { assignCollectionSlugs } from '../shared/src/collections.ts';
+import { readFriendStoryTerms } from './src/plugins/friends/data.ts';
 import { loadMergedSiteConfig } from './src/utils/pluginConfigs.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -35,10 +38,21 @@ const IMAGE_WIDTHS = [480, 960, 1440];
 const BG_VIDEO_RE = /\.(mp4|webm|mov|ogg)$/i;
 const BG_VIDEO_MAX_MB = Number(process.env.CHRONICLE_BG_VIDEO_MAX_MB || 10);
 let _sharpMod = null;
-async function loadSharp() {
-  if (!_sharpMod) {
-    try { _sharpMod = (await import('sharp')).default; }
-    catch { console.warn('[astro] sharp not available — skipping image compression'); }
+let _sharpLoaded = false;
+// Resolve sharp from the repository root, not from this package: Vite loads the
+// config with its own resolver and the workspace hoists sharp to the root
+// node_modules. A dynamic import() here runs after the Vite module runner has
+// closed, so this is a plain require.
+const _requireFromRoot = createRequire(join(__dirname, '..', '..', 'package.json'));
+function loadSharp() {
+  if (!_sharpLoaded) {
+    _sharpLoaded = true;
+    try {
+      _sharpMod = _requireFromRoot('sharp');
+    } catch (error) {
+      _sharpMod = null;
+      console.warn('[astro] sharp not available — skipping image compression', error?.message || '');
+    }
   }
   return _sharpMod;
 }
@@ -345,54 +359,14 @@ export default defineConfig({
     // The overlay is ~7 KB on every page even when closed. Extract its markup
     // once per locale into /search-overlay.<lang>.html and inject it on demand.
     // The component's existing script, search bootstrap and CSS stay global.
-    (function chronicleLazyGlobalSearch() {
-      return {
-        name: 'chronicle-lazy-global-search',
-        hooks: {
-          'astro:build:done': async ({ dir }) => {
-            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
-            const fragments = new Map();
-            const loader = `<script type="module" src="${BASE_PATH}search-overlay-loader.js"></script>`;
-            const extractOverlay = (html) => {
-              const start = html.search(/<div\b[^>]*\bdata-global-search-overlay\b[^>]*>/);
-              if (start < 0) return '';
-              let depth = 0;
-              for (let i = start; i < html.length;) {
-                const div = html.indexOf('<div', i);
-                const close = html.indexOf('</div>', i);
-                if (close < 0) return '';
-                if (div >= 0 && div < close) { depth += 1; i = div + 4; continue }
-                depth -= 1;
-                i = close + 6;
-                if (depth === 0) return html.slice(start, i);
-              }
-              return '';
-            };
-            const walk = (current) => {
-              for (const entry of readdirSync(current, { withFileTypes: true })) {
-                const abs = join(current, entry.name);
-                if (entry.isDirectory()) { walk(abs); continue }
-                if (!entry.name.endsWith('.html')) continue;
-                let html = readFileSync(abs, 'utf-8');
-                const overlay = extractOverlay(html);
-                if (!overlay) continue;
-                const lang = html.match(/<html\b[^>]*\blang="([^"]+)"/i)?.[1] || 'en';
-                if (!fragments.has(lang)) fragments.set(lang, overlay);
-                html = html.replace(overlay, '');
-                if (!html.includes('search-overlay-loader.js')) {
-                  html = html.replace(/<\/body>/i, `${loader}</body>`);
-                }
-                writeFileSync(abs, html, 'utf-8');
-              }
-            };
-            walk(outDir);
-            for (const [lang, fragment] of fragments) {
-              writeFileSync(join(outDir, `search-overlay.${lang}.html`), fragment, 'utf-8');
-            }
-          },
-        },
-      };
-    })(),
+    // The global search overlay used to be extracted into
+    // /search-overlay.<lang>.html and injected by a loader script. That turned
+    // one UI into two lifetimes (a mask node plus a fragment that replaced it),
+    // needed a hard /search fallback and could not be exercised by the dev
+    // server, which has no build-time fragment. The markup now ships inline on
+    // every page (~2 KB gzipped) and the heavy parts — engine, index, results —
+    // still load lazily.
+
 
     // ── Extract the global search runtime from every page ─────────────
     // The overlay markup is lazy now, but its small open/close controller was
@@ -413,6 +387,10 @@ export default defineConfig({
                 if (!entry.name.endsWith('.html')) continue;
                 let html = readFileSync(abs, 'utf-8');
                 html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (full, attrs = '', body = '') => {
+                  // `data-keep-inline` opts a script out: the nav trigger's tiny
+                  // first-paint interception must not become a deferred module,
+                  // or the click that opens the mask is handled too late.
+                  if (attrs.includes('data-keep-inline')) return full;
                   if (!body.includes('data-global-search-overlay') || body.trim().length < 1000) return full;
                   const hash = createHash('sha1').update(body).digest('hex').slice(0, 8);
                   const fileName = `search-runtime.${hash}.js`;
@@ -435,6 +413,41 @@ export default defineConfig({
     // Route progress and footer layout logic are identical on every page.
     // Keep only the page-specific boot snippets inline; serve the rest from
     // cacheable modules.
+    // ── Preload the search engine chunk ──────────────────────────────────────
+    // The overlay panel only opens once the interaction layer is ready, and
+    // that layer is a dynamic import the browser discovers only after the
+    // bootstrap runs (FCP + idle). On a slow link that meant the panel could
+    // wait seconds after the click. A modulepreload link starts the download
+    // with the rest of the page, without executing anything.
+    (function chroniclePreloadSearchEngine() {
+      return {
+        name: 'chronicle-preload-search-engine',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            const assets = join(outDir, '_astro');
+            const engine = readdirSync(assets).find((name) => /^search-engine\..*\.js$/.test(name));
+            if (!engine) return;
+            const href = `${BASE_PATH}_astro/${engine}`;
+            const tag = `<link rel="modulepreload" href="${href}" crossorigin>`;
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) { walk(abs); continue }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readFileSync(abs, 'utf-8');
+                if (html.includes(href)) continue;
+                const at = html.search(/<\/head>/i);
+                if (at < 0) continue;
+                html = html.slice(0, at) + tag + html.slice(at);
+                writeFileSync(abs, html, 'utf-8');
+              }
+            };
+            walk(outDir);
+          },
+        },
+      };
+    })(),
     (function chronicleExtractShellRuntime() {
       return {
         name: 'chronicle-extract-shell-runtime',
@@ -633,9 +646,14 @@ export default defineConfig({
                   //  - #chr-bg-layer 背景视觉层（容器 fixed 已脱离流，子层迟到只影响铺满）
                   //  - .font-* 工具类 / .file-preview-body（后台）/ .math-tooltip（JS 动态浮层）/
                   //    .float-btn（页面型 critical 已覆盖）
+                  //  - #route-progress: fixed, empty 2px bar that only ever gets
+                  //    width/opacity from JS during navigation. It paints
+                  //    nothing at first paint, so it is not a CLS risk and is
+                  //    intentionally kept in the async sheet (see global.css).
                   const EXEMPT = (sel) =>
                     /^h[1-6](\s*,|$)/.test(sel) || /:(hover|active)/.test(sel) ||
                     sel.includes('#chr-bg-layer') || sel.includes('.top-fade') ||
+                    sel.includes('#route-progress') ||
                     /(^|,) ?\.(font-|file-preview-body|math-tooltip|float-btn)/.test(sel);
                   // 选择器规范化：剥注释 → 剥 @media / @keyframes 块（只比顶层规则，
                   // 避免 media 内移动端值覆盖顶层值，也避免 keyframe 的 `to`/`50%`
@@ -1056,8 +1074,63 @@ export default defineConfig({
               summary: entry.translationSummaries?.[locale] || entry.summary || '',
               tags: entry.translationTags?.[locale] || entry.tags || [],
               featured: entry.featured === true,
+              // Result kind: the client needs it to pick the type glyph
+              // (slides posts are articles by route but not by nature).
+              type: entry.type || 'article',
               body,
             });
+          }
+          // Collections and friend edges are search-only metadata: they live in
+          // the full index (fetched lazily) and never in posts/index.json.
+          try {
+            const siteConfig = loadMergedSiteConfig(DATA_DIR);
+            const list = Array.isArray(siteConfig?.collections?.collections)
+              ? siteConfig.collections.collections
+              : [];
+            const langPrefix = locale === 'zh-CN' ? 'zh' : 'en';
+            // Post ids in document order, so a collection can carry its members
+            // (searching a collection aggregates them under "from collection X").
+            const flattenPostIds = (nodes, out = []) => {
+              for (const node of Array.isArray(nodes) ? nodes : []) {
+                if (!node) continue;
+                if (node.type === 'post' && node.id) out.push(String(node.id));
+                if (node.type === 'group') flattenPostIds(node.children, out);
+              }
+              return out;
+            };
+            const byId = new Map(fullIndex.map((doc) => [doc.id, doc]));
+            for (const entry of assignCollectionSlugs({ collections: list })) {
+              const i18n = (entry.collection?.i18n && entry.collection.i18n[locale]) || {};
+              const title = String(i18n.name || entry.name || '');
+              const memberIds = flattenPostIds(entry.collection?.nodes);
+              fullIndex.push({
+                id: `collection:${entry.slug}`,
+                kind: 'collection',
+                type: 'collection',
+                url: `${BASE_PATH}${langPrefix}/collection/${entry.slug}/`,
+                title,
+                description: String(i18n.description || entry.collection?.description || ''),
+                date: '',
+                posts: memberIds,
+              });
+              // Let each member post say where it came from.
+              for (const id of memberIds) {
+                const doc = byId.get(id);
+                if (!doc) continue;
+                doc.collections = [...(doc.collections || []), { name: title, slug: entry.slug }];
+              }
+            }
+          } catch (e) {
+            console.warn('[chronicle-search] collections not indexed:', e);
+          }
+
+          try {
+            const storyTerms = readFriendStoryTerms(DATA_DIR);
+            for (const doc of fullIndex) {
+              if (storyTerms[doc.id]) doc.terms = storyTerms[doc.id];
+            }
+          } catch (e) {
+            console.warn('[chronicle-search] friend terms not indexed:', e);
           }
           return fullIndex;
         }

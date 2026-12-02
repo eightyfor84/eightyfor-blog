@@ -70,19 +70,44 @@ if (hasPageSearch()) {
   initAllEngines();
   initAllBoxes();
 } else {
-  // Pre-warm only AFTER window.load: the 2s idle timeout can otherwise fire
-  // before first paint on slow networks, and the 3-module search chain +
-  // index fetch then occupies the main thread at the worst moment (measured
-  // ~360ms of real FCP on a throttled 4G link). After load, every critical
-  // resource is done, so the pre-warm is free.
+  // Pre-warm as soon as the first paint is on screen. Waiting for window.load
+  // meant the engine chunk only started downloading after every image, so the
+  // first click could sit behind a long fetch. FCP is the earliest moment the
+  // main thread is no longer needed for rendering, and the observer fires with
+  // `buffered` when the entry already happened.
   const prewarm = () => scheduleIdle(() => {
     initAllEngines();
     initAllBoxes();
   });
-  if (document.readyState === 'complete') prewarm();
-  else window.addEventListener('load', prewarm, { once: true });
+  // 	ypeof instead of in window: the in form narrows window to never in
+  // the else branch, which astro check rejects.
+  if (typeof PerformanceObserver !== 'undefined') {
+    try {
+      const observer = new PerformanceObserver((list) => {
+        if (!list.getEntries().some((entry) => entry.name === 'first-contentful-paint')) return;
+        observer.disconnect();
+        prewarm();
+      });
+      observer.observe({ type: 'paint', buffered: true } as PerformanceObserverInit);
+    } catch {
+      window.addEventListener('load', prewarm, { once: true });
+    }
+  } else if (document.readyState === 'complete') {
+    prewarm();
+  } else {
+    window.addEventListener('load', prewarm, { once: true });
+  }
   // Fallback: the user opened the overlay before load/prewarm fired — load now.
   document.addEventListener('chronicle:global-search-open', () => {
+    initAllEngines();
+    initAllBoxes();
+  });
+  // The first-paint interception fires this the moment the mask goes up, which
+  // can be before window.load. Import the engine right away (that is the
+  // priority bump) instead of waiting for the idle pre-warm.
+  document.addEventListener('chronicle:search-intent', () => {
+    loadEngine();
+    loadBox();
     initAllEngines();
     initAllBoxes();
   });
