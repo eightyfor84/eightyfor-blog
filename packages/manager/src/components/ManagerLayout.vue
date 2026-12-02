@@ -315,6 +315,11 @@ async function stageBackgroundLayer(
           host.style.setProperty('--bg-preset-scale', String(Number(resolved.scale ?? 100) / 100))
           host.style.setProperty('--bg-preset-duration', String(18 / speed) + 's')
           host.style.setProperty('--bg-scan-angle', String(Number(scan.angle ?? 0)) + 'deg')
+          host.style.setProperty('--bg-spot-x', String(Number(resolved.x ?? 50)) + '%')
+          host.style.setProperty('--bg-spot-y', String(Number(resolved.y ?? 35)) + '%')
+          host.style.setProperty('--bg-spot-color', String(resolved.color ?? resolved.color1 ?? 'transparent'))
+          host.style.setProperty('--bg-spot-radius', String(Number(resolved.radius ?? 45)) + '%')
+          host.style.setProperty('--bg-spot-intensity', String(Number(resolved.intensity ?? 80)) + '%')
           host.style.setProperty('--bg-scan-duration', String(Math.max(1, Number(scan.speed ?? 4))) + 's')
           if (type === 'texture') {
             // Texture layers paint through a masked child, exactly like Astro.

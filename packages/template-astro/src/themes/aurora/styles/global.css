@@ -883,3 +883,18 @@ html[data-featured-alt="true"] {
 @media (prefers-reduced-motion: reduce) {
   #route-progress.is-active:not(.is-done) ~ #app { transition: none; }
 }
+
+/* ── Single point light ───────────────────────────────────────────────
+   One radial glow whose centre, colour, radius and intensity come from the
+   layer params. Kept as a pseudo element so opacity/blur still compose. */
+#chr-bg-layer .bg-preset-spotlight{ background:none; }
+#chr-bg-layer .bg-preset-spotlight::before{
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background: radial-gradient(
+    circle var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
+    transparent 70%
+  );
+  animation: chr-spot-breathe 9s ease-in-out infinite alternate;
+}
+@keyframes chr-spot-breathe{ from{ opacity:.8 } to{ opacity:1 } }

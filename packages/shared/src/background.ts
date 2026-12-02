@@ -69,6 +69,17 @@ export const HTML_PRESETS: BackgroundPreset[] = [
     ],
   },
   {
+    id: 'spotlight',
+    label: { en: 'Spotlight', 'zh-CN': '单点光源' },
+    params: [
+      { key: 'color', type: 'color', label: { en: 'Color', 'zh-CN': '颜色' }, default: '#22d3ee' },
+      { key: 'x', type: 'range', label: { en: 'X', 'zh-CN': '水平位置' }, default: 50, min: 0, max: 100, step: 1, unit: '%' },
+      { key: 'y', type: 'range', label: { en: 'Y', 'zh-CN': '垂直位置' }, default: 35, min: 0, max: 100, step: 1, unit: '%' },
+      { key: 'radius', type: 'range', label: { en: 'Radius', 'zh-CN': '发光半径' }, default: 45, min: 5, max: 100, step: 1, unit: '%' },
+      { key: 'intensity', type: 'range', label: { en: 'Intensity', 'zh-CN': '亮度' }, default: 80, min: 10, max: 100, step: 5, unit: '%' },
+    ],
+  },
+  {
     id: 'nexttale',
     label: { en: 'Next Tale', 'zh-CN': '新篇' },
     params: [

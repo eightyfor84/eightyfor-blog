@@ -621,6 +621,11 @@ function htmlStyle(layer: StudioLayer) {  const resolved = resolvePresetParams(l
     '--bg-preset-duration': `${18 / speed}s`,
     '--bg-scan-angle': `${scanAngle}deg`,
     '--bg-scan-duration': `${scanSpeed}s`,
+    '--bg-spot-x': `${Number(resolved.x ?? 50)}%`,
+    '--bg-spot-y': `${Number(resolved.y ?? 35)}%`,
+    '--bg-spot-color': String(resolved.color ?? resolved.color1 ?? 'transparent'),
+    '--bg-spot-radius': `${Number(resolved.radius ?? 45)}%`,
+    '--bg-spot-intensity': `${Number(resolved.intensity ?? 80)}%`,
     '--bg-scan-width': `${scanWidth}%`,
     '--bg-scan-half': `${scanWidth / 2}%`,
     '--bg-scan-color': String(layer.params?.scanColor || 'rgba(255,255,255,0.85)'),
@@ -864,5 +869,20 @@ function save() {
 .bg-studio-picker__box header { display: flex; justify-content: space-between; align-items: center; padding: .7rem 1rem; border-bottom: 1px solid var(--border-color); }
 .bg-studio-picker__box header button { border: none; background: transparent; color: var(--comp-text-sec); cursor: pointer; font-size: 1.2rem; }
 .bg-studio-picker__box :deep(.file-picker) { flex: 1; min-height: 0; }
+
+.bg-preset-spotlight { background: none; }
+.bg-preset-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
+    transparent 70%
+  );
+  animation: chrSpotBreathe 9s ease-in-out infinite alternate;
+}
+@keyframes chrSpotBreathe { from { opacity: .8; } to { opacity: 1; } }
 </style>
 
