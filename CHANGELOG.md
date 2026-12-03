@@ -266,6 +266,9 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   `title`/`visibility`, so a non-about page lost its route; the page
   frontmatter is preserved, and an empty editor body can no longer overwrite
   existing content.
+- **Windows builds** — swapping the staging directory into `dist/` retries
+  briefly on `EPERM` (antivirus or an open handle holding the deleted output)
+  instead of failing a build after every page was generated.
 - **`npm run update`** — a failed `ls-remote` looked like "no release tag" and
   silently fell back to the branch head. The updater now probes connectivity
   first (direct, then HTTP, then SOCKS5, with a short timeout), aborts without

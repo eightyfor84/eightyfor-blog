@@ -43,6 +43,26 @@ function ensureWritableTree(targetPath, dirMode = 0o775, fileMode = 0o664) {
   try { chmodSync(targetPath, fileMode); } catch {}
 }
 
+/**
+ * Windows can keep the just-deleted output directory locked for a moment
+ * (antivirus scanning, an open handle, a pending delete), so the immediate
+ * rename of the staging directory fails with EPERM. Retry briefly instead of
+ * failing a build whose pages were all generated.
+ */
+function renameWithRetry(from, to, attempts = 15) {
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const retryable = process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(error.code);
+      if (!retryable || attempt >= attempts - 1) throw error;
+      Atomics.wait(sleeper, 0, 0, 100 + attempt * 50);
+    }
+  }
+}
+
 function copyEntry(sourcePath, targetPath) {
   if (!existsSync(sourcePath)) return false;
   const sourceStat = lstatSync(sourcePath);
@@ -82,7 +102,7 @@ function syncBuildOutputByGranularity(distDir, targetDir, granularity) {
     ensureWritableTree(stageDir);
     ensureWritableTree(targetDir);
     rmSync(targetDir, { recursive: true, force: true });
-    renameSync(stageDir, targetDir);
+    renameWithRetry(stageDir, targetDir);
     ensureWritableTree(targetDir);
     return { granularity: normalized, copiedPaths: ['*'], targetDir };
   }
