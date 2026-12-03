@@ -159,6 +159,23 @@ case "$CONN_MODE" in
   socks) net() { git_proxy "$PROXY_SOCKS" "$@"; } ;;
   *)     net() { git_direct "$@"; } ;;
 esac
+
+# A link that passed the probe can still reset during the real fetch, so retry
+# a couple of times; NET_LOG keeps the last error for the failure message.
+NET_LOG=""
+net_retry() {
+  local attempts="$1"; shift
+  local attempt=1
+  while [ "$attempt" -le "$attempts" ]; do
+    if NET_LOG=$("$@" 2>&1); then return 0; fi
+    if [ "$attempt" -lt "$attempts" ]; then
+      warn "network attempt $attempt/$attempts failed; retrying..."
+      sleep 2
+    fi
+    attempt=$((attempt + 1))
+  done
+  return 1
+}
 success "Upstream reachable"
 
 # --check / --ping: report what an update would pick, then stop. Read-only.
@@ -199,9 +216,9 @@ if [ -z "$FORCE_LATEST" ]; then
 
   say "-> Latest release tag: $LATEST_TAG"
   say "-> Fetching refs/tags/$LATEST_TAG..."
-  if ! FETCH_LOG=$(net fetch --no-tags "$UPSTREAM_URL" "refs/tags/$LATEST_TAG" 2>&1); then
+  if ! net_retry 3 net fetch --no-tags "$UPSTREAM_URL" "refs/tags/$LATEST_TAG"; then
     err "Fetching tag $LATEST_TAG failed:"
-    printf '%s\n' "$FETCH_LOG" | tail -4 | sed 's/^/   /'
+    printf '%s\n' "$NET_LOG" | tail -4 | sed 's/^/   /'
     exit 1
   fi
   UPSTREAM_LABEL="tag $LATEST_TAG"
@@ -219,9 +236,9 @@ else
     exit 1
   fi
   say "-> Fetching $UPSTREAM_BRANCH..."
-  if ! FETCH_LOG=$(net fetch --no-tags "$UPSTREAM_URL" "refs/heads/$UPSTREAM_BRANCH" 2>&1); then
+  if ! net_retry 3 net fetch --no-tags "$UPSTREAM_URL" "refs/heads/$UPSTREAM_BRANCH"; then
     err "Fetching $UPSTREAM_BRANCH failed:"
-    printf '%s\n' "$FETCH_LOG" | tail -4 | sed 's/^/   /'
+    printf '%s\n' "$NET_LOG" | tail -4 | sed 's/^/   /'
     exit 1
   fi
   UPSTREAM_LABEL="branch $UPSTREAM_BRANCH (latest code)"

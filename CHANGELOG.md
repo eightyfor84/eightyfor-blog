@@ -273,8 +273,8 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   silently fell back to the branch head. The updater now probes connectivity
   first (direct, then HTTP, then SOCKS5, with a short timeout), aborts without
   touching anything when none answers, refuses to fall back without
-  `--force-latest`, resolves that branch from the real ref list, and gains a
-  read-only `--check` mode.
+  `--force-latest`, resolves that branch from the real ref list, retries a
+  fetch that resets after the probe, and gains a read-only `--check` mode.
 
 ## [3.1.1] — 2026-11-20
 
