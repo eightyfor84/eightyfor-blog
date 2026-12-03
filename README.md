@@ -228,6 +228,7 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 |:--|:--|
 | `npm run update` | Merge upstream framework changes, keeping `data/` and `.chronicle/` |
 | `npm run update:force-latest` | Same as `npm run update`, but tracks the upstream branch head instead of the latest release tag (development builds) |
+| `npm run update -- --check` | Probe upstream only: shows the reachable tags/branches and exits without fetching or merging |
 | `npm run entities:json` | Regenerate `packages/shared/entities/entities.json` from the entity registry and the contract schemas |
 | `npm run reset:site` | Reset settings YAML to schema defaults |
 | `npm run reset:cms` | Reset `.chronicle/` CMS state |
@@ -338,7 +339,7 @@ git -c core.autocrlf=false show upstream/main:scripts/update-app.sh > /tmp/updat
 bash /tmp/update-app.sh
 ```
 
-The `upstream` remote is required — only a remote literally named `upstream` is used. Your `origin` points at your own copy (template-generated repos and forks both keep the `chronicle` name), so falling back to it would only ever compare the repo against itself. If `upstream` is missing, `npm run update` stops and prints the command to add it.
+The updater uses a remote literally named `upstream` when one exists; otherwise it falls back to the built-in Chronicle URL, so a template-generated site needs no extra setup. `origin` is never used — it points at your own copy, so comparing against it would only ever compare the repo with itself. Before any fetch, the updater probes the upstream: direct connection first, then the configured proxy (HTTP, then SOCKS5), with a short timeout. If none answers it stops with an error and changes nothing.
 
 `npm run update` (needs bash: macOS / Linux, WSL, or Git Bash on Windows):
 

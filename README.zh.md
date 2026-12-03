@@ -220,6 +220,7 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 |:--|:--|
 | `npm run update` | 合并上游框架更新，保留 `data/` 与 `.chronicle/` |
 | `npm run update:force-latest` | 同 `npm run update`，但对齐上游分支头而非最新发布 tag（开发版） |
+| `npm run update -- --check` | 只探测上游：列出可达的 tag / 分支后退出，不 fetch、不合并 |
 | `npm run entities:json` | 从实体注册表与契约 schema 重新生成 `packages/shared/entities/entities.json` |
 | `npm run reset:site` | 把设置 YAML 重置为 schema 默认值 |
 | `npm run reset:cms` | 重置 `.chronicle/` 的 CMS 状态 |
@@ -329,7 +330,7 @@ git -c core.autocrlf=false show upstream/main:scripts/update-app.sh > /tmp/updat
 bash /tmp/update-app.sh
 ```
 
-`upstream` remote 是必须的——脚本只认名字叫 `upstream` 的 remote。你的 `origin` 指向你自己的拷贝（template 生成的仓库和 fork 都还叫 `chronicle`），回退到它只会拿仓库跟自己比。缺 `upstream` 时 `npm run update` 会停下并打印添加命令。
+脚本优先使用名字叫 `upstream` 的 remote；没有时回退到内置的 Chronicle 地址，所以 template 生成的新站不需要额外配置。`origin` 永远不参与——它指向你自己的拷贝，拿它比较只会是仓库跟自己比。fetch 之前脚本会先探测上游：先直连，再试配置的代理（HTTP，然后 SOCKS5），每次都有短超时；都不通则报错退出，不改动任何东西。
 
 `npm run update`（需要 bash：macOS / Linux、WSL，Windows 上的 Git Bash 均可）：
 

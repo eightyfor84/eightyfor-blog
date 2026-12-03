@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="pages-manager" :class="{ embedded }">
     <EntityBrowser
       :title="legalOnly ? $t('pages.legalTitle') : $t('pages.title')"
@@ -125,7 +125,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import YAML from 'yaml'
-import { readDir, readText, writeText, mkdir, deleteDir, deleteFile } from '../data/dataAccess'
+import { readDir, readDirEntries, readText, writeText, mkdir, deleteDir, deleteFile } from '../data/dataAccess'
 import EntityBrowser from '../components/ui/EntityBrowser.vue'
 import LanguageSelect from '../components/ui/LanguageSelect.vue'
 import IconPicker from '../components/ui/IconPicker.vue'
@@ -298,21 +298,18 @@ function extFor(type: 'article' | 'html') {
 async function load() {
   loading.value = true
   error.value = ''
-  const entries: PageEntry[] = []
+  const list: PageEntry[] = []
   try {
-    const names = (await readDir(PAGES_DIR)) || []
-    for (const name of names) {
+    // Keep directories: folder-shaped pages (`data/pages/about/index.md`) are
+    // the normal shape, and a files-only listing would hide them.
+    const entries = (await readDirEntries(PAGES_DIR)) || []
+    for (const entry of entries) {
+      const name = entry.name
       if (!name || name.startsWith('.') || name.startsWith('_') || name === 'index.json') continue
       let id: string
       let filePath: string
       let sourceType: 'article' | 'html' = 'article'
-      if (name.endsWith('.md') || name.endsWith('.html')) {
-        const ext = name.endsWith('.html') ? 'html' : 'md'
-        id = name.slice(0, -(ext.length + 1))
-        if (!id || id.includes('.')) continue
-        filePath = `${PAGES_DIR}/${name}`
-        sourceType = ext === 'html' ? 'html' : 'article'
-      } else {
+      if (entry.type === 'dir') {
         id = name
         const mdPath = `${PAGES_DIR}/${name}/index.md`
         const htmlPath = `${PAGES_DIR}/${name}/index.html`
@@ -326,6 +323,14 @@ async function load() {
           filePath = htmlPath
           sourceType = 'html'
         }
+      } else if (name.endsWith('.md') || name.endsWith('.html')) {
+        const ext = name.endsWith('.html') ? 'html' : 'md'
+        id = name.slice(0, -(ext.length + 1))
+        if (!id || id.includes('.')) continue
+        filePath = `${PAGES_DIR}/${name}`
+        sourceType = ext === 'html' ? 'html' : 'article'
+      } else {
+        continue
       }
       const raw = await readText(filePath)
       if (raw === null || raw === undefined) continue
@@ -339,7 +344,7 @@ async function load() {
             ? 'visible'
             : 'hidden'
       const navOrder = Number(data.navOrder)
-      entries.push({
+      list.push({
         id,
         title: String(data.title || (id === 'about' ? 'About' : id)),
         type,
@@ -353,11 +358,11 @@ async function load() {
     }
 
     // Pre-4.0 about page fallback (data/__about__/index.md).
-    if (!entries.some((entry) => entry.id === 'about')) {
+    if (!list.some((entry) => entry.id === 'about')) {
       const legacyRaw = await readText('data/__about__/index.md')
       if (legacyRaw) {
         const { data } = parseFile(legacyRaw)
-        entries.push({
+        list.push({
           id: 'about',
           title: String(data.title || 'About'),
           type: 'article',
@@ -372,8 +377,8 @@ async function load() {
       }
     }
 
-    entries.sort((a, b) => (a.id === 'about' ? -1 : b.id === 'about' ? 1 : a.id.localeCompare(b.id)))
-    pages.value = entries
+    list.sort((a, b) => (a.id === 'about' ? -1 : b.id === 'about' ? 1 : a.id.localeCompare(b.id)))
+    pages.value = list
   } catch (e) {
     error.value = String((e as Error)?.message || e)
   } finally {

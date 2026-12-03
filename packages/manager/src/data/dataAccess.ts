@@ -32,6 +32,7 @@ export interface ChronicleFileBridge {
   readJson: <T = unknown>(relativePath: string) => Promise<T | null>
   writeJson: (relativePath: string, data: unknown) => Promise<boolean>
   readDir: (relativePath: string) => Promise<string[]>
+  readDirEntries: (relativePath: string) => Promise<DirEntry[]>
   exists: (relativePath: string) => Promise<boolean>
   mkdir: (relativePath: string) => Promise<boolean>
   getRepoRoot: () => Promise<string>
@@ -135,6 +136,12 @@ async function browserWrite(relPath: string, data: any): Promise<boolean> {
 // Public API
 // ═══════════════════════════════════════════════════════════════
 
+export interface DirEntry {
+  name: string
+  /** `dir` for a directory, `file` for a regular file. */
+  type: 'dir' | 'file'
+}
+
 export async function readYaml<T = unknown>(relativePath: string): Promise<T | null> {
   if (isElectron) {
     const result = await getBridge()!.readYaml(relativePath)
@@ -221,6 +228,32 @@ export async function readDir(relativePath: string): Promise<string[]> {
     // Callers want files (uploads, storage stats, pickers); the API also reports
     // directories, which would otherwise show up as unopenable entries.
     return Array.isArray(list) ? list.filter((f: any) => f?.type !== 'dir').map((f: any) => f.name) : []
+  } catch { return [] }
+}
+
+/**
+ * List a directory keeping the file/directory distinction.
+ *
+ * Pages are directories (`data/pages/<id>/index.md`), so a files-only listing
+ * hides every folder-shaped page — the Pages manager and the footer page picker
+ * need this instead of `readDir`.
+ */
+export async function readDirEntries(relativePath: string): Promise<DirEntry[]> {
+  if (isElectron) {
+    const bridge = getBridge()!
+    if (typeof bridge.readDirEntries === 'function') return bridge.readDirEntries(relativePath)
+    // Older preload without the dedicated channel: fall back to names.
+    const names = await bridge.readDir(relativePath)
+    return (names || []).map((name) => ({ name, type: name.includes('.') ? 'file' as const : 'dir' as const }))
+  }
+  try {
+    const resp = await fetch(`/api/files?path=${encodeURIComponent(relativePath)}`)
+    if (!resp.ok) return []
+    const list = await resp.json()
+    return Array.isArray(list)
+      ? list.map((f: any) => ({ name: String(f?.name || ''), type: f?.type === 'dir' ? 'dir' : 'file' }))
+          .filter((entry: DirEntry) => entry.name)
+      : []
   } catch { return [] }
 }
 

@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('chronicleElectron', {
   readJson: (relativePath) => ipcRenderer.invoke('fs:readJson', relativePath),
   writeJson: (relativePath, data) => ipcRenderer.invoke('fs:writeJson', relativePath, data),
   readDir: (relativePath) => ipcRenderer.invoke('fs:readDir', relativePath),
+  readDirEntries: (relativePath) => ipcRenderer.invoke('fs:readDirEntries', relativePath),
   exists: (relativePath) => ipcRenderer.invoke('fs:exists', relativePath),
   mkdir: (relativePath) => ipcRenderer.invoke('fs:mkdir', relativePath),
   getRepoRoot: () => ipcRenderer.invoke('fs:getRepoRoot'),
@@ -90,7 +91,7 @@ contextBridge.exposeInMainWorld('chronicleElectron', {
   invoke: (channel, ...args) => {
     const allowed = [
       'fs:readYaml', 'fs:writeYaml', 'fs:readJson', 'fs:writeJson',
-      'fs:readDir', 'fs:exists', 'fs:mkdir',
+      'fs:readDir', 'fs:readDirEntries', 'fs:exists', 'fs:mkdir', 'posts:reindex',
       'fs:readText', 'fs:writeText', 'fs:deleteDir', 'fs:deleteFile', 'fs:deletePlugin',
       'fs:getRepoRoot', 'fs:getDataDir', 'fs:writeBase64', 'fs:copyFile', 'fs:autoCopyBg',
       'build:astro', 'build:compress-background', 'video:convert-background',
