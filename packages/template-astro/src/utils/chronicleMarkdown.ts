@@ -69,9 +69,11 @@ md.validateLink = (url: string) => {
 //   <file>          → /post/<id>/<file>        private post asset (relative path)
 // Non-ASCII filenames are encoded via encodeURI.
 let _currentPostId = ''
+/** Content images rendered so far in the current document (LCP heuristic). */
+let _imageCount = 0
 /** Explicit base for relative asset URLs (pages live under /data/pages/<id>). */
 let _relativeBase = ''
-export function setRenderPostId(id: string) { _currentPostId = id; _relativeBase = ''; _pageRoute = '' }
+export function setRenderPostId(id: string) { _currentPostId = id; _relativeBase = ''; _pageRoute = ''; _imageCount = 0 }
 /** Point relative asset URLs at a document's own directory (pages). */
 export function setRelativeAssetBase(base: string) { _relativeBase = base }
 
@@ -835,13 +837,23 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
     : '';
   // Fixed height without a width basis → letterbox instead of stretching.
   const imgClass = (height && !width) ? 'md-image md-image-contain' : 'md-image';
+  // The first content image is the likely LCP element when it sits above the
+  // fold, so it loads eagerly at high priority. A second image can also be in
+  // the first viewport (short intro, two screenshots), and `loading="lazy"`
+  // would fetch it late enough to become a slow LCP — load it eagerly too, at
+  // normal priority (multiple `high` hints just compete with each other).
+  // Everything after that stays lazy.
+  const imageIndex = _imageCount
+  _imageCount += 1
+  const imgLoading = imageIndex <= 1 ? 'eager' : 'lazy'
+  const imgPriority = imageIndex === 0 ? ' fetchpriority="high"' : ''
   const imgTag = hasExt
     ? `<picture>
       <source srcset="${escapeAttr(avifSrcset || src.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif'))}" type="image/avif"${sizesAttr}>
       <source srcset="${escapeAttr(webpSrcset || src.replace(/\.(jpg|jpeg|png|gif)$/i, '.webp'))}" type="image/webp"${sizesAttr}>
-      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs} loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
+      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
     </picture>`
-    : `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs} loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />`;
+    : `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />`;
 
   return `<div class="md-image-container">
     <div class="md-image-wrapper" data-placeholder-text="Loading..."${wrapperStyle}>
@@ -1050,6 +1062,10 @@ function postProcessHtml(html: string): string {
 export function renderChronicleMarkdown(content: string, locale?: string): string {
   if (!content) return '';
 
+  // Each document decides its own LCP image; pages rendered without
+  // setRenderPostId() must not inherit the previous document's counter.
+  _imageCount = 0;
+
   // Set locale synchronously before rendering — avoids SSG parallel-build race
   if (locale) _currentLocale = locale;
 
@@ -1074,7 +1090,55 @@ export function renderChronicleMarkdown(content: string, locale?: string): strin
   // <details> without <summary> gets a localized real summary — otherwise the
   // browser's anonymous "Details" widget bypasses Chronicle's header styles.
   const detailsLabel = /^zh/i.test(String(locale || _currentLocale)) ? '详情' : 'Details';
-  return injectDetailsChevrons(html, detailsLabel);
+  return applyImageLcpHints(injectDetailsChevrons(html, detailsLabel));
+}
+
+/**
+ * Pick the LCP image from an estimated on-screen position, not from its index.
+ * A character budget plus the height of the images before it is a much better
+ * proxy for "above the fold" than "the first image": a post that opens with
+ * several paragraphs pushes its first image below the viewport, where eager +
+ * high priority only steals bandwidth from the CSS and fonts that gate the
+ * first paint.
+ *
+ * The estimate assumes the mobile layout (348 px column, ~45 chars per line,
+ * ~27 px line height) and ignores the post header above the article (~300 px),
+ * so the 900 px budget below stands for ~1200 px of real page. That bias is
+ * deliberate: it errs toward lazy, which is the cheap mistake.
+ */
+const LCP_EAGER_PX = 900;
+const LCP_HIGH_PX = 600;
+const LCP_AVG_CHARS_PER_LINE = 45;
+const LCP_LINE_HEIGHT_PX = 27;
+const LCP_COLUMN_PX = 348;
+export function applyImageLcpHints(html: string): string {
+  let priorImagesPx = 0;
+  let index = 0;
+  return html.replace(/<img\b[^>]*class="md-image[^"]*"[^>]*>/g, (tag: string, offset: number) => {
+    const prefix = html.slice(0, offset);
+    const textChars = prefix
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim().length;
+    // Code blocks are visually tall but contribute almost no characters, so
+    // count them separately (~300 px each: 10 lines + header + footer).
+    const preBlocks = (prefix.match(/<pre\b/g) || []).length;
+    const textPx = (textChars / LCP_AVG_CHARS_PER_LINE) * LCP_LINE_HEIGHT_PX + preBlocks * 300;
+    const estimatedTop = textPx + priorImagesPx;
+
+    const width = Number((tag.match(/\swidth="(\d+)"/) || [])[1] || 0);
+    const height = Number((tag.match(/\sheight="(\d+)"/) || [])[1] || 0);
+    const renderedHeight = width && height ? (LCP_COLUMN_PX * height) / width : 240;
+    priorImagesPx += renderedHeight + 40; // caption + gap
+
+    const isHigh = index === 0 && estimatedTop <= LCP_HIGH_PX;
+    const isLoadingEager = isHigh || (index <= 1 && estimatedTop <= LCP_EAGER_PX);
+    index += 1;
+    return tag
+      .replace(/ loading="[^"]*"/, ` loading="${isLoadingEager ? 'eager' : 'lazy'}"`)
+      .replace(/ fetchpriority="[^"]*"/, '')
+      .replace(/^<img/, isHigh ? '<img fetchpriority="high"' : '<img');
+  });
 }
 
 /**
