@@ -38,6 +38,8 @@ import { usePreview } from '../composables/usePreview'
 import useMathTooltip from '../composables/useMathTooltip'
 import CodeChunk from './CodeChunk.vue'
 import '@chronicle/shared/src/styles/chronicle-markdown.css'
+import '@chronicle/shared/src/styles/chronicle-markdown.math.css'
+import '@chronicle/shared/src/styles/chronicle-markdown.mermaid.css'
 
 const props = defineProps<{
   markdown: string

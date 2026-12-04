@@ -110,26 +110,42 @@ const version = typeof __VERSION__ !== 'undefined' ? __VERSION__ : '';
   // Sticky footer without touching `.main-content`: when the natural
   // content + footer fits in the scroll container, take the footer out of flow
   // and pin it to the container bottom. Long pages keep the normal flow.
+  //
+  // Read the metrics BEFORE touching the class: removing/adding first makes
+  // the browser lay out synchronously on every resize tick (a 32 ms forced
+  // reflow in the profile).
+  function syncFooterSticky() {
+    const footer = document.querySelector<HTMLElement>('.site-footer');
+    const main = footer?.parentElement;
+    if (!footer || !main) return;
+    const fits = main.scrollHeight <= main.clientHeight + 1;
+    if (fits !== footer.classList.contains('is-stuck')) {
+      footer.classList.toggle('is-stuck', fits);
+    }
+  }
+
   function initFooterSticky(footer: HTMLElement) {
     footerStickyObserver?.disconnect();
     if (footerStickyResize) window.removeEventListener('resize', footerStickyResize);
     const main = footer.parentElement;
     if (!main) return;
 
-    const sync = () => {
-      footer.classList.remove('is-stuck');
-      if (main.scrollHeight <= main.clientHeight + 1) footer.classList.add('is-stuck');
-    };
-    footerStickyResize = sync;
-    window.addEventListener('resize', sync, { passive: true });
-    footerStickyObserver = new ResizeObserver(sync);
+    footerStickyResize = syncFooterSticky;
+    window.addEventListener('resize', footerStickyResize, { passive: true });
+    footerStickyObserver = new ResizeObserver(syncFooterSticky);
     Array.from(main.children).forEach((child) => {
       if (child !== footer) footerStickyObserver?.observe(child);
     });
     footerStickyObserver.observe(footer);
-    sync();
+    syncFooterSticky();
   }
 
   initFooterWrap();
   document.addEventListener('astro:page-load', initFooterWrap);
+
+  // Apply the sticky state in the same task that swaps the document. Waiting
+  // for astro:page-load landed the class 19–127 ms after the new page painted,
+  // which slid the footer from below the fold to the viewport bottom and
+  // counted ~0.05 CLS on short pages.
+  document.addEventListener('astro:after-swap', syncFooterSticky);
 </script>

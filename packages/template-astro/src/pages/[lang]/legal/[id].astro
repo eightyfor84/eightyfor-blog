@@ -21,6 +21,7 @@ import { getTranslation, getLocale } from '../../../utils/i18n';
 import { buildLocalizedPath } from '../../../utils/routeLocale';
 import { loadSiteSettings } from '../../../utils/siteSettings';
 import { dataSource } from '../../../data';
+import { markdownExtras } from '../../../utils/contentUtils';
 
 const locale = getLocale(Astro.locals);
 const t = (key: string) => getTranslation(locale, key);
@@ -33,9 +34,10 @@ const metaDescription = page?.summary
 
 const alternates = [...new Set([page?.lang, page?.sourceLang, ...(page?.translations || [])].filter(Boolean) as string[])]
   .map((lang) => ({ hreflang: lang, href: buildLocalizedPath(lang, `/legal/${String(Astro.params.id)}/`) }));
+const mdExtras = markdownExtras(page?.compiledHtml || '');
 ---
 
-<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }}>
+<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }} mdExtras={mdExtras}>
   <MarkdownPageArticle
     title={pageTitle}
     html={page?.compiledHtml || ''}

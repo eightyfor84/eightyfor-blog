@@ -1,0 +1,154 @@
+/*
+ * Chronicle — KaTeX + math tooltip styles
+ *
+ * Split out of chronicle-markdown.css: linked only when a page renders math.
+ * kaTeX's own stylesheet is separate (katex/dist/katex.min.css); this file keeps
+ * the Chronicle overrides and the interactive tooltip.
+ */
+
+/* ═══════════════════════════════════════════════════════════
+   10. KaTeX
+   ═══════════════════════════════════════════════════════════ */
+
+.chr-md .katex-interactive {
+  cursor: pointer;
+  transition: background-color 0.2s;
+  border-radius: 4px;
+}
+
+.chr-md .katex {
+  color: var(--app-text-pri) !important;
+  cursor: pointer;
+}
+
+.chr-md .katex-html {
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.chr-md .katex .katex-html {
+  padding: 0.15em;
+}
+
+.chr-md .katex-html:hover {
+  background: var(--hover);
+}
+
+.chr-md .katex-display .katex-html {
+  min-height: 40px;
+  align-content: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.chr-md .katex-display .katex-html::-webkit-scrollbar {
+  height: 2px;
+  width: 2px;
+  background: transparent;
+}
+
+.chr-md .katex-display .katex-html::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--comp-text-sec) 50%, transparent);
+}
+
+.chr-md .katex-display .katex-html::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--comp-text-pri) 50%, transparent);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   12. Math Tooltip
+   Global rules — the tooltip is appended to document.body so
+   these must NOT be scoped under .chr-md.
+   ═══════════════════════════════════════════════════════════ */
+
+.math-tooltip {
+  position: fixed !important;
+  opacity: 1;
+  z-index: 1200;
+  min-width: 400px;
+  width: 400px;
+  height: fit-content;
+  max-height: 200px;
+  padding: 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--comp-bg-blur);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(10px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+}
+
+.math-tooltip.is-hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+.math-tooltip-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+.math-tooltip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.4rem;
+}
+
+.math-tooltip-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--app-text-sec);
+}
+
+.math-tooltip-actions {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.math-tooltip-action {
+  background: transparent;
+  border: none;
+  color: var(--app-text-sec);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+}
+.math-tooltip-action:hover {
+  color: var(--app-text-pri);
+  background: var(--hover);
+}
+
+.math-tooltip-source {
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-radius: 10px;
+  padding: 0.7rem;
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: #fff1;
+  border: 1px solid var(--border-color);
+  max-height: 130px;
+  color: var(--app-text-pri);
+}
+
+.math-tooltip-source code {
+  font-family: var(--app-font-stack-mono);
+  font-size: 0.85rem;
+}

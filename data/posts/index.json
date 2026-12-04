@@ -226,15 +226,15 @@
       "id": "chronicle-aurora-css",
       "title": "Chronicle CSS 设计文档",
       "date": "2026-08-11T14:48:25.932Z",
-      "updatedAt": "2026-12-04T07:37:35.188Z",
+      "updatedAt": "2026-12-04T07:48:10.065Z",
       "tags": [
         "design",
         "chronicle",
-        "blogs"
+        "Blogs"
       ],
       "featured": false,
       "status": "published",
-      "summary": "",
+      "summary": "Chronicle 的设计以玻璃为主要 UI 元素，因此半透明和模糊叠层几乎用于所有组件。这对 UI 设计提出了很高的要求。我们需要兼顾：",
       "font": "sans",
       "author": "Eightyfor",
       "authors": [
