@@ -4,30 +4,18 @@ baseColorLight: ""
 baseColorDark: ""
 layers:
   - type: html
-    htmlType: texture
-    preset: aurora
-    texture: dots
+    htmlType: fx
+    preset: spotlight
+    texture: none
     params:
-      density: 25
-      scanColor: "#0008"
-      speed: 8
-      color1: "#00000020"
-      rotation: 0
-      angle: 180
-    scan: true
+      color: "#ccb119"
+      radius: 122
+      animated: true
+      amplitude: 60
+      speed: 1
+      intensity: 25
+      y: 44
+      x: 89
     html: ""
-    displayMode: light
-  - type: html
-    htmlType: texture
-    preset: aurora
-    texture: dots
-    params:
-      density: 25
-      scanColor: "#fff8"
-      speed: 8
-      color1: "#ffffff20"
-      rotation: 0
-      angle: 180
-    scan: true
-    html: ""
-    displayMode: dark
+    displayMode: both
+blur: 0

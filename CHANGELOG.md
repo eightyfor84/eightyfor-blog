@@ -19,6 +19,13 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
 - **Spotlight blink** — the toggle is plain "Blink" / 「闪烁」, and the
   animation is suppressed by `perf=reduced` and `prefers-reduced-motion`, like
   the Aurora and Next Tale presets.
+- **Check for updates** — the settings card asked `/releases/latest` first, so
+  a release tag pushed without a GitHub Release (like `v4.0.1`) stayed
+  invisible and the card reported the previous version. It now resolves stable
+  semver tags, the same source `npm run update` uses, falling back to the
+  releases API only when that fails. A newer release can be applied from the
+  card through the same updater (`npm run update`); the dev-build button keeps
+  `--force-latest`.
 
 ## [4.0.0] — 2026-12-03 (Next Tale)
 
