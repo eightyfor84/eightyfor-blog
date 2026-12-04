@@ -2,7 +2,8 @@
 title: Chronicle of "Chronicle"
 date: 2026-02-13T02:52:33.502Z
 updatedAt: 2026-08-11T23:21:39.383Z
-tags: featured, chronicle
+tags: notes, chronicle
+featured: true
 author: Vincent Chen
 aiGenerated: false
 status: published

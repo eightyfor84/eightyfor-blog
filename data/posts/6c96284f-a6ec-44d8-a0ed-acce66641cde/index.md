@@ -1,7 +1,7 @@
 ---
 title: 乌萨奇？到！
 date: 2026-02-11T13:56:09.188Z
-tags: usagi
+tags: notes, usagi
 aiGenerated: false
 font: sans
 status: published

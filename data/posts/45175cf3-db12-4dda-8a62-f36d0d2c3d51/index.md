@@ -1,11 +1,12 @@
 ---
 title: A story
 date: 2026-05-20T01:00:51.820Z
-updatedAt: 2026-11-17T14:34:02.739Z
-tags: featured, story, theme
-author: 
+updatedAt: 2026-12-04T07:13:59.907Z
+tags: notes, story, theme
+author: $site$
 aiGenerated: false
 status: published
+featured: true
 font: serif
 ---
 

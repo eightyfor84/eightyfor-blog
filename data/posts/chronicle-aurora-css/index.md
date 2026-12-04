@@ -1,8 +1,8 @@
 ---
-title: Chronicle Aurora——CSS 设计文档
+title: Chronicle CSS 设计文档
 date: 2026-08-11T14:48:25.932Z
-updatedAt: 2026-11-11T15:10:00.000Z
-tags: featured, design, chronicle
+updatedAt: 2026-12-04T07:48:10.065Z
+tags: design, chronicle, blogs
 author: Eightyfor
 aiGenerated: false
 status: published
@@ -269,75 +269,153 @@ const criticalCSS = [
 
 ### 首屏 CSS 体积
 
-| 页面类型 | 内联 CSS 总大小 |
-| --- | --- |
-| 首页 | ~13.5 KB（tokens + base + home） |
-| 文章页 | ~14.1 KB（tokens + base + post） |
-| 博客列表 | ~11.4 KB（tokens + base + blogs） |
-| 搜索页 | ~10.4 KB（tokens + base + search） |
+|页面类型 | 内联 CSS 原始大小 | gzip | brotli |
+| --- | --- | --- | --- |
+|首页|	~25 KiB |	~9 KiB |	~7 KiB
+|文章页|	~27 KiB |	~9 KiB |	~7.5 KiB
+|博客列表|	~34 KiB |	~9 KiB |	~7.5 KiB
+|搜索页|	~20 KiB |	~7 KiB |	~6 KiB
 
-全部控制在 ~15 KB 以内，单次 TCP 慢启动窗口即可传输完毕。
+
+gzip 全部控制在 ~10 KB 以内，单次 TCP 慢启动窗口即可传输完毕。
+
+---
+
+下面这版是按当前代码（4.0.1，`872ac09`）重写的背景系统文档，**只在对话里输出，没有写进任何文件**。
 
 ---
 
 ## 背景系统
 
-Chronicle 使用一个专用 DOM 层 `#chronicle-bg-layer` 承载所有背景渲染，与页面内容完全分离。
+Chronicle 的背景是独立的 DOM 层，与页面内容完全分离；4.0 起它是**数据驱动的一组图层**，不再只是“一张图 + 遮罩”。
 
 ### 为什么不用 body 背景
 
-- `body::before` / `body::after` 伪元素不可被 View Transitions 持久化
-- 背景图片需要在 SPA 页面切换时平滑过渡，而非重新加载
-- 用户自定义背景需要独立的模糊、压暗、不透明度控制
-- 为未来视频背景预留通道
+- `body::before` / `body::after` 不能被 View Transitions 持久化；
+- 背景需要在 SPA 切换时平滑过渡，而不是重新加载；
+- 每一层需要独立的模糊、压暗、不透明度、主题可见性；
+- 需要同时承载图片、视频、HTML 预设/纹理/叠层/自定义 HTML。
 
-### 三层叠放架构
+### 架构
 
 ```
-#chronicle-bg-layer (fixed, z-index:0, pointer-events:none)
-  ├── .bg-surface   (z-index:1) — 纯色底色
-  ├── .bg-image     (z-index:2) — 背景图片
-  └── .bg-overlay   (z-index:3) — 遮罩 + 模糊
+#chr-bg-layer   (position:fixed; inset:0; z-index:0; pointer-events:none)
+  ├─ .bg-surface                 z1   纯色底板
+  ├─ .bg-layer …                 z2   YAML 数组倒序输出
+  │    ├─ .bg-layer-image             图片（<img> 或 background-image）
+  │    ├─ .bg-layer-video             <video preload="none">
+  │    └─ .bg-layer-html              预设 / 纹理 / 叠层 / 自定义 HTML
+  └─ .bg-overlay                 z4   全局模糊 / 压暗 / 聚焦黑屏
+#app                             z1   内容层（在背景之上）
 ```
 
-**示意图：**
+- `#chr-bg-layer` 带 `transition:persist="background-layer"`，软导航时保留 DOM、类和内联样式；
+- 图层数组**顶层在前**，DOM 反向渲染；同 z-index 下后出现的盖在上面；
+- 最多一个 video 层（归一化时会丢弃多余的）；
+- 每层可设 `displayMode: both | light | dark`，输出为 `bg-layer--light-only` / `bg-layer--dark-only`。
 
-![背景层叠加示意图](image-3.png "背景层叠加示意图")
-*实际合成中`bg-overlay`的模糊和半透明遮罩是同时叠加的，此图只是为了方便展示设置模糊和未设置模糊时不同的效果*
+原来的三层示意图（`image-3.png`）已经不适用——现在是“surface + N 个图层 + 全局 overlay”。
 
-| 层 | 变量 | 说明 |
+### 数据模型
+
+`data/background/background.yml`：
+
+```yaml
+baseColorLight: ''        # 空 = 主题默认
+baseColorDark: ''
+blur: 12                  # 全局 .bg-overlay 的 backdrop-filter
+
+layers:                   # 顶层在前
+  - id: hero
+    type: image           # image | video | html
+    src: /assets/hero.avif
+    fallback: /assets/hero.jpg
+    mode: cover           # cover | contain | fill | tile | custom
+    posX: 50
+    posY: 50
+    size: 100
+    opacity: 100
+    displayMode: both
+
+  - type: html
+    htmlType: fx          # fx | texture | overlay | custom
+    preset: spotlight     # aurora | spotlight | nexttale | gradient | mesh | noise
+    params:
+      color: '#22d3ee'
+      x: 50
+      y: 35
+      radius: 45
+      intensity: 80
+      animated: false
+      amplitude: 20
+      speed: 1
+```
+
+旧的扁平字段（`url`、`videoUrl`、`fallback`、`customHtml`、`videoAutoplay` 等）仍会被读取，并在没有 `layers` 时折叠成一个兼容图层。
+
+### 图层类型
+
+| 类型 | 关键字段 | 渲染 |
 | --- | --- | --- |
-| `.bg-surface` | `--bg-surface-color` | 纯色底色。优先使用站点配置的深/浅底色（`frontendBackgroundColor`），否则回退 `--app-bg-pri` |
-| `.bg-image` | `--frontend-bg-image` 等 | 背景图片。JS 在 LCP 之后异步加载并写入 CSS 变量。加载完成后添加 `.is-ready` 类触发 `opacity: 1` 淡入 |
-| `.bg-overlay` | `--frontend-bg-overlay` | 遮罩层。深浅模式分别使用 `-light` / `-dark` 后缀变量，由 JS 按当前主题解析 |
+| image | `src`、`fallback`、`mode`、`posX/Y`、`size`、`opacity` | `cover/contain/fill` 用 `<img>` + `object-fit`；`tile/custom` 用 `background-image/size/position` |
+| video | `src`、`fallback`、`autoplay`、`loop`、`playbackRate`、`opacity` | `<video muted playsinline preload="none">`，poster 走同层的 `fallback` |
+| html · fx | `preset`、`params` | `bg-preset-<id>` + CSS 变量（极光、单点光源、新篇、渐变、网格光晕、噪点） |
+| html · texture | `texture`、`params`、`scan` | `bg-texture-<id>`（grain / dots / grid / scanlines）+ 可选扫描高亮；sphere 已从选择器移除 |
+| html · overlay | `params.overlayColor/opacity/blur` | `bg-html-overlay`，用 `color-mix` + `backdrop-filter` 做压暗 |
+| html · custom | `html` | `bg-html-custom`，原样注入 |
 
 ### CSS 变量接口
 
-```css
-/* 用户可在 site.yml 中配置，由服务端注入或 JS 运行时写入 */
---frontend-bg-image: url(...);      /* 背景图片 */
---frontend-bg-pos: 50% 50%;         /* 图片定位 */
---frontend-bg-size: cover;          /* 图片填充策略 */
---frontend-bg-blur: 0px;            /* 图片模糊（用户可调） */
---frontend-bg-opacity: 1;           /* 图片不透明度 */
---frontend-bg-overlay-light: ...;   /* 浅色模式遮罩 */
---frontend-bg-overlay-dark: ...;    /* 深色模式遮罩 */
-```
+所有图层变量都由 `Layout.astro` 的 `htmlLayerStyle()` 在构建时算好，作为该层 `.bg-layer` 的内联 `style` 输出；全局面板颜色和 overlay 模糊写在 `<head>` 的内联 `<style>`（`backgroundCss`）里，因此首屏不需要 JS 参与背景渲染。
+
+| 变量 | 来源 | 说明 |
+| --- | --- | --- |
+| `--bg-surface-color` | `baseColorLight/Dark` | 底板颜色；深色模式取 `-dark`，浅色取 `-light`，都为空时回退 `--app-bg-pri` |
+| `--bg-surface-color-light` / `-dark` | `baseColorLight/Dark` | 两个模式的原始值，供上面的解析规则使用 |
+| `--bg-html-color` | `params.overlayColor` | overlay 层颜色 |
+| `--bg-html-opacity` | `params.overlayOpacity` | 0–100，用 `calc(var(--bg-html-opacity) * 1%)` 参与 `color-mix` |
+| `--bg-html-blur` | `params.overlayBlur` | overlay 层 `backdrop-filter: blur(...)` |
+| `--bg-preset-color1/2/3` | fx 预设参数 | 预设主色/辅色 |
+| `--bg-preset-angle` | `params.angle` | 渐变角度 |
+| `--bg-preset-density` | `params.density` | 噪点等密度 |
+| `--bg-preset-scale` | `params.scale` | mesh 缩放（`scale/100`） |
+| `--bg-preset-duration` | `params.speed` | `18s / speed`，极光/新篇动画周期 |
+| `--bg-spot-x/y` | spotlight `params.x/y` | 光源中心（%） |
+| `--bg-spot-color` | spotlight `params.color` | 光源颜色 |
+| `--bg-spot-radius` | spotlight `params.radius` | 短边百分比数值，配合 `circle calc(... * 1cqmin)` |
+| `--bg-spot-radius-pct` | 同上 | 不支持 container 单位时的 `ellipse` 回退 |
+| `--bg-spot-intensity` | spotlight `params.intensity` | `color-mix` 中的颜色占比 |
+| `--bg-spot-amp` | spotlight `params.amplitude` | 闪烁幅度（0–1） |
+| `--bg-spot-duration` | spotlight `params.speed` | `4s / speed` |
+| `--bg-scan-angle/duration/width/half/color` | 纹理 `scan` 参数 | 扫描高亮的方向、周期、宽度、颜色 |
+| `--bg-texture-rotation` | 纹理 `params.rotation` | 纹理旋转角度 |
+| `--frontend-bg-overlay` | 主题 token | `.bg-overlay` 的 background hook；站点不再写 `-light/-dark`，CMS 外壳仍在用 |
+| `--frontend-bg-image/pos/size/blur/opacity` | — | 3.x 旧接口，图层系统不再读取 |
+
+注意：`container-type: size` 只加在 `.bg-preset-spotlight` 上，`1cqmin` 因此相对于该图层自身，而不是浏览器窗口。
 
 ### 渲染时机
 
-1. **首屏**：仅渲染 `.bg-surface` 纯色底板，零额外开支
-2. **LCP 之后**：JS 异步加载背景图片，fetch → blob → objectURL → 写入 `--frontend-bg-image`
-3. **页面切换**：`transition:persist="background-layer"` 完整保留 DOM、inline style、class，无需重建
-4. **img 标签模式**：`html.bg-no-img` 类隐藏背景图层，由页面内嵌 `<img>` 接管
+1. **首屏**：`bg-surface` 和各 `.bg-layer` 节点全部由 SSR 直出，没有“等 JS 再创建背景”的步骤；surface 用内联 critical CSS 立即上色。
+2. **图片层**：`cover/contain/fill` 输出 `<img class="bg-layer-image-src">`，`tile/custom` 输出带 `background-image` 的 div——都随文档加载，**不再走 3.x 的“FCP 后 fetch → blob → objectURL”路径**。代价是大图会重新参与首屏带宽竞争；如果某张背景图拖慢 LCP，需要单独做优先级控制（`fetchpriority` / 延迟挂载）。
+3. **视频层**：`<video muted playsinline preload="none">`，首帧不参与首屏；但当前图层视频**没有启动播放的逻辑**——`layout-init.ts` 的 `initBackgroundVideo()` 只查找遗留的 `.bg-video`，而新节点是 `.bg-layer-video video`，既没有 `autoplay` 属性也没人调用 `play()`。这是待补的缺口（补一段按 `data-autoplay` 调 `play()` 即可）。
+4. **页面切换**：`transition:persist="background-layer"` 保留整棵背景 DOM、类名和内联样式，不重建、不重新请求；`theme-runtime.ts` 额外处理了 iOS WebKit 在 View Transition 快照里丢失 `backdrop-filter` 的问题。
+5. **性能模式**：`data-perf="reduced"` 会关掉 aurora / nexttale / spotlight blink / 扫描动画；`prefers-reduced-motion` 同样处理。
 
 ### 聚焦模式
 
-阅读文章时，`html.focus` 将 `.bg-overlay` 强制设为 `#000`，压暗全屏以突出内容。
+`html.focus` 由幻灯片 present 模式（`Slideshow.astro`）设置，导航时 `ThemeInit` 清除，避免黑底泄漏到下一页。生效时：
+
+```css
+html.focus #chr-bg-layer .bg-overlay { background: #000 !important; }
+html.focus #app .top-fade { opacity: 0; }
+```
+
+即整屏压黑、只留内容（导航同时切换到聚焦样式）。
 
 ---
 
-## 字体与排版
+## 默认字体与排版
 
 ### 字体栈
 
@@ -396,7 +474,7 @@ Inter 字体 CSS 使用 `media="print" onload="this.media='all'"` 模式：
 
 ## 总结
 
-Chronicle Aurora 的 CSS 设计围绕四个核心决策展开：
+Chronicle 的 CSS 设计围绕四个核心决策展开：
 
 **一套公式，两套变量。** 颜色系统完全建立在 `color-mix(in srgb, ...)` 之上。深色模式与浅色模式共用完全相同的混合比例——切换时仅替换 4 个基底变量（`--bg-base`、`--fg-base`、`--bg-offset`、`--hl-offset`），所有派生颜色自动翻转。唯一的例外是品牌强调色，深浅模式各自独立定义。
 

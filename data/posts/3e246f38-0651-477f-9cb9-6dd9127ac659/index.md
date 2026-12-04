@@ -1,23 +1,18 @@
 ---
-title: SSG + CSR 混合架构技术方案
+title: SSG + CSR 混合架构技术方案——Chronicle 早期实践
 date: 2026-04-27T03:46:38.051Z
-tags: Astro, version 2.0
+updatedAt: 2026-12-04T07:21:50.081Z
+tags: blogs, Astro, version 2.0, legacy
+author: 
 aiGenerated: false
-font: sans
 status: published
-summary: |
-  1. 背景与约束
-  
-  1.1 核心约束
-  - 强制 SSG：站点必须整体采用静态站点生成，最终产物为纯静态文件，部署于 CDN
-  - 弱服务器：尽可能降低服务端计算压力，优先使用静态托管和边缘缓存
-  - CMS 驱动：内容由后台 CMS 管理，更新时机不可预测
-  
-  1.2 业务需求
-  - 博客系统的帖子列表需要在 CMS 发布后尽快在首屏体现
-  - 列表
+font: sans
 ---
 
+>[!important] 仅供存档
+> 
+>本文所示的技术内容属于[老版本 Chronicle ](https://github.com/vanvanhasnophi/chronicle-legacy)的过渡方案，[最新版本的 Chronicle ](https://github.com/vanvanhasnophi/chronicle)已经不使用 Vue 水合，后端 API 等技术
+>
 ## 1. 背景与约束
 
 ### 1.1 核心约束

@@ -1,11 +1,12 @@
 ---
 title: 推出 Chronicle Aurora
 date: 2026-08-06T18:04:05.379Z
-updatedAt: 2026-08-06T18:04:05.703Z
-tags: featured, chronicle, version 3.0
+updatedAt: 2026-12-04T07:18:49.116Z
+tags: chronicle, version 3.0, blogs
 author: Eightyfor
 aiGenerated: true
 status: published
+featured: true
 font: sans
 ---
 

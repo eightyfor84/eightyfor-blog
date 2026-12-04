@@ -3,7 +3,7 @@
   "posts": [
     {
       "id": "249931ea-c899-45a5-9daa-9b6fe0089a41",
-      "title": "AuthorDNA 项目总览",
+      "title": "AuthorDNA：认领你的文风",
       "date": "2026-05-17T17:21:40.969Z",
       "tags": [
         "authordna"
@@ -31,6 +31,7 @@
       "date": "2026-08-08T01:14:51.820Z",
       "updatedAt": "2026-08-11T21:56:54.528Z",
       "tags": [
+        "Notes",
         "theme",
         "SBTI"
       ],
@@ -56,15 +57,18 @@
     },
     {
       "id": "3e246f38-0651-477f-9cb9-6dd9127ac659",
-      "title": "SSG + CSR 混合架构技术方案",
+      "title": "SSG + CSR 混合架构技术方案——Chronicle 早期实践",
       "date": "2026-04-27T03:46:38.051Z",
+      "updatedAt": "2026-12-04T07:21:50.081Z",
       "tags": [
+        "Blogs",
         "Astro",
-        "version 2.0"
+        "version 2.0",
+        "legacy"
       ],
       "featured": false,
       "status": "published",
-      "summary": "1. 背景与约束\n\n1.1 核心约束\n- 强制 SSG：站点必须整体采用静态站点生成，最终产物为纯静态文件，部署于 CDN\n- 弱服务器：尽可能降低服务端计算压力，优先使用静态托管和边缘缓存\n- CMS 驱动：内容由后台 CMS 管理，更新时机不可预测\n\n1.2 业务需求\n- 博客系统的帖子列表需要在 CMS 发布后尽快在首屏体现\n- 列表\n",
+      "summary": "强制 SSG：站点必须整体采用静态站点生成，最终产物为纯静态文件，部署于 CDN 弱服务器：尽可能降低服务端计算压力，优先使用静态托管和边缘缓存 CMS 驱动：内容由后台 CMS 管理，更新时机不可预测",
       "font": "sans",
       "author": null,
       "aiGenerated": false,
@@ -74,8 +78,9 @@
       "id": "45175cf3-db12-4dda-8a62-f36d0d2c3d51",
       "title": "A story",
       "date": "2026-05-20T01:00:51.820Z",
-      "updatedAt": "2026-11-17T14:34:02.739Z",
+      "updatedAt": "2026-12-04T07:13:59.907Z",
       "tags": [
+        "Notes",
         "story",
         "theme"
       ],
@@ -83,7 +88,10 @@
       "status": "published",
       "summary": "这是属于我们的故事。",
       "font": "serif",
-      "author": null,
+      "author": "$site$",
+      "authors": [
+        "$site$"
+      ],
       "aiGenerated": false,
       "type": "article",
       "extensions": {
@@ -101,6 +109,7 @@
       "title": "乌萨奇？到！",
       "date": "2026-02-11T13:56:09.188Z",
       "tags": [
+        "Notes",
         "usagi"
       ],
       "featured": false,
@@ -117,6 +126,7 @@
       "date": "2026-05-03T21:33:32.203Z",
       "updatedAt": "2026-08-11T22:23:54.544Z",
       "tags": [
+        "Notes",
         "theme"
       ],
       "featured": false,
@@ -137,38 +147,12 @@
       }
     },
     {
-      "id": "88394cb9-6f3b-4c20-a950-e6d74ea912a0",
-      "title": "Chronicle legacy README",
-      "date": "2026-05-30T10:56:56.153Z",
-      "updatedAt": "2026-08-11T23:11:10.048Z",
-      "tags": [
-        "chronicle",
-        "version 2.0",
-        "README"
-      ],
-      "featured": false,
-      "status": "published",
-      "summary": "一个现代化的博客内容管理系统，支持 Markdown 编辑、多语言、主题定制，采用 双模式（静态/API）架构。",
-      "font": "sans",
-      "author": null,
-      "aiGenerated": false,
-      "type": "article",
-      "extensions": {
-        "collections": [
-          {
-            "name": "Chronicle Docs",
-            "path": "Chronicle Docs / legacy",
-            "slug": "chronicle-docs"
-          }
-        ]
-      }
-    },
-    {
       "id": "8a877784-76cd-4b0a-a669-4c30cc3a32ec",
       "title": "2026上半主题：杀破狼",
       "date": "2026-02-24T15:49:32.221Z",
       "updatedAt": "2026-08-11T21:53:33.211Z",
       "tags": [
+        "Notes",
         "theme"
       ],
       "featured": false,
@@ -194,6 +178,7 @@
       "date": "2026-02-13T02:52:33.502Z",
       "updatedAt": "2026-08-11T23:21:39.383Z",
       "tags": [
+        "Notes",
         "chronicle"
       ],
       "featured": true,
@@ -208,68 +193,14 @@
       "type": "article"
     },
     {
-      "id": "9fad38a2-cf83-476b-bbab-5c097a1180fc",
-      "title": "What's New in Chronicle 2.0 / Chronicle 2.0 新特性",
-      "date": "2026-06-14T09:44:07.852Z",
-      "tags": [
-        "chronicle",
-        "changelog",
-        "version 2.0"
-      ],
-      "featured": false,
-      "status": "published",
-      "summary": "Chronicle 2.0.2 — June 14, 2026 / 2026年6月14日 Chronicle 2.0 is a major release bringing a redesigned editor, file management overhaul, CMS dashboard and post-manager redesigns, Electron desktop",
-      "font": "sans",
-      "author": "Eightyfor",
-      "authors": [
-        "Eightyfor"
-      ],
-      "aiGenerated": true,
-      "type": "article",
-      "extensions": {
-        "collections": [
-          {
-            "name": "Chronicle Docs",
-            "path": "Chronicle Docs / legacy / changelog",
-            "slug": "chronicle-docs"
-          }
-        ]
-      }
-    },
-    {
-      "id": "b792d6ca-5efb-405e-84d2-609f056d4be9",
-      "title": "2.0更新规划",
-      "date": "2026-03-20T03:06:39.816Z",
-      "tags": [
-        "chronicle",
-        "changelog",
-        "version 2.0"
-      ],
-      "featured": false,
-      "status": "published",
-      "summary": "1. 底层彻底重构（Astro + Vue）\n前端旧架构由于使用纯SPA，性能较差，影响 SEO，在 2.0 版本将带来动静态页面结合的 Astro Hydrate 模式，在大大提高性能的同时，保证交互体验\n\n2. 追忆（Recollection）\n\n大多数记忆往往是碎片化的，而非一篇又一篇完整的文章。这个功能支持将记忆片段制成一个个Markdown文本的追忆\n",
-      "font": "sans",
-      "author": null,
-      "aiGenerated": false,
-      "type": "article",
-      "extensions": {
-        "collections": [
-          {
-            "name": "Chronicle Docs",
-            "path": "Chronicle Docs / legacy / changelog",
-            "slug": "chronicle-docs"
-          }
-        ]
-      }
-    },
-    {
       "id": "chronicle-aurora",
       "title": "推出 Chronicle Aurora",
       "date": "2026-08-06T18:04:05.379Z",
-      "updatedAt": "2026-08-06T18:04:05.703Z",
+      "updatedAt": "2026-12-04T07:18:49.116Z",
       "tags": [
         "chronicle",
-        "version 3.0"
+        "version 3.0",
+        "Blogs"
       ],
       "featured": true,
       "status": "published",
@@ -293,16 +224,17 @@
     },
     {
       "id": "chronicle-aurora-css",
-      "title": "Chronicle Aurora——CSS 设计文档",
+      "title": "Chronicle CSS 设计文档",
       "date": "2026-08-11T14:48:25.932Z",
-      "updatedAt": "2026-11-11T15:10:00.000Z",
+      "updatedAt": "2026-12-04T07:37:35.188Z",
       "tags": [
         "design",
-        "chronicle"
+        "chronicle",
+        "blogs"
       ],
-      "featured": true,
+      "featured": false,
       "status": "published",
-      "summary": "Chronicle 的设计以玻璃为主要 UI 元素，因此半透明和模糊叠层几乎用于所有组件。这对 UI 设计提出了很高的要求。我们需要兼顾：",
+      "summary": "",
       "font": "sans",
       "author": "Eightyfor",
       "authors": [
@@ -319,22 +251,6 @@
           }
         ]
       }
-    },
-    {
-      "id": "f3372aca-8f34-4a28-afc0-914489410ab7",
-      "title": "概率论知识点",
-      "date": "2026-08-01T22:32:17.035Z",
-      "updatedAt": "2026-08-11T21:33:25.363Z",
-      "tags": [
-        "statistics"
-      ],
-      "featured": false,
-      "status": "draft",
-      "summary": "本章介绍了概率论的基本概念、公理、计数方法、条件概率和独立性，为后续学习统计推断奠定了基础。",
-      "font": "sans",
-      "author": null,
-      "aiGenerated": true,
-      "type": "article"
     }
   ]
 }
