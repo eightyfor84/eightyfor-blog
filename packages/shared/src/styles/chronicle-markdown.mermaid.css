@@ -1,0 +1,164 @@
+/*
+ * Chronicle — Mermaid block styles
+ *
+ * Split out of chronicle-markdown.css: only pages whose rendered Markdown
+ * contains a .mermaid-container need these rules. Keep selectors scoped under
+ * .chr-md exactly as before; the template links this file per page.
+ */
+
+/* ═══════════════════════════════════════════════════════════
+   11. Mermaid
+   ═══════════════════════════════════════════════════════════ */
+
+/* Mermaid toolbar layout */
+.chr-md .code-chunk-container .mermaid-group {
+  display: flex;
+  gap: 0.2rem;
+  align-items: center;
+}
+
+.chr-md .code-chunk-container .toolbar-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border-color);
+  margin: 0 0.45rem;
+}
+
+/* Mermaid split layout */
+.chr-md .code-chunk-container.mermaid.mermaid-split {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.chr-md .code-chunk-container.mermaid.mermaid-split > .editor-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+.chr-md .code-chunk-container.mermaid.mermaid-split > .mermaid-preview {
+  flex: 1;
+  min-width: 0;
+  display: block !important;
+}
+
+/* Mermaid preview panel */
+.chr-md .mermaid-preview {
+  background: var(--comp-bg-glass);
+  border-top: 1px solid var(--border-color);
+  max-height: 420px;
+  overflow: auto;
+  font-family: var(--app-font-stack) !important;
+}
+
+.chr-md .mermaid-preview svg {
+  background: transparent !important;
+}
+
+.chr-md .mermaid-preview svg,
+.chr-md .mermaid-preview svg * {
+  font-family: inherit !important;
+}
+
+/* Mermaid sizes an HTML label from ITS OWN font metrics, then the rules above
+   render it with `font-family: inherit`. When the two disagree (custom app font
+   stack, subsetted webfont) the box ends up a few pixels too narrow and the
+   default `overflow: hidden` of <foreignObject> cuts the tail of the text —
+   "Write Markdowr", "Deploy to CDN" with half an N. Let the label spill out of
+   its box instead of clipping it; the configured font is aligned in article.ts
+   as well, so the box is normally right and this only absorbs rounding. */
+.chr-md .mermaid-preview svg foreignObject,
+.chr-md .mermaid-svg svg foreignObject,
+.chr-md .mermaid-preview svg text,
+.chr-md .mermaid-svg svg text {
+  overflow: visible;
+}
+
+/* Node labels sit one step below body text so boxes stay compact and the
+   diagram matches the surrounding type scale. Mermaid 11 puts the HTML label in
+   an unclassed <div> inside <foreignObject>, so target it structurally; older
+   output uses a classed .nodeLabel / <text>. */
+.chr-md .mermaid-preview svg foreignObject > div,
+.chr-md .mermaid-preview svg foreignObject > span,
+.chr-md .mermaid-preview svg .nodeLabel,
+.chr-md .mermaid-preview svg .edgeLabel,
+.chr-md .mermaid-svg svg foreignObject > div,
+.chr-md .mermaid-svg svg foreignObject > span,
+.chr-md .mermaid-svg svg .nodeLabel,
+.chr-md .mermaid-svg svg .edgeLabel {
+  font-size: 0.98em;
+}
+
+.chr-md .mermaid-loading {
+  color: var(--comp-text-sec);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+}
+
+.chr-md .mermaid-error {
+  color: var(--status-error);
+  padding: 12px;
+  background: var(--status-error-bg);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.chr-md .mermaid-svg {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.chr-md .mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Mermaid SVG theme overrides (dark theme compatible) */
+.chr-md .mermaid-preview svg rect {
+  fill: var(--comp-bg-glass) !important;
+  stroke: var(--app-text-pri) !important;
+}
+
+.chr-md .mermaid-preview svg path {
+  stroke: var(--comp-text-pri) !important;
+}
+
+.chr-md .mermaid-preview svg text {
+  fill: var(--comp-text-pri) !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif !important;
+}
+
+.chr-md .mermaid-preview svg .node rect,
+.chr-md .mermaid-preview svg .node circle,
+.chr-md .mermaid-preview svg .node ellipse,
+.chr-md .mermaid-preview svg .node polygon,
+.chr-md .mermaid-preview svg .cluster rect,
+.chr-md .mermaid-preview svg .label-container rect,
+.chr-md .mermaid-preview svg .actor,
+.chr-md .mermaid-preview svg .task,
+.chr-md .mermaid-preview svg .section,
+.chr-md .mermaid-preview svg .arrow,
+.chr-md .mermaid-preview svg .legend rect {
+  fill: var(--comp-bg-glass) !important;
+  stroke: var(--comp-text-sec) !important;
+}
+
+.chr-md .mermaid-preview svg .edgePath path,
+.chr-md .mermaid-preview svg .flowchart-link,
+.chr-md .mermaid-preview svg .relation,
+.chr-md .mermaid-preview svg .marker path {
+  fill: none !important;
+  stroke: var(--comp-text-pri) !important;
+}
+
+.chr-md .mermaid-preview svg .nodeLabel,
+.chr-md .mermaid-preview svg .label,
+.chr-md .mermaid-preview svg .messageText,
+.chr-md .mermaid-preview svg .legend text {
+  fill: var(--comp-text-pri) !important;
+  color: var(--comp-text-pri) !important;
+}

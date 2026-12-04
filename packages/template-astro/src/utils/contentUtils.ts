@@ -116,3 +116,18 @@ export function wrapRenderedKatex(tex: string, displayMode: boolean, renderedHtm
   const uniqueIdAttr = uniqueId ? ` data-unique-id=\"${escapeHtmlText(uniqueId)}\"` : '';
   return `<${tag} class=\"${className}\" data-tex=\"${escapeHtmlText(tex)}\" data-type=\"${displayMode ? 'block' : 'inline'}\"${uniqueIdAttr}>${renderedHtml}</${tag}>`;
 }
+
+/**
+ * Which optional Markdown stylesheets a rendered page needs.
+ *
+ * KaTeX and Mermaid rules live in their own stylesheet; linking them only when
+ * the HTML actually contains a formula or a diagram keeps a typical post from
+ * downloading rules it can never match.
+ */
+export function markdownExtras(renderedHtml: string): { math: boolean; mermaid: boolean } {
+  const html = String(renderedHtml || '');
+  return {
+    math: /class="[^"]*\bkatex\b/.test(html),
+    mermaid: /mermaid-container|code-chunk-container mermaid/.test(html),
+  };
+}

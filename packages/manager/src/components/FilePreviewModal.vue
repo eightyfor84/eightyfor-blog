@@ -93,6 +93,8 @@
 
 <script setup lang="ts">
 import '@chronicle/shared/src/styles/chronicle-markdown.css'
+import '@chronicle/shared/src/styles/chronicle-markdown.math.css'
+import '@chronicle/shared/src/styles/chronicle-markdown.mermaid.css'
 import { readText } from '../data/dataAccess'
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue'
 import { usePreview } from '../composables/usePreview'

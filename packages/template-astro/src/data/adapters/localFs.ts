@@ -22,6 +22,7 @@ import YAML from 'yaml';
 import crypto from 'node:crypto';
 import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase, setRenderPageRoute, setRenderProfiles } from '../../utils/chronicleMarkdown';
 import { resolveDataDir } from '../dataDir';
+import { hasPostSource, pruneGhostNodes } from '../postSource';
 import { discoverPageSources, type PageSource } from '../loaders/pagesLoader';
 import { parsePostFile } from '../loaders/postsLoader';
 import { normalizeAuthors } from '@chronicle/shared/src/utils';
@@ -452,6 +453,21 @@ function getAllPosts(): PostMeta[] {
                 const featured = e.featured === true || rawTags.some(isLegacyFeaturedTag);
                 return { ...e, tags, featured, author: authors[0] || undefined, authors: authors.length ? authors : undefined };
               });
+              // Drop entries whose markdown file is gone: lists, feeds,
+              // collections and prev/next all read this cache, so filtering here
+              // keeps a stale index from surfacing posts that cannot be opened.
+              const ghosts: string[] = [];
+              posts = posts.filter((post) => {
+                const exists = hasPostSource(DATA_DIR, post.id);
+                if (!exists) ghosts.push(String(post.id));
+                return exists;
+              });
+              if (ghosts.length > 0) {
+                console.warn(
+                  `[localDataSource] ignoring ${ghosts.length} post index entr${ghosts.length === 1 ? 'y' : 'ies'} ` +
+                  `with no markdown file: ${ghosts.join(', ')}`,
+                );
+              }
             }
             if (posts.length > 0) {
                 // 插件扩展字段（合集归属等）由注册的 data hook 注入。
@@ -1052,10 +1068,22 @@ export function getProfile(id = 'site'): Record<string, unknown> {
     return getProfiles()[id] || {}
 }
 
-/** Data-source capabilities contributed by plugins (e.g. collections). */
+/**
+ * Data-source capabilities contributed by plugins (e.g. collections).
+ *
+ * The collections plugin registers its own `getCollections` hook, which takes
+ * precedence in the DataSource proxy; this method stays as the fallback for
+ * builds without that plugin and prunes ghost post nodes the same way.
+ */
 export function getCollections(locale?: string): Record<string, unknown> {
     const hook = getDataHook('getCollections');
-    return hook ? hook(locale) : { collections: [] };
+    const data = (hook ? hook(locale) : { collections: [] }) as { collections?: any[] };
+    const collections = (Array.isArray(data.collections) ? data.collections : []).map((collection) =>
+        Array.isArray(collection?.nodes)
+            ? { ...collection, nodes: pruneGhostNodes(collection.nodes, DATA_DIR) }
+            : collection,
+    );
+    return { ...data, collections };
 }
 
 export function getCollectionPostIds(collectionName: string): string[] {

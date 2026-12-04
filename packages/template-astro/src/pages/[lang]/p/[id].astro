@@ -5,6 +5,7 @@ import { getLocale } from '../../../utils/i18n';
 import { buildLocalizedPath } from '../../../utils/routeLocale';
 import { loadSiteSettings } from '../../../utils/siteSettings';
 import { dataSource } from '../../../data';
+import { markdownExtras } from '../../../utils/contentUtils';
 
 export const prerender = true;
 
@@ -28,9 +29,10 @@ const pageTitle = page?.title || (locale === 'zh-CN' ? '页面' : 'Page');
 const metaDescription = page?.summary || (locale === 'zh-CN' ? '静态页面' : 'Static page');
 const alternates = [...new Set([page?.lang, page?.sourceLang, ...(page?.translations || [])].filter(Boolean) as string[])]
   .map((lang) => ({ hreflang: lang, href: buildLocalizedPath(lang, `/p/${String(Astro.params.id)}/`) }));
+const mdExtras = markdownExtras(page?.compiledHtml || '');
 ---
 
-<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }}>
+<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }} mdExtras={mdExtras}>
   {page?.type === 'html' ? (
     <div class="custom-page">
       <article class="custom-page__article">

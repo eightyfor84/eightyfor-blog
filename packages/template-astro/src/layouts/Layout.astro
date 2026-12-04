@@ -17,6 +17,9 @@ import AuroraThemeInit from '../themes/aurora/components/ThemeInit.astro';
 import AuroraThemeVars from '../themes/aurora/components/ThemeVars.astro';
 import AuroraThemeRuntime from '../themes/aurora/components/ThemeRuntime.astro';
 import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
+import chronicleMarkdownMathCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.math.css?url';
+import chronicleMarkdownMermaidCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.mermaid.css?url';
+import katexCssUrl from 'katex/dist/katex.min.css?url';
 
 import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveTextureParams, textureMaskSize, textureMaskUrl, type BackgroundLayer } from '@chronicle/shared/src/background'
 import { existsSync, readdirSync } from 'node:fs'
@@ -127,9 +130,15 @@ export interface Props {
   featureFlags?: Record<string, boolean>;
   /** 额外 body 类（插件契约：如合集导航的 has-collection-nav 正文让位）——core 零语义 */
   bodyClass?: string;
+  /**
+   * Markdown extras this page's rendered HTML needs. The base Markdown
+   * stylesheet ships on every content page; Mermaid and math rules only ship
+   * when the page actually contains a diagram or a formula.
+   */
+  mdExtras?: { math?: boolean; mermaid?: boolean };
 }
 
-const { title, settings, locale: propLocale, meta, navTitle, navBackHref, navBackLabel, scrollable, showFooter = true, bodyClass } = Astro.props;
+const { title, settings, locale: propLocale, meta, navTitle, navBackHref, navBackLabel, scrollable, showFooter = true, bodyClass, mdExtras } = Astro.props;
 const pageMeta = typeof meta === 'string' ? { description: meta } : (meta || {});
 // Icons resolved at build time: data/branding/ overrides, avatar fallback (appearance.useAvatarAsIcon).
 const brandIcons = typeof __BRAND_ICONS__ !== 'undefined' ? __BRAND_ICONS__ : null;
@@ -666,6 +675,28 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
         />
         <noscript>
           <link rel="stylesheet" href={chronicleMarkdownCssUrl} />
+        </noscript>
+      </>
+    )}
+
+    {/* Math needs its styles before first paint (the markup is server-rendered);
+        Mermaid diagrams render client-side, so their rules can arrive late. */}
+    {mdExtras?.math && (
+      <>
+        <link rel="stylesheet" href={katexCssUrl} />
+        <link rel="stylesheet" href={chronicleMarkdownMathCssUrl} />
+      </>
+    )}
+    {mdExtras?.mermaid && (
+      <>
+        <link
+          rel="stylesheet"
+          href={chronicleMarkdownMermaidCssUrl}
+          media="print"
+          onload="this.media='all'"
+        />
+        <noscript>
+          <link rel="stylesheet" href={chronicleMarkdownMermaidCssUrl} />
         </noscript>
       </>
     )}
