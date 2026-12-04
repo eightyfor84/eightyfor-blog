@@ -1,6 +1,6 @@
 {
   "contentModel": 1,
-  "version": "4.0.0",
+  "version": "4.0.1",
   "generatedBy": "npm run entities:json",
   "note": "Entity registry for schema-driven CMSes. Chronicle keeps its own editors; the schemas below are the interop contract.",
   "entities": [

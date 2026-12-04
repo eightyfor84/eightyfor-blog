@@ -6,6 +6,20 @@ this project aims to follow [Semantic Versioning](https://semver.org/).
 Downstream repos: `npm run update` merges `upstream/main` into your branch and keeps `data/` and
 `.chronicle/` untouched, so treat this file as the list of framework changes you receive.
 
+## [Unreleased]
+
+## [4.0.1] — 2026-12-04
+
+### Fixed
+
+- **Spotlight radius** — the slider spans 1–200% of the layer's shorter side,
+  from a small dot to a glow that covers a wide viewport, and the glow stays a
+  circle instead of stretching with the viewport (`cqmin`, with an `ellipse`
+  fallback for browsers without container units).
+- **Spotlight blink** — the toggle is plain "Blink" / 「闪烁」, and the
+  animation is suppressed by `perf=reduced` and `prefers-reduced-motion`, like
+  the Aurora and Next Tale presets.
+
 ## [4.0.0] — 2026-12-03 (Next Tale)
 
 Content model 1. Migrate an existing 3.x data directory with
@@ -208,6 +222,19 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
 - **App update and sync feedback** — the version group reports the running
   version and upstream releases, dev-build requests print in the CLI and show an
   in-app notification, and git add/commit/push log every step.
+- **`:::profile` Markdown card** — a readable authoring syntax for the profile
+  card, bound to `data/profile.yml` instead of duplicated HTML:
+
+  ```md
+  :::profile site
+  :::
+  ```
+
+  The inline YAML body is optional and only overrides the fields it mentions
+  (`name`, `role`, `bio`, `avatar`, `loc`, `links`); name/bio/links/avatar are
+  inherited from the referenced profile, localized through its `i18n` map.
+  Rendered by both the SSG and the CMS preview, and the toolbar inserts this
+  container (keys pre-filled, values empty) instead of raw HTML.
 
 ### Changed
 
@@ -266,9 +293,23 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   `title`/`visibility`, so a non-about page lost its route; the page
   frontmatter is preserved, and an empty editor body can no longer overwrite
   existing content.
+- **Page editor dirty state** — a page with `lang` in its frontmatter opened as
+  "unsaved" and stayed that way after a successful save, because the language
+  was applied after the form baseline was taken and a page save did not move
+  it. The language now belongs to the initial baseline and every page save
+  re-baselines the form.
 - **Windows builds** — swapping the staging directory into `dist/` retries
   briefly on `EPERM` (antivirus or an open handle holding the deleted output)
   instead of failing a build after every page was generated.
+- **Spotlight background** — the preset painted nothing because `circle <pct>`
+  is not valid CSS, so the whole gradient declaration was dropped; it now uses
+  an `ellipse` with the same radius. The glow is static by default, and an
+  opt-in "Blink (smooth)" toggle plus blink depth and speed drive an
+  ease-in-out alternate animation.
+- **Background studio sliders** — opacity, size, blur and image position showed
+  the handle in the middle of the track while the label read its default,
+  because the stored layer omitted the value; the inputs now bind the default
+  they display.
 - **`npm run update`** — a failed `ls-remote` looked like "no release tag" and
   silently fell back to the branch head. The updater now probes connectivity
   first (direct, then HTTP, then SOCKS5, with a short timeout), aborts without

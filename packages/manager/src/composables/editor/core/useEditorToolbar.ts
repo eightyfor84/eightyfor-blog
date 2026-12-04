@@ -205,32 +205,26 @@ export function useEditorToolbar(options: EditorToolbarOptions) {
     editorBodyRef.value?.insertAtCursor?.(text, cursorOffset)
   }
 
-  /** Insert an editable profile card at the cursor. */
+  /**
+   * Insert a `:::profile` card at the cursor.
+   *
+   * The container references `data/profile.yml` (default `site`); the keys are
+   * pre-filled and left empty so the card inherits the profile until a field is
+   * overridden. Empty links entries are ignored by the renderer.
+   */
   function insertProfileCard() {
-    const name = t('editor.profileCard.name') || 'Your Name'
-    const role = t('editor.profileCard.role') || 'Role or tagline'
-    const bio = t('editor.profileCard.bio') || 'A short bio.'
-    const website = t('editor.profileCard.website') || 'Website'
-    const email = t('editor.profileCard.email') || 'Email'
-    const safeName = name.replace(/"/g, '&quot;')
-    const html = `\n<div class="profile-card">
-  <div class="profile-card__header">
-    <div class="profile-card__avatar">
-      <img src="/assets/avatar.jpg" alt="${safeName}" width="72" height="72" sizes="72px" />
-    </div>
-    <div class="profile-card__identity">
-      <div class="profile-card__name">${name}</div>
-      <div class="profile-card__role">${role}</div>
-    </div>
-  </div>
-  <p class="profile-card__bio">${bio}</p>
-  <div class="profile-card__links">
-    <a class="profile-card__link" href="https://example.com">${website}</a>
-    <a class="profile-card__link" href="mailto:hello@example.com">${email}</a>
-  </div>
-</div>
+    const snippet = `\n:::profile site
+name:
+role:
+bio:
+avatar:
+loc:
+links:
+  - label:
+    href:
+:::
 `
-    editorBodyRef.value?.insertAtCursor?.(html)
+    editorBodyRef.value?.insertAtCursor?.(snippet)
   }
 
   // ══════════════════════════════════════════════════════

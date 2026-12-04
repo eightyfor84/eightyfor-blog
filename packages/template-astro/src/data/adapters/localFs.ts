@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import crypto from 'node:crypto';
-import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase, setRenderPageRoute } from '../../utils/chronicleMarkdown';
+import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase, setRenderPageRoute, setRenderProfiles } from '../../utils/chronicleMarkdown';
 import { resolveDataDir } from '../dataDir';
 import { discoverPageSources, type PageSource } from '../loaders/pagesLoader';
 import { parsePostFile } from '../loaders/postsLoader';
@@ -623,6 +623,7 @@ export function getPostById(id: string, locale?: string): LocalPost | null {
     if (!compiledHtml && content) {
         try {
             setRenderPostId(id);
+            setRenderProfiles(getProfiles());
             compiledHtml = renderChronicleMarkdown(content, loc);
             _htmlCache.set(cacheKey, compiledHtml);
         } catch (e) {
@@ -816,6 +817,7 @@ export function getPage(id: string, locale?: string): LocalPage | null {
             setRenderPostId('');
             setRelativeAssetBase(entry.assetBase);
             setRenderPageRoute('/' + loc + '/p/' + id + '/');
+            setRenderProfiles(getProfiles());
             compiledHtml = renderChronicleMarkdown(body, loc);
             setRenderPageRoute('');
             _htmlCache.set(cacheKey, compiledHtml);

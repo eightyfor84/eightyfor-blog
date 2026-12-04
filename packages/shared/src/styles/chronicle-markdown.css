@@ -1766,6 +1766,11 @@
   font-size: 0.82rem;
   color: var(--app-text-sec);
 }
+.chr-md .profile-card__loc {
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
 .chr-md .profile-card__bio {
   margin: 0.7rem 0 0;
   font-size: 0.9rem;

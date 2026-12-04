@@ -197,6 +197,10 @@ export function aboutToApiPost(data: { content?: string; lastModified?: string }
     author: meta.author || '',
     aiGenerated: meta.aiGenerated === true,
     status: meta.status || 'published',
+    // Pages carry their source language in frontmatter. Without it here the
+    // editor baselines `lang` as empty, then the postId watcher fills it in —
+    // which flips fmChanged on and keeps the page "dirty" forever.
+    lang: meta.lang ? String(meta.lang) : '',
     type: 'article',
     slideshow: {},
     marp: {},

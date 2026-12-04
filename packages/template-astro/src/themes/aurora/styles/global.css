@@ -739,11 +739,13 @@ body.backend::after{
     #chr-bg-layer .bg-preset-nexttale::before,
     #chr-bg-layer .bg-preset-nexttale::after{ animation: none; }
     #chr-bg-layer .bg-texture-scan{ animation: none; }
+    #chr-bg-layer .bg-preset-spotlight.is-animated::before{ animation: none; }
   }
   html[data-perf="reduced"] #chr-bg-layer .bg-preset-aurora::before,
   html[data-perf="reduced"] #chr-bg-layer .bg-preset-aurora::after,
   html[data-perf="reduced"] #chr-bg-layer .bg-preset-nexttale::before,
   html[data-perf="reduced"] #chr-bg-layer .bg-preset-nexttale::after,
+  html[data-perf="reduced"] #chr-bg-layer .bg-preset-spotlight.is-animated::before,
   html[data-perf="reduced"] #chr-bg-layer .bg-texture-scan{ animation: none !important; }
   #chr-bg-layer .bg-custom-html{
     position: absolute;
@@ -887,14 +889,29 @@ html[data-featured-alt="true"] {
 /* ── Single point light ───────────────────────────────────────────────
    One radial glow whose centre, colour, radius and intensity come from the
    layer params. Kept as a pseudo element so opacity/blur still compose. */
-#chr-bg-layer .bg-preset-spotlight{ background:none; }
+#chr-bg-layer .bg-preset-spotlight{ background:none; container-type:size; }
 #chr-bg-layer .bg-preset-spotlight::before{
   content:''; position:absolute; inset:0; pointer-events:none;
+  /* Fallback for browsers without container units: an ellipse sized by each
+     axis (older behaviour). `circle <pct>` is invalid CSS, hence `ellipse`. */
   background: radial-gradient(
-    circle var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    ellipse var(--bg-spot-radius-pct, 45%) var(--bg-spot-radius-pct, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
     color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
     transparent 70%
   );
-  animation: chr-spot-breathe 9s ease-in-out infinite alternate;
+  /* Circular glow sized against the shorter side: 1 ≈ dot, 100 = one short
+     side, 200 covers a wide viewport. */
+  background: radial-gradient(
+    circle calc(var(--bg-spot-radius, 45) * 1cqmin) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
+    transparent 70%
+  );
 }
-@keyframes chr-spot-breathe{ from{ opacity:.8 } to{ opacity:1 } }
+/* Static by default; the blink is opt-in and eases back and forth. */
+#chr-bg-layer .bg-preset-spotlight.is-animated::before{
+  animation: chr-spot-blink var(--bg-spot-duration, 4s) ease-in-out infinite alternate;
+}
+@keyframes chr-spot-blink{
+  from{ opacity:1 }
+  to{ opacity: calc(1 - var(--bg-spot-amp, .2)) }
+}
