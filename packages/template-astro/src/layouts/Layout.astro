@@ -392,7 +392,9 @@ function htmlLayerStyle(layer: BackgroundLayer) {
     '--bg-spot-x': `${Number(resolved.x ?? 50)}%`,
     '--bg-spot-y': `${Number(resolved.y ?? 35)}%`,
     '--bg-spot-color': String(resolved.color ?? resolved.color1 ?? 'transparent'),
-    '--bg-spot-radius': `${Number(resolved.radius ?? 45)}%`,
+    // Number for the `cqmin` circle, percentage for the legacy fallback.
+    '--bg-spot-radius': String(Math.max(1, Number(resolved.radius ?? 45))),
+    '--bg-spot-radius-pct': `${Number(resolved.radius ?? 45)}%`,
     '--bg-spot-intensity': `${Number(resolved.intensity ?? 80)}%`,
     // Blink is opt-in; amplitude is the opacity drop (0–1), speed the rate.
     '--bg-spot-amp': String(Math.max(0, Math.min(1, Number(resolved.amplitude ?? 20) / 100))),

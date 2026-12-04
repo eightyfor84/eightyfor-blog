@@ -75,9 +75,12 @@ export const HTML_PRESETS: BackgroundPreset[] = [
       { key: 'color', type: 'color', label: { en: 'Color', 'zh-CN': '颜色' }, default: '#22d3ee' },
       { key: 'x', type: 'range', label: { en: 'X', 'zh-CN': '水平位置' }, default: 50, min: 0, max: 100, step: 1, unit: '%' },
       { key: 'y', type: 'range', label: { en: 'Y', 'zh-CN': '垂直位置' }, default: 35, min: 0, max: 100, step: 1, unit: '%' },
-      { key: 'radius', type: 'range', label: { en: 'Radius', 'zh-CN': '发光半径' }, default: 45, min: 5, max: 100, step: 1, unit: '%' },
+      // Radius is a share of the layer's shorter side (cqmin), so the glow is
+      // always a circle: 1 ≈ a small dot, 100 = one full short side, 200 covers
+      // a wide viewport edge to edge.
+      { key: 'radius', type: 'range', label: { en: 'Radius', 'zh-CN': '发光半径' }, default: 45, min: 1, max: 200, step: 1, unit: '%' },
       { key: 'intensity', type: 'range', label: { en: 'Intensity', 'zh-CN': '亮度' }, default: 80, min: 10, max: 100, step: 5, unit: '%' },
-      { key: 'animated', type: 'toggle', label: { en: 'Blink (smooth)', 'zh-CN': '闪烁（回弹平滑）' }, default: false },
+      { key: 'animated', type: 'toggle', label: { en: 'Blink', 'zh-CN': '闪烁' }, default: false },
       { key: 'amplitude', type: 'range', label: { en: 'Blink depth', 'zh-CN': '闪烁幅度' }, default: 20, min: 0, max: 100, step: 5, unit: '%' },
       { key: 'speed', type: 'range', label: { en: 'Blink speed', 'zh-CN': '闪烁速度' }, default: 1, min: 0.25, max: 4, step: 0.25, unit: '×' },
     ],

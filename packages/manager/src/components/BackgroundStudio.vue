@@ -634,7 +634,8 @@ function htmlStyle(layer: StudioLayer) {  const resolved = resolvePresetParams(l
     '--bg-spot-x': `${Number(resolved.x ?? 50)}%`,
     '--bg-spot-y': `${Number(resolved.y ?? 35)}%`,
     '--bg-spot-color': String(resolved.color ?? resolved.color1 ?? 'transparent'),
-    '--bg-spot-radius': `${Number(resolved.radius ?? 45)}%`,
+    '--bg-spot-radius': String(Math.max(1, Number(resolved.radius ?? 45))),
+    '--bg-spot-radius-pct': `${Number(resolved.radius ?? 45)}%`,
     '--bg-spot-intensity': `${Number(resolved.intensity ?? 80)}%`,
     '--bg-spot-amp': String(Math.max(0, Math.min(1, Number(resolved.amplitude ?? 20) / 100))),
     '--bg-spot-duration': `${4 / Math.max(0.25, Number(resolved.speed ?? 1))}s`,
@@ -857,6 +858,7 @@ function save() {
 @media (prefers-reduced-motion: reduce) {
   .bg-preset-aurora::before, .bg-preset-aurora::after { animation: none; }
   .bg-texture-scan { animation: none; }
+  .bg-preset-spotlight.is-animated::before { animation: none; }
 }
 .bg-studio__empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--comp-text-sec); font-size: .8rem; }
 .bg-studio__inspector { border-left: 1px solid var(--border-color); padding: .8rem; overflow: auto; display: flex; flex-direction: column; gap: .7rem; }
@@ -886,15 +888,21 @@ function save() {
 .bg-studio-picker__box header button { border: none; background: transparent; color: var(--comp-text-sec); cursor: pointer; font-size: 1.2rem; }
 .bg-studio-picker__box :deep(.file-picker) { flex: 1; min-height: 0; }
 
-.bg-preset-spotlight { background: none; }
+.bg-preset-spotlight { background: none; container-type: size; }
 .bg-preset-spotlight::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* Percentages are only valid on `ellipse`; `circle 45%` is invalid CSS. */
+  /* Fallback without container units: ellipse sized by each axis. */
   background: radial-gradient(
-    ellipse var(--bg-spot-radius, 45%) var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    ellipse var(--bg-spot-radius-pct, 45%) var(--bg-spot-radius-pct, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
+    transparent 70%
+  );
+  /* Circular: radius is a share of the stage's shorter side. */
+  background: radial-gradient(
+    circle calc(var(--bg-spot-radius, 45) * 1cqmin) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
     color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
     transparent 70%
   );
