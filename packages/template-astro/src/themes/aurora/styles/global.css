@@ -7,7 +7,7 @@
 
 :root{
   --app-font-stack-system: -apple-system, BlinkMacSystemFont, 'HarmonyOS Sans', 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  --app-font-stack-inter: -apple-system, BlinkMacSystemFont, 'InterVariable', 'Inter', 'HarmonyOS Sans', 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', 'Pingfang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --app-font-stack-inter: -apple-system, BlinkMacSystemFont, 'InterVariable', 'Inter', 'Inter Fallback', 'Inter Fallback Android', 'HarmonyOS Sans', 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', 'Pingfang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --app-font-stack: var(--app-font-stack-inter);
   --backend-font-stack: var(--app-font-stack-inter);
   --app-font-stack-serif: ui-serif, 'Noto Serif SC', 'STSongti-SC', 'STSong', 'Songti SC', 'SimSun', serif;
