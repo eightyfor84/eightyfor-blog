@@ -30,7 +30,8 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { renderBlockHtml, renderFootnoteHtml, getBlockRanges, getChangedSegIndices, getSegIndexAtLine } from '../utils/markdownPreview'
+import { renderBlockHtml, renderFootnoteHtml, getBlockRanges, getChangedSegIndices, getSegIndexAtLine, setPreviewProfiles } from '../utils/markdownPreview'
+import { readYaml } from '../data/dataAccess'
 import type { ContentBlock } from '../utils/markdownPreview'
 import { debounce } from '../utils/debounce'
 import { usePreview } from '../composables/usePreview'
@@ -207,7 +208,19 @@ function scheduleHydrate() {
 }
 
 watch(blocks, () => scheduleHydrate())
-onMounted(() => scheduleHydrate())
+onMounted(async () => {
+  // `:::profile` resolves against data/profile.yml; load it once, then rebuild
+  // the blocks so cards render with the real name/bio/links.
+  try {
+    const raw = await readYaml<Record<string, any>>('data/profile.yml')
+    const profiles = raw && typeof raw === 'object' ? (raw as Record<string, any>).profiles : null
+    if (profiles && typeof profiles === 'object') {
+      setPreviewProfiles(profiles as Record<string, any>)
+      updateBlocks()
+    }
+  } catch { /* preview falls back to the id */ }
+  scheduleHydrate()
+})
 onUnmounted(() => { if (hydrateTimer) clearTimeout(hydrateTimer) })
 
 // ── Click delegation ──────────────────────────────────────

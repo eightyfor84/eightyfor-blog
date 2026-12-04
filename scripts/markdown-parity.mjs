@@ -51,6 +51,7 @@ const CASES = [
   ['code fence', '```js\nconst a = 1\n```'],
   ['code fence bare', '```\nplain\n```'],
   ['code fence mermaid', '```mermaid\ngraph TD;A-->B\n```'],
+  ['profile card', ':::profile\nname: Ada Lovelace\nrole: Mathematician\nbio: Wrote the first algorithm.\nlinks:\n  - label: Blog\n    href: https://example.com\n:::'],
   ['inline code', 'call `fn()` here'],
   ['list tight', '- one\n- two'],
   ['list loose', '- one\n\n- two'],
@@ -113,8 +114,10 @@ async function bundle(entry, outfile, extra = {}) {
     outfile,
     logLevel: 'warning',
     alias: { '@chronicle/shared': './packages/shared' },
-    // jsdom does dynamic require() internally — keep it external.
-    external: ['jsdom'],
+    // jsdom does dynamic require() internally — keep it external. `yaml` is
+    // CJS with a dynamic `require('process')`; bundling it breaks the ESM
+    // wrapper, so load it from node_modules at runtime.
+    external: ['jsdom', 'yaml'],
     ...extra,
   })
   // Astro injects import.meta.env at build time; the bundle has no such thing.

@@ -154,6 +154,7 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | `文字[^1]` + `[^1]: 注释` | 脚注 |
 | `$x^2$` · `$$ … $$` | 行内 / 块级公式（KaTeX） |
 | ` ```mermaid ` | 图表，打印与导出前渲染成静态图 |
+| `:::profile site` … `:::` | 从 `data/profile.yml` 生成个人名片；可选的 YAML 正文覆盖 `name` / `role` / `bio` / `avatar` / `loc` / `links` |
 | `<kbd>Ctrl</kbd>` | 行内 HTML 走白名单过滤 |
 
 **图片**

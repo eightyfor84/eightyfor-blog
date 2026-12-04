@@ -17,7 +17,9 @@ import katex from 'katex';
 import { Icons } from './icons';
 import DOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
+import YAML from 'yaml';
 import { SANITIZE_CONFIG, isSafeIframeSrc, injectDetailsChevrons } from '@chronicle/shared/src/utils';
+import { installProfileCard } from '@chronicle/shared/src/profileCard';
 import { buildTocFromHtml, type TocItem } from './toc';
 import { getLocalImageSize } from './imageSize';
 
@@ -149,6 +151,20 @@ md.normalizeLink = (url: string) => {
 };
 
 md.use(markdownItFootnote);
+
+// ── `:::profile` card ───────────────────────────────────
+// Reads `data/profile.yml` through setRenderProfiles(); see
+// shared/src/profileCard.ts for the syntax and the markup.
+let _profiles: Record<string, any> = {};
+export function setRenderProfiles(profiles: Record<string, any> | null | undefined) {
+  _profiles = profiles && typeof profiles === 'object' ? profiles : {};
+}
+installProfileCard(md, {
+  profiles: () => _profiles,
+  locale: () => _currentLocale,
+  resolveUrl: (url: string) => md.normalizeLink(url),
+  parseYaml: (source: string) => YAML.parse(source),
+});
 
 /**
  * GitHub-style alerts: `> [!NOTE]` / TIP / IMPORTANT / WARNING / CAUTION as the

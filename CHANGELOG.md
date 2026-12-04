@@ -208,6 +208,19 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
 - **App update and sync feedback** — the version group reports the running
   version and upstream releases, dev-build requests print in the CLI and show an
   in-app notification, and git add/commit/push log every step.
+- **`:::profile` Markdown card** — a readable authoring syntax for the profile
+  card, bound to `data/profile.yml` instead of duplicated HTML:
+
+  ```md
+  :::profile site
+  :::
+  ```
+
+  The inline YAML body is optional and only overrides the fields it mentions
+  (`name`, `role`, `bio`, `avatar`, `loc`, `links`); name/bio/links/avatar are
+  inherited from the referenced profile, localized through its `i18n` map.
+  Rendered by both the SSG and the CMS preview, and the toolbar inserts this
+  container (keys pre-filled, values empty) instead of raw HTML.
 
 ### Changed
 

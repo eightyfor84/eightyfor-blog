@@ -162,6 +162,7 @@ The renderer covers CommonMark plus the extensions below. The demo post *Markdow
 | `text[^1]` + `[^1]: note` | Footnotes |
 | `$x^2$` · `$$ … $$` | Inline / block math (KaTeX) |
 | ` ```mermaid ` | Diagram, rendered before print and export |
+| `:::profile site` … `:::` | Profile card from `data/profile.yml`; an optional YAML body overrides `name` / `role` / `bio` / `avatar` / `loc` / `links` |
 | `<kbd>Ctrl</kbd>` | Inline HTML passes the sanitiser whitelist |
 
 **Images**

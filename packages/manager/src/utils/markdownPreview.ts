@@ -12,7 +12,9 @@ import MarkdownIt from 'markdown-it';
 import markdownItFootnote from 'markdown-it-footnote';
 import { Icons } from './icons';
 import DOMPurify from 'dompurify';
+import YAML from 'yaml';
 import { SANITIZE_CONFIG, isSafeIframeSrc, injectDetailsChevrons, openAllDetails } from '@chronicle/shared/src/utils';
+import { installProfileCard } from '@chronicle/shared/src/profileCard';
 
 // iframe 视频嵌入（网易云/哔哩哔哩/YouTube）——非白名单 src 的 iframe 直接移除
 // （与 template-astro 的 chronicleMarkdown.ts 同逻辑，CMS 预览与 SSG 输出一致）
@@ -80,6 +82,20 @@ md.normalizeLink = (url: string) => {
 };
 
 md.use(markdownItFootnote);
+
+// ── `:::profile` card ───────────────────────────────────
+// Same rule as the SSG renderer; the editor loads data/profile.yml once and
+// pushes it here so the preview can resolve `:::profile site`.
+let _profiles: Record<string, any> = {};
+export function setPreviewProfiles(profiles: Record<string, any> | null | undefined) {
+  _profiles = profiles && typeof profiles === 'object' ? profiles : {};
+}
+installProfileCard(md, {
+  profiles: () => _profiles,
+  locale: () => (typeof document !== 'undefined' ? document.documentElement.lang : ''),
+  resolveUrl: (url) => md.normalizeLink(url),
+  parseYaml: (source) => YAML.parse(source),
+});
 
 /**
  * GitHub-style alerts: `> [!NOTE]` / TIP / IMPORTANT / WARNING / CAUTION as the
