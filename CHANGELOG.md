@@ -6,6 +6,20 @@ this project aims to follow [Semantic Versioning](https://semver.org/).
 Downstream repos: `npm run update` merges `upstream/main` into your branch and keeps `data/` and
 `.chronicle/` untouched, so treat this file as the list of framework changes you receive.
 
+## [Unreleased]
+
+## [4.0.1] — 2026-12-04
+
+### Fixed
+
+- **Spotlight radius** — the slider spans 1–200% of the layer's shorter side,
+  from a small dot to a glow that covers a wide viewport, and the glow stays a
+  circle instead of stretching with the viewport (`cqmin`, with an `ellipse`
+  fallback for browsers without container units).
+- **Spotlight blink** — the toggle is plain "Blink" / 「闪烁」, and the
+  animation is suppressed by `perf=reduced` and `prefers-reduced-motion`, like
+  the Aurora and Next Tale presets.
+
 ## [4.0.0] — 2026-12-03 (Next Tale)
 
 Content model 1. Migrate an existing 3.x data directory with

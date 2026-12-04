@@ -1,6 +1,6 @@
 {
   "name": "chronicle",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Local-first, git-backed Astro blog template with a built-in CMS — Markdown + YAML, no database, no runtime.",
   "keywords": [
     "astro",
@@ -36,7 +36,7 @@
     "yaml": "^2.9.0"
   },
   "scripts": {
-    "init": "npm install",
+    "init": "node scripts/init-site.mjs",
     "dev": "npm run dev:astro",
     "build": "npm run build:astro",
     "release": "node scripts/release.mjs",
@@ -54,7 +54,6 @@
     "translation:hash": "node scripts/translation-hash.mjs",
     "update": "node scripts/update-app.mjs",
     "update:force-latest": "node scripts/update-app.mjs --force-latest",
-    "init": "node scripts/init-site.mjs",
     "entities:json": "node scripts/emit-entities.mjs",
     "dev:cms": "npm run dev --workspace=@chronicle/manager",
     "dev:astro": "npm run dev --workspace=@chronicle/template-astro",
