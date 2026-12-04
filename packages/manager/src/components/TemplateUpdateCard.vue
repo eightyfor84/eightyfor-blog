@@ -12,13 +12,17 @@
         {{ $t('settings.templateUpdate.check') || 'Check for updates' }}
       </button>
 
+      <button v-if="state === 'available'" type="button" class="primary" @click="runUpdate('stable')">
+        {{ $t('settings.templateUpdate.updateTo', { version: latestVersion }) }}
+      </button>
+
       <button v-if="state === 'available'" type="button" class="secondary" @click="snooze">
         {{ $t('settings.templateUpdate.snooze') || "Don't remind me" }}
       </button>
       <button v-else-if="state === 'snoozed'" type="button" class="secondary" @click="resume">
         {{ $t('settings.templateUpdate.resume') || 'Remind me again' }}
       </button>
-      <button type="button" class="danger" @click="confirmDevBuild">
+      <button type="button" class="danger" @click="runUpdate('latest')">
         {{ $t('settings.templateUpdate.devBuildAction') || 'Update to latest dev build' }}
       </button>
     </div>
@@ -53,8 +57,11 @@ import { useNotificationCenter } from '../composables/useNotificationCenter'
 import { APP_VERSION } from '../version'
 
 const UPSTREAM_REPO = 'https://github.com/vanvanhasnophi/chronicle'
-const RELEASES_API = 'https://api.github.com/repos/vanvanhasnophi/chronicle/releases/latest'
-const TAGS_API = 'https://api.github.com/repos/vanvanhasnophi/chronicle/tags'
+const UPSTREAM_API = 'https://api.github.com/repos/vanvanhasnophi/chronicle'
+const RELEASES_API = `${UPSTREAM_API}/releases/latest`
+const TAGS_API = `${UPSTREAM_API}/tags?per_page=100`
+/** Same shape `scripts/update-app.sh` accepts: stable semver tags only. */
+const STABLE_TAG = /^v?\d+\.\d+\.\d+$/
 const SNOOZE_KEY = 'chronicle:update-snooze'
 const CHECKED_KEY = 'chronicle:update-checked-at'
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -112,23 +119,47 @@ function clearStorage(key: string) {
   }
 }
 
+/**
+ * Latest release *tag*, which is what `npm run update` resolves (`git
+ * ls-remote --tags`). GitHub Releases are a separate thing: a tag pushed
+ * without a Release entry is invisible to `/releases/latest`, which made this
+ * card report the previous version right after a tag-only release.
+ */
 async function fetchLatest(): Promise<string> {
   try {
-    const response = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
+    const response = await fetch(TAGS_API, { headers: { Accept: 'application/vnd.github+json' } })
     if (response.ok) {
-      const data = await response.json()
-      if (data?.tag_name) return String(data.tag_name)
+      const tags = await response.json()
+      const versions = (Array.isArray(tags) ? tags : [])
+        .map((tag: { name?: string }) => String(tag?.name || ''))
+        .filter((name: string) => STABLE_TAG.test(name))
+      if (versions.length) {
+        versions.sort((a, b) => (isNewer(a, b) ? -1 : isNewer(b, a) ? 1 : 0))
+        return versions[0]
+      }
     }
   } catch {
-    /* fall through to tags */
+    /* fall through to the releases API */
   }
-  const response = await fetch(TAGS_API, { headers: { Accept: 'application/vnd.github+json' } })
+
+  const response = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  const tags = await response.json()
-  if (!Array.isArray(tags) || tags.length === 0) throw new Error('no tags')
-  const versions = tags.map((tag: { name?: string }) => String(tag?.name || '')).filter(Boolean)
-  versions.sort((a, b) => (isNewer(a, b) ? -1 : 1))
-  return versions[0]
+  const data = await response.json()
+  if (!data?.tag_name) throw new Error('no tag')
+  return String(data.tag_name)
+}
+
+/** Release page when one exists, otherwise the tag's source page. */
+async function versionUrl(tag: string): Promise<string> {
+  try {
+    const response = await fetch(`${UPSTREAM_API}/releases/tags/${encodeURIComponent(tag)}`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+    if (response.ok) return `${UPSTREAM_REPO}/releases/tag/${tag}`
+  } catch {
+    /* fall through to the tag page */
+  }
+  return `${UPSTREAM_REPO}/tree/${tag}`
 }
 
 async function check(manual = false) {
@@ -137,13 +168,13 @@ async function check(manual = false) {
   try {
     const latest = await fetchLatest()
     latestVersion.value = latest.replace(/^v/i, '')
-    releaseUrl.value = `${UPSTREAM_REPO}/releases/tag/${latest}`
     writeStorage(CHECKED_KEY, String(Date.now()))
 
     if (!isNewer(latest, currentVersion)) {
       state.value = 'current'
       return
     }
+    releaseUrl.value = await versionUrl(latest)
     state.value = !manual && readStorage(SNOOZE_KEY) === latestVersion.value ? 'snoozed' : 'available'
   } catch {
     state.value = 'error'
@@ -160,32 +191,47 @@ function resume() {
   state.value = 'available'
 }
 
-async function confirmDevBuild() {
+/**
+ * Run the updater through the dev server. `stable` = `npm run update`
+ * (release tag), `latest` = `npm run update:force-latest` (branch head).
+ */
+async function runUpdate(mode: 'stable' | 'latest') {
+  const isLatest = mode === 'latest'
   // Confirm once, then the run starts on its own: the dev server spawns the
   // update command and this card follows its progress through one persistent
   // notification instead of asking again.
-  const message = `${t('settings.templateUpdate.devBuildTitle') || 'Update to the latest dev build?'}\n\n${t('settings.templateUpdate.devBuildBody') || 'This tracks the branch head instead of the latest release tag.'}`
+  const message = isLatest
+    ? `${t('settings.templateUpdate.devBuildTitle') || 'Update to the latest dev build?'}\n\n${t('settings.templateUpdate.devBuildBody') || 'This tracks the branch head instead of the latest release tag.'}`
+    : `${t('settings.templateUpdate.stableConfirmTitle') || 'Update the app?'}\n\n${t('settings.templateUpdate.stableConfirmBody') || 'This merges the latest release tag and keeps data/ and .chronicle/.'}`
   if (!window.confirm(message)) return
 
   const id = notifications.push({
     kind: 'progress',
     level: 'progress',
     title: t('settings.templateUpdate.devProgressTitle') || 'App update',
-    message: t('settings.templateUpdate.devProgress') || 'Starting the update…',
+    message: isLatest
+      ? (t('settings.templateUpdate.devProgress') || 'Starting the update…')
+      : (t('settings.templateUpdate.stableProgress') || 'Starting the update…'),
     state: 'active',
     progress: 5,
     _key: 'app-update',
   })
 
   try {
-    const started = await fetch('/api/app/update-dev', { method: 'POST' })
+    const started = await fetch('/api/app/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode }),
+    })
     if (!started.ok) throw new Error(String(started.status))
   } catch {
     notifications.update(id, {
       state: 'failed',
       level: 'error',
       progress: 100,
-      message: t('settings.templateUpdate.devFailed') || 'Could not start the update. Run npm run update:force-latest manually.',
+      message: isLatest
+        ? (t('settings.templateUpdate.devFailed') || 'Could not start the update. Run npm run update:force-latest manually.')
+        : (t('settings.templateUpdate.stableFailed') || 'Could not start the update. Run npm run update manually.'),
     })
     return
   }
@@ -211,7 +257,9 @@ async function confirmDevBuild() {
         progress: 100,
         message: ok
           ? (t('settings.templateUpdate.devRestart') || 'Update finished. Restart the CMS dev server to load it.')
-          : (t('settings.templateUpdate.devFailed') || 'The update failed. Check the dev server console.'),
+          : (isLatest
+              ? (t('settings.templateUpdate.devFailed') || 'The update failed. Check the dev server console.')
+              : (t('settings.templateUpdate.stableFailed') || 'The update failed. Check the dev server console.')),
       })
     } catch {
       window.setTimeout(tick, 1500)

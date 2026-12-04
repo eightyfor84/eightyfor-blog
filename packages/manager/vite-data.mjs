@@ -23,6 +23,44 @@ const updateRun = {
   startedAt: 0,
   output: [],
 }
+
+/**
+ * Start one update run. Shared by the stable (`npm run update`) and dev-build
+ * (`npm run update:force-latest`) routes so both go through the same pipeline.
+ */
+function startUpdateRun(command) {
+  if (updateRun.running) return { started: false, ...updateRun }
+  Object.assign(updateRun, { running: true, progress: 5, stage: 'starting', exitCode: null, startedAt: Date.now(), output: [] })
+  console.log('[update] starting:', command)
+  try {
+    const child = spawn(command, { cwd: repoRoot, shell: true, env: process.env })
+    const push = (line) => {
+      const text = String(line).trim()
+      if (!text) return
+      updateRun.output.push(text)
+      if (updateRun.output.length > 200) updateRun.output.shift()
+      updateRun.stage = text.slice(0, 160)
+      updateRun.progress = Math.min(90, updateRun.progress + 6)
+      console.log('[update]', text)
+    }
+    child.stdout?.on('data', (chunk) => String(chunk).split(/\r?\n/).forEach(push))
+    child.stderr?.on('data', (chunk) => String(chunk).split(/\r?\n/).forEach(push))
+    child.on('exit', (code) => {
+      updateRun.running = false
+      updateRun.exitCode = code
+      updateRun.progress = 100
+      updateRun.stage = code === 0 ? 'done' : 'failed'
+      console.log('[update] finished with code', code)
+    })
+    return { started: true }
+  } catch (error) {
+    updateRun.running = false
+    updateRun.exitCode = -1
+    updateRun.stage = String(error?.message || error)
+    console.error('[update] failed to start:', updateRun.stage)
+    return { started: false, error: updateRun.stage }
+  }
+}
 const dataDir = process.env.CHRONICLE_DATA_DIR
   ? resolve(process.env.CHRONICLE_DATA_DIR)
   : join(repoRoot, 'data')
@@ -564,41 +602,20 @@ export default function chronicleData() {
           // Start preview server (does NOT rebuild). Fails if port in use.
           // ── POST /api/app/update-dev ─────────────────────
 // The CMS card cannot run npm from the browser. It asks the dev server to
-// print the instruction here instead, so the terminal that runs `dev:cms`
-// shows exactly what the click meant.
+// spawn the same updater the CLI uses, so the card and `npm run update` share
+// one pipeline (`--force-latest` only for the dev-build button).
 if (method === 'POST' && urlPath === '/api/app/update-dev') {
-  if (updateRun.running) return ok(res, { started: false, ...updateRun })
-  const command = process.env.CHRONICLE_UPDATE_CMD || 'node scripts/update-app.mjs --force-latest'
-  Object.assign(updateRun, { running: true, progress: 5, stage: 'starting', exitCode: null, startedAt: Date.now(), output: [] })
-  console.log('[update] starting:', command)
-  try {
-    const child = spawn(command, { cwd: repoRoot, shell: true, env: process.env })
-    const push = (line) => {
-      const text = String(line).trim()
-      if (!text) return
-      updateRun.output.push(text)
-      if (updateRun.output.length > 200) updateRun.output.shift()
-      updateRun.stage = text.slice(0, 160)
-      updateRun.progress = Math.min(90, updateRun.progress + 6)
-      console.log('[update]', text)
-    }
-    child.stdout?.on('data', (chunk) => String(chunk).split(/\r?\n/).forEach(push))
-    child.stderr?.on('data', (chunk) => String(chunk).split(/\r?\n/).forEach(push))
-    child.on('exit', (code) => {
-      updateRun.running = false
-      updateRun.exitCode = code
-      updateRun.progress = 100
-      updateRun.stage = code === 0 ? 'done' : 'failed'
-      console.log('[update] finished with code', code)
-    })
-    return ok(res, { started: true })
-  } catch (error) {
-    updateRun.running = false
-    updateRun.exitCode = -1
-    updateRun.stage = String(error?.message || error)
-    console.error('[update] failed to start:', updateRun.stage)
-    return json(res, { started: false, error: updateRun.stage }, 500)
-  }
+  const result = startUpdateRun(process.env.CHRONICLE_UPDATE_CMD || 'node scripts/update-app.mjs --force-latest')
+  return result.error ? json(res, result, 500) : ok(res, result)
+}
+
+if (method === 'POST' && urlPath === '/api/app/update') {
+  const body = await readBody(req)
+  const mode = body?.mode === 'latest' ? 'latest' : 'stable'
+  const command = process.env.CHRONICLE_UPDATE_CMD
+    || (mode === 'latest' ? 'node scripts/update-app.mjs --force-latest' : 'node scripts/update-app.mjs')
+  const result = startUpdateRun(command)
+  return result.error ? json(res, result, 500) : ok(res, result)
 }
 
 if (method === 'GET' && urlPath === '/api/app/update-status') {

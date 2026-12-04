@@ -204,6 +204,11 @@
       "checking": "检查中…",
       "upToDate": "已是最新版本",
       "available": "发现新版本 v{version}",
+      "updateTo": "更新到 v{version}",
+      "stableProgress": "正在启动正式版更新…",
+      "stableConfirmTitle": "更新 Chronicle？",
+      "stableConfirmBody": "将执行 npm run update：合并最新发布 tag 到当前分支，并保留 data/ 与 .chronicle/。",
+      "stableFailed": "无法启动更新，请手动执行 npm run update。",
       "snooze": "不再提醒",
       "snoozed": "已暂停提醒",
       "error": "无法获取版本信息，请稍后再试"

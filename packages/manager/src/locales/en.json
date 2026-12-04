@@ -198,6 +198,11 @@
       "checking": "Checking…",
       "upToDate": "You are up to date",
       "available": "Version {version} is available",
+      "updateTo": "Update to v{version}",
+      "stableProgress": "Starting the release update…",
+      "stableConfirmTitle": "Update Chronicle?",
+      "stableConfirmBody": "This runs npm run update: the latest release tag is merged into your branch, and data/ and .chronicle/ are kept.",
+      "stableFailed": "Could not start the update. Run npm run update manually.",
       "snooze": "Don't remind me",
       "snoozed": "Reminders paused",
       "error": "Could not fetch the latest version"
