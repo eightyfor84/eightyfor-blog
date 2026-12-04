@@ -6,7 +6,7 @@ this project aims to follow [Semantic Versioning](https://semver.org/).
 Downstream repos: `npm run update` merges `upstream/main` into your branch and keeps `data/` and
 `.chronicle/` untouched, so treat this file as the list of framework changes you receive.
 
-## [4.0.0] — 2026-12-01 (Next Tale)
+## [4.0.0] — 2026-12-03 (Next Tale)
 
 Content model 1. Migrate an existing 3.x data directory with
 `npm run migrate:v4` (dry run by default with `--dry-run`; a real run backs the
@@ -258,6 +258,23 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   collection) instead of the old single-object extension.
 - Capability-gated plugin pages, slots and critical CSS disappear cleanly when
   the providing plugin is disabled (2×2 isolation matrix in `verify:isolation`).
+- **CMS Pages list** — folder-shaped pages (`data/pages/<id>/index.md`) were
+  invisible in the browser dev server because the directory listing returned
+  files only; the Pages manager, the footer page picker and the Electron bridge
+  now share a typed listing that keeps directories.
+- **HTML static pages** — saving one kept only the body and dropped
+  `title`/`visibility`, so a non-about page lost its route; the page
+  frontmatter is preserved, and an empty editor body can no longer overwrite
+  existing content.
+- **Windows builds** — swapping the staging directory into `dist/` retries
+  briefly on `EPERM` (antivirus or an open handle holding the deleted output)
+  instead of failing a build after every page was generated.
+- **`npm run update`** — a failed `ls-remote` looked like "no release tag" and
+  silently fell back to the branch head. The updater now probes connectivity
+  first (direct, then HTTP, then SOCKS5, with a short timeout), aborts without
+  touching anything when none answers, refuses to fall back without
+  `--force-latest`, resolves that branch from the real ref list, retries a
+  fetch that resets after the probe, and gains a read-only `--check` mode.
 
 ## [3.1.1] — 2026-11-20
 

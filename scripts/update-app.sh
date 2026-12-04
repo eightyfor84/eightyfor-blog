@@ -19,9 +19,11 @@ set -euo pipefail
 # Default target is the latest *release tag*: `main` may be ahead of the last
 # release. Pass --force-latest to track the branch head instead (dev builds).
 FORCE_LATEST=""
+CHECK_ONLY=""
 for arg in "$@"; do
   case "$arg" in
     --force-latest|--latest) FORCE_LATEST=1 ;;
+    --check|--ping) CHECK_ONLY=1 ;;
   esac
 done
 
@@ -72,7 +74,7 @@ EXCLUDE_PATHS=()
 for d in "${PROTECTED_DIRS[@]}"; do
   EXCLUDE_PATHS+=(":!$d")
 done
-if ! git diff-index --quiet HEAD -- . "${EXCLUDE_PATHS[@]}" 2>/dev/null; then
+if [ -z "$CHECK_ONLY" ] && ! git diff-index --quiet HEAD -- . "${EXCLUDE_PATHS[@]}" 2>/dev/null; then
   warn "You have uncommitted changes outside data/ and .chronicle/."
   if [ ! -t 0 ]; then
     err "Refusing to continue non-interactively. Commit or stash these files, or run the command in a terminal."
@@ -90,6 +92,104 @@ say ""
   say "-> Upstream: $UPSTREAM_URL"
   say "   mode: release tag by default (--force-latest tracks the branch head)"
 
+# ── Proxy + connectivity ─────────────────────────────────────────────────
+# Git does not read the Windows system proxy on its own, so a machine that
+# browses through 127.0.0.1:7890 still fails every fetch. Resolve a proxy from
+# env → git config → registry, apply it to every network command, and fail
+# fast with a readable message instead of falling through to the branch head.
+detect_proxy() {
+  local candidate="${HTTPS_PROXY:-${https_proxy:-${HTTP_PROXY:-${http_proxy:-}}}}"
+  if [ -z "$candidate" ]; then candidate=$(git config --get http.proxy 2>/dev/null || true); fi
+  if [ -z "$candidate" ]; then candidate=$(git config --get https.proxy 2>/dev/null || true); fi
+  if [ -z "$candidate" ] && command -v reg >/dev/null 2>&1; then
+    local raw
+    raw=$(reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer 2>/dev/null \
+      | sed -n 's/.*ProxyServer[[:space:]]*REG_SZ[[:space:]]*//p' | tr -d '\r' | head -1 || true)
+    if [ -n "$raw" ]; then
+      case "$raw" in
+        *http=*) raw=$(printf '%s' "$raw" | tr ';' '\n' | sed -n 's/^https*=//p' | head -1) ;;
+      esac
+      if [ -n "$raw" ]; then candidate="http://$raw"; fi
+    fi
+  fi
+  printf '%s' "$candidate"
+}
+
+PROXY_URL=$(detect_proxy)
+# A bare `host:port` is usually an HTTP proxy, but some setups (Clash on 7891,
+# for example) expose SOCKS5 on that port. Retry through SOCKS5 when the HTTP
+# attempt is refused instead of declaring the network dead.
+PROXY_SOCKS=""
+case "$PROXY_URL" in
+  http://*|https://*) PROXY_SOCKS="socks5h://${PROXY_URL#*://}" ;;
+esac
+
+GIT_TIMEOUT=(-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20)
+git_direct() { GIT_TERMINAL_PROMPT=0 git "${GIT_TIMEOUT[@]}" -c http.proxy= -c https.proxy= "$@"; }
+git_proxy()  { local p="$1"; shift; GIT_TERMINAL_PROMPT=0 git "${GIT_TIMEOUT[@]}" -c "http.proxy=$p" -c "https.proxy=$p" "$@"; }
+
+say "-> Checking connectivity..."
+
+# One request doubles as the preflight and as the source of tags/branches.
+# Direct first: a stale http.proxy in the repo/global config must not break an
+# update that the network would otherwise allow.
+REMOTE_REFS=""
+CONN_MODE="direct"
+if REMOTE_REFS=$(git_direct ls-remote --refs "$UPSTREAM_URL" 2>&1); then
+  say "   direct connection"
+elif [ -n "$PROXY_URL" ] && REMOTE_REFS=$(git_proxy "$PROXY_URL" ls-remote --refs "$UPSTREAM_URL" 2>&1); then
+  CONN_MODE="proxy"
+  say "   via proxy $PROXY_URL"
+elif [ -n "$PROXY_SOCKS" ] && REMOTE_REFS=$(git_proxy "$PROXY_SOCKS" ls-remote --refs "$UPSTREAM_URL" 2>&1); then
+  CONN_MODE="socks"
+  say "   via SOCKS5 proxy $PROXY_SOCKS (HTTP proxy on that port did not answer)"
+else
+  err "Cannot reach $UPSTREAM_URL"
+  err "   tried: direct${PROXY_URL:+, http proxy $PROXY_URL}${PROXY_SOCKS:+, socks5 proxy $PROXY_SOCKS}"
+  printf '%s\n' "$REMOTE_REFS" | tail -4 | sed 's/^/   /'
+  if [ -z "$PROXY_URL" ]; then
+    err "No proxy configured. Set HTTPS_PROXY, or run: git config http.proxy http://127.0.0.1:7890"
+  fi
+  err "Aborting: nothing was changed."
+  exit 1
+fi
+
+case "$CONN_MODE" in
+  proxy) net() { git_proxy "$PROXY_URL" "$@"; } ;;
+  socks) net() { git_proxy "$PROXY_SOCKS" "$@"; } ;;
+  *)     net() { git_direct "$@"; } ;;
+esac
+
+# A link that passed the probe can still reset during the real fetch, so retry
+# a couple of times; NET_LOG keeps the last error for the failure message.
+NET_LOG=""
+net_retry() {
+  local attempts="$1"; shift
+  local attempt=1
+  while [ "$attempt" -le "$attempts" ]; do
+    if NET_LOG=$("$@" 2>&1); then return 0; fi
+    if [ "$attempt" -lt "$attempts" ]; then
+      warn "network attempt $attempt/$attempts failed; retrying..."
+      sleep 2
+    fi
+    attempt=$((attempt + 1))
+  done
+  return 1
+}
+success "Upstream reachable"
+
+# --check / --ping: report what an update would pick, then stop. Read-only.
+if [ -n "$CHECK_ONLY" ]; then
+  say "-> Release tags (newest last):"
+  printf '%s\n' "$REMOTE_REFS" | awk '{print $2}' | sed 's#^refs/tags/##' \
+    | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -8 | sed 's/^/   /' || true
+  say "-> Branches:"
+  printf '%s\n' "$REMOTE_REFS" | awk '{print $2}' | sed -n 's#^refs/heads/##p' \
+    | grep -E '^(main|master)$' | sed 's/^/   /' || true
+  say "-> Check only: nothing was fetched or changed."
+  exit 0
+fi
+
 # Fetch into FETCH_HEAD. No remote is created, so this works for a repo that
 # was generated from a template and only has `origin` pointing at itself.
 UPSTREAM_BRANCH=""
@@ -97,43 +197,48 @@ UPSTREAM_REF="FETCH_HEAD"
 UPSTREAM_LABEL=""
 
 if [ -z "$FORCE_LATEST" ]; then
-  say "-> Resolving the latest release tag from $UPSTREAM_URL..."
-
-  LATEST_TAG=$(git ls-remote --tags --refs "$UPSTREAM_URL" 2>/dev/null \
+  LATEST_TAG=$(printf '%s\n' "$REMOTE_REFS" \
     | awk '{print $2}' \
     | sed 's#^refs/tags/##' \
     | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
     | sort -V \
-    | tail -1)
-  if [ -n "$LATEST_TAG" ]; then
-    say "-> Latest release tag: $LATEST_TAG"
-    say "-> Fetching refs/tags/$LATEST_TAG..."
+    | tail -1 || true)
 
-    if git fetch --no-tags "$UPSTREAM_URL" "refs/tags/$LATEST_TAG" >/dev/null 2>&1; then
-      UPSTREAM_LABEL="tag $LATEST_TAG"
-      success "Fetched upstream $UPSTREAM_LABEL"
-    else
-      LATEST_TAG=""
+  if [ -z "$LATEST_TAG" ]; then
+    err "No release tag found at $UPSTREAM_URL."
+    AVAILABLE=$(printf '%s\n' "$REMOTE_REFS" | awk '{print $2}' | sed 's#^refs/tags/##' | grep -E '^v' | sort -V | tail -5 || true)
+    if [ -n "$AVAILABLE" ]; then
+      say "   tags present: $(printf '%s' "$AVAILABLE" | tr '\n' ' ')"
     fi
-  fi
-fi
-
-if [ -z "$UPSTREAM_LABEL" ]; then
-  if [ -n "$FORCE_LATEST" ]; then
-    say "-> --force-latest: tracking the branch head instead of a release tag"
-  else
-    warn "No release tag found; falling back to the branch head"
+    err "Refusing to fall back to the branch head. Use --force-latest to track it deliberately."
+    exit 1
   fi
 
+  say "-> Latest release tag: $LATEST_TAG"
+  say "-> Fetching refs/tags/$LATEST_TAG..."
+  if ! net_retry 3 net fetch --no-tags "$UPSTREAM_URL" "refs/tags/$LATEST_TAG"; then
+    err "Fetching tag $LATEST_TAG failed:"
+    printf '%s\n' "$NET_LOG" | tail -4 | sed 's/^/   /'
+    exit 1
+  fi
+  UPSTREAM_LABEL="tag $LATEST_TAG"
+  success "Fetched upstream $UPSTREAM_LABEL"
+else
+  say "-> --force-latest: tracking the branch head instead of a release tag"
   for candidate in main master; do
-    if git fetch --no-tags "$UPSTREAM_URL" "$candidate" >/dev/null 2>&1; then
+    if printf '%s\n' "$REMOTE_REFS" | grep -qE "refs/heads/$candidate[[:space:]]*$"; then
       UPSTREAM_BRANCH="$candidate"
       break
     fi
   done
   if [ -z "$UPSTREAM_BRANCH" ]; then
-    err "Could not fetch a release tag, main or master from $UPSTREAM_URL"
-    err "Check the network and the upstream URL."
+    err "Upstream has no main or master branch."
+    exit 1
+  fi
+  say "-> Fetching $UPSTREAM_BRANCH..."
+  if ! net_retry 3 net fetch --no-tags "$UPSTREAM_URL" "refs/heads/$UPSTREAM_BRANCH"; then
+    err "Fetching $UPSTREAM_BRANCH failed:"
+    printf '%s\n' "$NET_LOG" | tail -4 | sed 's/^/   /'
     exit 1
   fi
   UPSTREAM_LABEL="branch $UPSTREAM_BRANCH (latest code)"

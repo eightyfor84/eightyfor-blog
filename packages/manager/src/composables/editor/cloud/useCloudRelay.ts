@@ -182,26 +182,44 @@ export async function fetchPage(id: string): Promise<{ id: string; content: stri
   } catch { return null }
 }
 
-/** Save only the body; page frontmatter (title/type/visibility) is preserved. */
+/**
+ * Save only the body; page frontmatter (title/type/visibility) is preserved.
+ *
+ * HTML pages keep their frontmatter too: writing the body alone made a saved
+ * static page lose its title and fall back to `visibility: hidden`, which
+ * removed its route.
+ */
 export async function savePage(id: string, content: string): Promise<boolean> {
+  const file = await resolvePageFile(id)
+  if (!file) return false
   try {
-    const file = await resolvePageFile(id)
-    if (!file) return false
     const existing = (await readText(file.path)) || ''
+    const existingMatch = existing.match(PAGE_FRONTMATTER_RE)
+    const existingBody = (existingMatch ? existing.slice(existingMatch[0].length) : existing).replace(/^\r?\n+/, '')
+
     const incoming = String(content || '')
     const incomingMatch = incoming.match(PAGE_FRONTMATTER_RE)
     const body = (incomingMatch ? incoming.slice(incomingMatch[0].length) : incoming).replace(/^\r?\n+/, '')
 
-    if (file.type === 'html') return await writeText(file.path, body)
+    // Guard against a save firing before the editor has loaded its content.
+    if (!body.trim() && existingBody.trim()) {
+      throw new Error('Refusing to save an empty page body over existing content.')
+    }
 
-    const existingMatch = existing.match(PAGE_FRONTMATTER_RE)
     let meta: Record<string, any> = {}
     try {
       meta = existingMatch ? (YAML.parse(existingMatch[1]) || {}) : {}
     } catch { meta = {} }
+    if (!existingMatch && Object.keys(meta).length === 0) {
+      // Plain hand-written HTML page: keep it exactly as it is.
+      return await writeText(file.path, body)
+    }
     const frontmatter = YAML.stringify(meta, { lineWidth: -1 }).trimEnd()
     return await writeText(file.path, `---\n${frontmatter}\n---\n\n${body}`)
-  } catch { return false }
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('Refusing')) throw e
+    return false
+  }
 }
 
 function dk(id: string) { return `chronicle_draft_${id}` }

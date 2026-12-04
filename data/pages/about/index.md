@@ -1,9 +1,7 @@
 ---
-title: About
-date: 2026-06-13
+title: 关于
 type: article
 visibility: visible
+lang: zh-CN
 ---
 
-
-完蛋了，copilot把我开盒了

@@ -446,6 +446,21 @@ ipcMain.handle('fs:readDir', async (_event, relativePath) => {
   }
 })
 
+// Same listing, but keeps the file/directory distinction. Pages live in a
+// directory (`data/pages/<id>/index.md`), so a files-only listing hides them.
+ipcMain.handle('fs:readDirEntries', async (_event, relativePath) => {
+  try {
+    const absPath = resolveRepoPath(relativePath)
+    if (!fs.existsSync(absPath)) return []
+    return fs.readdirSync(absPath, { withFileTypes: true })
+      .filter(e => !e.name.startsWith('.'))
+      .map(e => ({ name: e.name, type: e.isDirectory() ? 'dir' : 'file' }))
+  } catch (e) {
+    console.error('[fs:readDirEntries]', e.message)
+    return []
+  }
+})
+
 ipcMain.handle('fs:exists', async (_event, relativePath) => {
   try {
     const absPath = resolveRepoPath(relativePath)

@@ -103,7 +103,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import YAML from 'yaml'
-import { readDir, readText } from '../data/dataAccess'
+import { readDirEntries, readText } from '../data/dataAccess'
 import CardListEditor from '../components/ui/CardListEditor.vue'
 import ModalShell from '../components/modals/ModalShell.vue'
 import PostIdPicker from '../components/PostIdPicker.vue'
@@ -256,14 +256,17 @@ function parsePage(raw: string) {
 
 async function loadOptions() {
   try {
-    const names = (await readDir('data/pages')) || []
+    // Folder-shaped pages are directories; a files-only listing would skip them.
+    const entries = (await readDirEntries('data/pages')) || []
     const found: Option[] = []
-    for (const name of names) {
+    for (const entry of entries) {
+      const name = entry.name
       if (!name || name.startsWith('.') || name.startsWith('_')) continue
+      const isDir = entry.type === 'dir'
       const id = name.replace(/\.(?:md|html)$/, '')
-      let filePath = name.endsWith('.md') || name.endsWith('.html') ? `data/pages/${name}` : `data/pages/${name}/index.md`
+      let filePath = isDir ? `data/pages/${name}/index.md` : `data/pages/${name}`
       let raw = await readText(filePath)
-      if ((raw === null || raw === undefined) && !name.endsWith('.md') && !name.endsWith('.html')) {
+      if ((raw === null || raw === undefined) && isDir) {
         filePath = `data/pages/${name}/index.html`
         raw = await readText(filePath)
       }
