@@ -79,6 +79,9 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
 - **Sticky footer** — the class is applied on `astro:after-swap` and the
   measurement happens before the class toggle, removing a ~0.05 CLS on soft
   navigation and the forced reflow it caused.
+- **Stuck footer stacking** — `.site-footer` now carries `z-index: 1`, so the
+  footer paints above the article once `.is-stuck` pins it to the bottom of a
+  short page instead of being covered by the content above it.
 
 ## [4.0.1] — 2026-12-04
 
