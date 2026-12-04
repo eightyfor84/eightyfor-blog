@@ -22,7 +22,7 @@ export interface BackgroundLayer {
   /** HTML layer kind. Determines which inspector fields apply. */
   htmlType?: BackgroundHtmlType
   /** Preset-specific parameters (colors, angle, intensity, speed, …). */
-  params?: Record<string, string | number>
+  params?: Record<string, string | number | boolean>
   /** Enable the built-in scan highlight for scan-capable textures. */
   scan?: boolean
   /** @deprecated use params.color1 */
@@ -42,9 +42,9 @@ export interface BackgroundLayer {
 
 export interface BackgroundPresetParam {
   key: string
-  type: 'color' | 'range'
+  type: 'color' | 'range' | 'toggle'
   label: { en: string; 'zh-CN': string }
-  default: string | number
+  default: string | number | boolean
   min?: number
   max?: number
   step?: number
@@ -77,6 +77,9 @@ export const HTML_PRESETS: BackgroundPreset[] = [
       { key: 'y', type: 'range', label: { en: 'Y', 'zh-CN': '垂直位置' }, default: 35, min: 0, max: 100, step: 1, unit: '%' },
       { key: 'radius', type: 'range', label: { en: 'Radius', 'zh-CN': '发光半径' }, default: 45, min: 5, max: 100, step: 1, unit: '%' },
       { key: 'intensity', type: 'range', label: { en: 'Intensity', 'zh-CN': '亮度' }, default: 80, min: 10, max: 100, step: 5, unit: '%' },
+      { key: 'animated', type: 'toggle', label: { en: 'Blink (smooth)', 'zh-CN': '闪烁（回弹平滑）' }, default: false },
+      { key: 'amplitude', type: 'range', label: { en: 'Blink depth', 'zh-CN': '闪烁幅度' }, default: 20, min: 0, max: 100, step: 5, unit: '%' },
+      { key: 'speed', type: 'range', label: { en: 'Blink speed', 'zh-CN': '闪烁速度' }, default: 1, min: 0.25, max: 4, step: 0.25, unit: '×' },
     ],
   },
   {
@@ -133,12 +136,12 @@ export const HTML_TYPES: { id: BackgroundHtmlType; label: { en: string; 'zh-CN':
 ]
 
 /** Resolve a preset's parameter defaults, then apply saved overrides. */
-export function resolvePresetParams(presetId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number> {
+export function resolvePresetParams(presetId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number | boolean> {
   const preset = HTML_PRESETS.find(item => item.id === (presetId || 'none'))
   return resolveParams(preset?.params || [], params)
 }
 
-export function resolveTextureParams(textureId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number> {
+export function resolveTextureParams(textureId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number | boolean> {
   const texture = HTML_TEXTURES.find(item => item.id === (textureId || 'none'))
   return resolveParams(texture?.params || [], params)
 }
@@ -215,11 +218,11 @@ export function textureMaskSize(textureId: string | undefined, density?: number)
   return `${size}px ${size}px`
 }
 
-function resolveParams(definitions: BackgroundPresetParam[], params: Record<string, unknown>): Record<string, string | number> {
-  const resolved: Record<string, string | number> = {}
+function resolveParams(definitions: BackgroundPresetParam[], params: Record<string, unknown>): Record<string, string | number | boolean> {
+  const resolved: Record<string, string | number | boolean> = {}
   for (const param of definitions) resolved[param.key] = param.default
   for (const [key, value] of Object.entries(params)) {
-    if (typeof value === 'string' || typeof value === 'number') resolved[key] = value
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') resolved[key] = value
   }
   return resolved
 }
@@ -310,7 +313,7 @@ export function normalizeBackgroundLayers(input: unknown): BackgroundLayer[] {
       ...(typeof layer.color === 'string' ? { color: layer.color } : {}),
       ...(typeof layer.color2 === 'string' ? { color2: layer.color2 } : {}),
       ...(layer.params && typeof layer.params === 'object' && !Array.isArray(layer.params)
-        ? { params: Object.fromEntries(Object.entries(layer.params).filter(([, v]) => typeof v === 'string' || typeof v === 'number')) as Record<string, string | number> }
+        ? { params: Object.fromEntries(Object.entries(layer.params).filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) as Record<string, string | number | boolean> }
         : {}),
       ...(typeof layer.opacity === 'number' ? { opacity: layer.opacity } : {}),
       ...(typeof layer.scan === 'boolean' ? { scan: layer.scan } : {}),

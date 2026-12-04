@@ -890,11 +890,19 @@ html[data-featured-alt="true"] {
 #chr-bg-layer .bg-preset-spotlight{ background:none; }
 #chr-bg-layer .bg-preset-spotlight::before{
   content:''; position:absolute; inset:0; pointer-events:none;
+  /* `ellipse <pct> <pct>` — `circle <pct>` is invalid CSS and made the whole
+     gradient declaration drop, so the spotlight never painted. */
   background: radial-gradient(
-    circle var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    ellipse var(--bg-spot-radius, 45%) var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
     color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
     transparent 70%
   );
-  animation: chr-spot-breathe 9s ease-in-out infinite alternate;
 }
-@keyframes chr-spot-breathe{ from{ opacity:.8 } to{ opacity:1 } }
+/* Static by default; the blink is opt-in and eases back and forth. */
+#chr-bg-layer .bg-preset-spotlight.is-animated::before{
+  animation: chr-spot-blink var(--bg-spot-duration, 4s) ease-in-out infinite alternate;
+}
+@keyframes chr-spot-blink{
+  from{ opacity:1 }
+  to{ opacity: calc(1 - var(--bg-spot-amp, .2)) }
+}

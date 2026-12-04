@@ -97,7 +97,10 @@
             </div>
             <div class="studio-field">
               <label>{{ t('backgroundEditor.opacity') }} <span>{{ selectedLayer.opacity ?? 100 }}%</span></label>
-              <input v-model.number="selectedLayer.opacity" type="range" min="0" max="100" step="1" />
+              <!-- `:value` rather than v-model: the stored layer may omit
+                   opacity, and an undefined range value renders at the middle
+                   of the track while the label says 100%. -->
+              <input :value="selectedLayer.opacity ?? 100" type="range" min="0" max="100" step="1" @input="selectedLayer.opacity = Number(($event.target as HTMLInputElement).value)" />
             </div>
 
             <template v-if="selectedLayer.type === 'image' || selectedLayer.type === 'video'">
@@ -114,11 +117,11 @@
               <template v-if="selectedLayer.mode === 'custom'">
                 <div class="studio-field">
                   <label>{{ t('backgroundEditor.posX') }} <span>{{ selectedLayer.posX ?? 50 }}%</span></label>
-                  <input v-model.number="selectedLayer.posX" type="range" min="0" max="100" step="1" />
+                  <input :value="selectedLayer.posX ?? 50" type="range" min="0" max="100" step="1" @input="selectedLayer.posX = Number(($event.target as HTMLInputElement).value)" />
                 </div>
                 <div class="studio-field">
                   <label>{{ t('backgroundEditor.posY') }} <span>{{ selectedLayer.posY ?? 50 }}%</span></label>
-                  <input v-model.number="selectedLayer.posY" type="range" min="0" max="100" step="1" />
+                  <input :value="selectedLayer.posY ?? 50" type="range" min="0" max="100" step="1" @input="selectedLayer.posY = Number(($event.target as HTMLInputElement).value)" />
                 </div>
               </template>
               <div
@@ -126,7 +129,7 @@
                 class="studio-field"
               >
                 <label>{{ t('backgroundEditor.fitSize') }} <span>{{ selectedLayer.size ?? 100 }}%</span></label>
-                <input v-model.number="selectedLayer.size" type="range" min="10" max="200" step="1" />
+                <input :value="selectedLayer.size ?? 100" type="range" min="10" max="200" step="1" @input="selectedLayer.size = Number(($event.target as HTMLInputElement).value)" />
               </div>
             </template>
 
@@ -236,12 +239,16 @@
                   </select>
                 </div>
                 <div v-for="param in presetParams(selectedLayer)" :key="param.key" class="studio-field">
-                  <label>{{ localeLabel(param.label) }} <span v-if="param.type === 'range'">{{ paramValue(selectedLayer, param) }}{{ param.unit || '' }}</span></label>
+                  <label v-if="param.type !== 'toggle'">{{ localeLabel(param.label) }} <span v-if="param.type === 'range'">{{ paramValue(selectedLayer, param) }}{{ param.unit || '' }}</span></label>
                   <div v-if="param.type === 'color'" class="studio-color-row">
                     <input type="color" :value="colorHex(paramValue(selectedLayer, param))" @input="setLayerColor(selectedLayer, param.key, $event)" />
                     <input class="studio-color-value" type="text" :value="String(paramValue(selectedLayer, param) || '')" :placeholder="t('backgroundEditor.transparent')" spellcheck="false" @change="setLayerColorText(selectedLayer, param.key, $event)" />
                     <button type="button" class="studio-color-clear" :title="t('backgroundEditor.clearColor')" @click="setParam(selectedLayer, param.key, '')"><span class="icon-svg" v-html="Icons.close" /></button>
                   </div>
+                  <label v-else-if="param.type === 'toggle'" class="studio-check">
+                    <input type="checkbox" :checked="isToggleOn(paramValue(selectedLayer, param))" @change="setParam(selectedLayer, param.key, ($event.target as HTMLInputElement).checked)" />
+                    {{ localeLabel(param.label) }}
+                  </label>
                   <input v-else type="range" :min="param.min" :max="param.max" :step="param.step" :value="paramValue(selectedLayer, param)" @input="setParam(selectedLayer, param.key, Number(($event.target as HTMLInputElement).value))" />
                 </div>
               </template>
@@ -273,7 +280,7 @@
               <summary>{{ t('backgroundEditor.effects') }}</summary>
               <div class="studio-field">
                 <label>{{ t('backgroundEditor.blur') }} <span>{{ meta.blur || 0 }}px</span></label>
-                <input v-model.number="meta.blur" type="range" min="0" max="60" step="1" />
+                <input :value="Number(meta.blur || 0)" type="range" min="0" max="60" step="1" @input="meta.blur = Number(($event.target as HTMLInputElement).value)" />
               </div>
             </details>
           </template>
@@ -587,7 +594,10 @@ function videoFitStyle(layer: StudioLayer): Record<string, string> {
 
 function htmlClasses(layer: StudioLayer): string[] {
   const type = layer.htmlType || 'fx'
-  if (type === 'fx') return [`bg-preset-${layer.preset || 'none'}`]
+  if (type === 'fx') {
+    const animated = resolvePresetParams(layer.preset, layer.params || {}).animated === true
+    return [`bg-preset-${layer.preset || 'none'}`, ...(animated ? ['is-animated'] : [])]
+  }
   if (type === 'texture') return [`bg-texture-${layer.texture || 'none'}`]
   if (type === 'overlay') return ['bg-html-overlay']
   return ['bg-html-custom']
@@ -626,6 +636,8 @@ function htmlStyle(layer: StudioLayer) {  const resolved = resolvePresetParams(l
     '--bg-spot-color': String(resolved.color ?? resolved.color1 ?? 'transparent'),
     '--bg-spot-radius': `${Number(resolved.radius ?? 45)}%`,
     '--bg-spot-intensity': `${Number(resolved.intensity ?? 80)}%`,
+    '--bg-spot-amp': String(Math.max(0, Math.min(1, Number(resolved.amplitude ?? 20) / 100))),
+    '--bg-spot-duration': `${4 / Math.max(0.25, Number(resolved.speed ?? 1))}s`,
     '--bg-scan-width': `${scanWidth}%`,
     '--bg-scan-half': `${scanWidth / 2}%`,
     '--bg-scan-color': String(layer.params?.scanColor || 'rgba(255,255,255,0.85)'),
@@ -648,7 +660,7 @@ function textureSupportsScan(layer: StudioLayer): boolean {
   return HTML_TEXTURES.find(item => item.id === (layer.texture || 'none'))?.supportsScan === true
 }
 
-function paramValue(layer: StudioLayer, param: { key: string; default: string | number }): string | number {
+function paramValue(layer: StudioLayer, param: { key: string; default: string | number | boolean }): string | number | boolean {
   if (layer.params && layer.params[param.key] !== undefined) return layer.params[param.key]
   if (param.key === 'color1' && layer.color) return layer.color
   if (param.key === 'color2' && layer.color2) return layer.color2
@@ -656,7 +668,11 @@ function paramValue(layer: StudioLayer, param: { key: string; default: string | 
   return param.default
 }
 
-function setParam(layer: StudioLayer, key: string, value: string | number) {
+function isToggleOn(value: unknown): boolean {
+  return value === true || value === 1 || value === '1' || value === 'true'
+}
+
+function setParam(layer: StudioLayer, key: string, value: string | number | boolean) {
   layer.params = { ...(layer.params || {}), [key]: value }
 }
 
@@ -876,13 +892,19 @@ function save() {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* Percentages are only valid on `ellipse`; `circle 45%` is invalid CSS. */
   background: radial-gradient(
-    circle var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
+    ellipse var(--bg-spot-radius, 45%) var(--bg-spot-radius, 45%) at var(--bg-spot-x, 50%) var(--bg-spot-y, 35%),
     color-mix(in srgb, var(--bg-spot-color, #22d3ee) var(--bg-spot-intensity, 80%), transparent) 0%,
     transparent 70%
   );
-  animation: chrSpotBreathe 9s ease-in-out infinite alternate;
 }
-@keyframes chrSpotBreathe { from { opacity: .8; } to { opacity: 1; } }
+.bg-preset-spotlight.is-animated::before {
+  animation: chrSpotBlink var(--bg-spot-duration, 4s) ease-in-out infinite alternate;
+}
+@keyframes chrSpotBlink {
+  from { opacity: 1; }
+  to { opacity: calc(1 - var(--bg-spot-amp, .2)); }
+}
 </style>
 

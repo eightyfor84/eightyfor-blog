@@ -287,6 +287,15 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
 - **Windows builds** — swapping the staging directory into `dist/` retries
   briefly on `EPERM` (antivirus or an open handle holding the deleted output)
   instead of failing a build after every page was generated.
+- **Spotlight background** — the preset painted nothing because `circle <pct>`
+  is not valid CSS, so the whole gradient declaration was dropped; it now uses
+  an `ellipse` with the same radius. The glow is static by default, and an
+  opt-in "Blink (smooth)" toggle plus blink depth and speed drive an
+  ease-in-out alternate animation.
+- **Background studio sliders** — opacity, size, blur and image position showed
+  the handle in the middle of the track while the label read its default,
+  because the stored layer omitted the value; the inputs now bind the default
+  they display.
 - **`npm run update`** — a failed `ls-remote` looked like "no release tag" and
   silently fell back to the branch head. The updater now probes connectivity
   first (direct, then HTTP, then SOCKS5, with a short timeout), aborts without

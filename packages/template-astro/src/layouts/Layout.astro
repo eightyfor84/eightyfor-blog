@@ -394,6 +394,9 @@ function htmlLayerStyle(layer: BackgroundLayer) {
     '--bg-spot-color': String(resolved.color ?? resolved.color1 ?? 'transparent'),
     '--bg-spot-radius': `${Number(resolved.radius ?? 45)}%`,
     '--bg-spot-intensity': `${Number(resolved.intensity ?? 80)}%`,
+    // Blink is opt-in; amplitude is the opacity drop (0–1), speed the rate.
+    '--bg-spot-amp': String(Math.max(0, Math.min(1, Number(resolved.amplitude ?? 20) / 100))),
+    '--bg-spot-duration': `${4 / Math.max(0.25, Number(resolved.speed ?? 1))}s`,
     '--bg-scan-width': `${Number(scan.width ?? 25)}%`,
     '--bg-scan-half': `${Number(scan.width ?? 25) / 2}%`,
     '--bg-scan-color': String(layer.params?.scanColor || 'rgba(255,255,255,0.85)'),
@@ -406,7 +409,10 @@ function htmlLayerStyle(layer: BackgroundLayer) {
 
 function htmlLayerClasses(layer: BackgroundLayer): string[] {
   const type = layer.htmlType || 'fx';
-  if (type === 'fx') return [`bg-preset-${layer.preset || 'none'}`];
+  if (type === 'fx') {
+    const animated = resolvePresetParams(layer.preset, layer.params || {}).animated === true;
+    return [`bg-preset-${layer.preset || 'none'}`, ...(animated ? ['is-animated'] : [])];
+  }
   if (type === 'texture') return [`bg-texture-${layer.texture || 'none'}`];
   if (type === 'overlay') return ['bg-html-overlay'];
   return ['bg-html-custom'];
