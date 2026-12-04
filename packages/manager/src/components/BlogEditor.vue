@@ -922,7 +922,12 @@ watch(postId, async (id) => {
     const raw = folderRaw ?? flatRaw
     if (raw) {
       const meta = parseFrontmatter(raw).meta
-      if (meta.lang) postLang.value = String(meta.lang)
+      if (meta.lang && String(meta.lang) !== postLang.value) {
+        postLang.value = String(meta.lang)
+        // Keep the baseline in step with the value just applied, or the page
+        // reports unsaved changes the moment it opens.
+        savedFm.value = buildSavedFm()
+      }
     }
     return
   }

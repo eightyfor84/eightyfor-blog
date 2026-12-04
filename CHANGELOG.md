@@ -266,6 +266,11 @@ data up first). See `docs/content-model.md`, `docs/versioning.md` and
   `title`/`visibility`, so a non-about page lost its route; the page
   frontmatter is preserved, and an empty editor body can no longer overwrite
   existing content.
+- **Page editor dirty state** — a page with `lang` in its frontmatter opened as
+  "unsaved" and stayed that way after a successful save, because the language
+  was applied after the form baseline was taken and a page save did not move
+  it. The language now belongs to the initial baseline and every page save
+  re-baselines the form.
 - **Windows builds** — swapping the staging directory into `dist/` retries
   briefly on `EPERM` (antivirus or an open handle holding the deleted output)
   instead of failing a build after every page was generated.

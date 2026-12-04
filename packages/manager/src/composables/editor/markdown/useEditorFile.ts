@@ -486,6 +486,9 @@ export function useEditorFile(options: EditorFileOptions) {
         const ok = await savePage(pageId, content)
         if (!ok) throw new Error('Save failed')
         savedContent.value = normalizeBody(localValue.value)
+        // Pages keep their frontmatter, but the editor still has to move its
+        // baseline — otherwise a successful save leaves the page "dirty".
+        savedFm.value = buildSavedFm()
         activeModal.value = 'none'
         showToast(t('editor.saved') as string, { status: 'success', position: 'bottom-center', shape: 'capsule' })
       } catch (e: any) {
@@ -504,6 +507,7 @@ export function useEditorFile(options: EditorFileOptions) {
         console.log('[doSave] saveAbout returned:', ok)
         if (!ok) throw new Error('Save failed')
         savedContent.value = editorType.value === 'slides' ? localValue.value : normalizeBody(localValue.value)
+        savedFm.value = buildSavedFm()
         activeModal.value = 'none'
         showToast(t('editor.saved') as string, { status: 'success', position: 'bottom-center', shape: 'capsule' })
         const settings = settingsStore.value
