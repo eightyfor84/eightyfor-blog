@@ -690,7 +690,7 @@ defineExpose({
   border: 1px solid var(--border-color) !important;
   border-radius: 6px !important;
   padding: 5px 10px !important;
-  font-size: 0.85rem !important;
+  font-size: 0.8rem !important;
   font-family: var(--app-font-stack) !important;
   outline: none !important;
   transition: border-color 0.2s ease;
@@ -701,13 +701,15 @@ defineExpose({
   box-shadow: 0 0 0 2px var(--accent-bg);
 }
 
-.cm-panel .cm-btn {
+/* @codemirror/search renders its panel buttons as `.cm-button`; the old
+   `.cm-btn` selector never matched, so the buttons were unstyled. */
+.cm-panel .cm-button {
   background-image: none !important;
-  background: var(--comp-bg) !important;
+  background: var(--comp-bg-alt) !important;
   color: var(--comp-text-pri) !important;
-  border: 1px solid var(--border-color) !important;
+  border: 1px solid transparent !important;
   border-radius: 6px !important;
-  font-size: 0.8rem !important;
+  font-size: 0.75rem !important;
   font-family: var(--app-font-stack) !important;
   padding: 4px 10px !important;
   cursor: pointer;
@@ -716,17 +718,16 @@ defineExpose({
   touch-action: manipulation;
   text-transform: capitalize;
 }
-.cm-panel .cm-btn:hover {
-  background: var(--comp-bg-hvr) !important;
-  border-color: var(--accent) !important;
+.cm-panel .cm-button:hover {
+  background: var(--comp-bg-glass-hvr) !important;
 }
-.cm-panel .cm-btn:active {
+.cm-panel .cm-button:active {
   background: var(--comp-bg-active) !important;
 }
 
 .cm-panel label {
   font-family: var(--app-font-stack) !important;
-  font-size: 0.8rem !important;
+  font-size: 0.75rem !important;
   color: var(--comp-text-sec) !important;
   display: inline-flex;
   align-items: center;
@@ -738,8 +739,8 @@ defineExpose({
 }
 .cm-panel input[type="checkbox"] {
   accent-color: var(--accent);
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   cursor: pointer;
   margin: 0;
 }
