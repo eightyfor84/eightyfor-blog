@@ -1,0 +1,13 @@
+tags:
+  - name: Notes
+    slug: notes
+    aliases:
+      - name: 随笔
+        locale: zh-CN
+        kind: alias
+  - name: Blogs
+    slug: blogs
+    aliases:
+      - name: 博客
+        locale: zh
+        kind: alias
