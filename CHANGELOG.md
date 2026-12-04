@@ -26,6 +26,23 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
   `chr-*.css` bundles are pruned after the build (168 KB per demo deploy). A
   file is removed only when no page references it **and** a bundle already
   contains it; anything else is reported and kept.
+- **Image loading** — the image that becomes LCP now loads eagerly at high
+  priority, chosen by its estimated position on the page (visible characters +
+  code-block heights + the heights of the images before it) rather than by
+  index, so a post that opens with several paragraphs keeps its first image
+  lazy. The second image is eager at normal priority — no second `high` hint,
+  those only compete with each other — and everything after stays lazy.
+- **Latin font fallback** — first paint now uses a metric-compatible fallback
+  instead of the raw system font, so the Inter swap no longer rewraps English
+  paragraphs. One cross-platform face (`Arial`, which fontconfig aliases to
+  metric-compatible Liberation Sans on Linux) carries `size-adjust: 106%`, and a
+  second face (`Roboto`, 106.9%) covers Android, where Arial is absent. Each
+  face keeps its own adjustment; `unicode-range` limits both to the Latin subset,
+  so CJK text never resolves to them. 106% rather than the measured Arial ratio:
+  a sweep over 105.4–107.2% showed 105.4% regressing Chinese pages (mixed
+  Latin/CJK paragraphs re-break when the fallback is a near-match), while
+  105.8–107.2% held every EN and ZH post at 0.000–0.010. The normal/italic pair
+  and the async `global.css` stack were updated together.
 
 ### Fixed
 
@@ -37,6 +54,22 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
   the article to ~1000 px and snapping back; the copy button and counter
   painted at UA defaults (a "huge" button, body-size counter). Measured CLS on
   screenshot-heavy posts: 0.49 / 0.49 / 0.44 → 0.005 / 0.005 / 0.059.
+- **LCP on image-led posts** — following images were `loading="lazy"` with no
+  priority, so an above-the-fold screenshot was fetched late and became a slow
+  LCP. Measured LCP on posts with a first-screen image: 1612 → 1172 ms,
+  1908 → 1288 ms.
+- **Update check behind a proxy** — the settings card asked `api.github.com`
+  from the browser; a shared proxy egress IP exhausts the unauthenticated
+  60 req/h quota and answers 403, so the check failed exactly when a proxy was
+  on. The dev server now resolves the latest stable tag with `git ls-remote`
+  (the same source `npm run update` uses, reusing `http.proxy`), and the card
+  only falls back to the API.
+- **Update notifications** — the progress notification passed a bare number
+  where the notification model expects `{ current, total, unit }`, so the bar
+  never moved; progress now comes from the updater's real phases instead of
+  “+6 % per output line”. Finishing raises a separate persistent notification
+  with a **Restart** action that restarts the dev server in place
+  (`POST /api/app/restart`) and reloads the tab.
 - **Ghost posts** — entries left in `data/posts/index.json` without a markdown
   file are no longer listed, linked from collection trees, or queued in
   prev/next (they had no page to open). Collections themselves stay visible.
