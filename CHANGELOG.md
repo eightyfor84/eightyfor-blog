@@ -8,6 +8,45 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
 
 ## [Unreleased]
 
+## [4.0.2] — 2026-12-05
+
+### Changed
+
+- **Stylesheet delivery** — a page's CSS is split into a shared core (`global` +
+  `utilities` + `Layout`, one immutable URL on every page) and a page-shape
+  bundle, so moving between page types reuses the core from cache instead of
+  re-downloading it. A single page now makes two stylesheet requests: the home
+  page carries ~0.8 KB gz more, article pages ~7.7 KB gz less (21.3 → 13.6 KB
+  gz of render-blocking CSS).
+- **On-demand Markdown styles** — the Mermaid and math rules moved out of the
+  shared Markdown sheet and are linked only when a page renders a diagram or a
+  formula; KaTeX's ~19 KB no longer ships in the page bundle of posts without
+  math.
+- **Deploy size** — CSS chunks the bundler had already concatenated into the
+  `chr-*.css` bundles are pruned after the build (168 KB per demo deploy). A
+  file is removed only when no page references it **and** a bundle already
+  contains it; anything else is reported and kept.
+
+### Fixed
+
+- **CLS on article pages** — the first-paint critical CSS now mirrors the
+  layout declarations of Markdown blocks: images (`max-width`, `height: auto`),
+  prose margins/line-heights, heading margins (`1rem 0 1.2rem`) and the
+  code-chunk chrome (header, toolbar, copy button, character counter). Images
+  used to render at their natural size until the async sheet landed, stretching
+  the article to ~1000 px and snapping back; the copy button and counter
+  painted at UA defaults (a "huge" button, body-size counter). Measured CLS on
+  screenshot-heavy posts: 0.49 / 0.49 / 0.44 → 0.005 / 0.005 / 0.059.
+- **Ghost posts** — entries left in `data/posts/index.json` without a markdown
+  file are no longer listed, linked from collection trees, or queued in
+  prev/next (they had no page to open). Collections themselves stay visible.
+- **Mobile collection nav** — the desktop sidebar no longer flashes over the
+  article on a hard mobile load. It is hidden by a media query in the plugin's
+  critical CSS instead of waiting for `html.is-mobile` and the async sheet.
+- **Sticky footer** — the class is applied on `astro:after-swap` and the
+  measurement happens before the class toggle, removing a ~0.05 CLS on soft
+  navigation and the forced reflow it caused.
+
 ## [4.0.1] — 2026-12-04
 
 ### Fixed

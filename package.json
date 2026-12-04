@@ -1,6 +1,6 @@
 {
   "name": "chronicle",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "Local-first, git-backed Astro blog template with a built-in CMS — Markdown + YAML, no database, no runtime.",
   "keywords": [
     "astro",

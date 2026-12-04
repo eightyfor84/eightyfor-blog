@@ -1,6 +1,6 @@
 {
   "name": "@chronicle/gen",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "private": true,
   "description": "Chronicle Gen — content generation: Astro builds, post indexing",
   "type": "module",

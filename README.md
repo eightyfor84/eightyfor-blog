@@ -1,6 +1,6 @@
 # Chronicle
 
-[![Version](https://img.shields.io/badge/version-4.0.1-2f855a)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.0.2-2f855a)](CHANGELOG.md)
 [![Codename](https://img.shields.io/badge/codename-Next%20Tale-2f855a)](#)
 
 [中文](README.zh.md) English
