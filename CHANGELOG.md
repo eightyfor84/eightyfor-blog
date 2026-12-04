@@ -26,6 +26,9 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
   releases API only when that fails. A newer release can be applied from the
   card through the same updater (`npm run update`); the dev-build button keeps
   `--force-latest`.
+- **Editor search panel** — the find/replace buttons were unstyled because the
+  stylesheet targeted `.cm-btn` while CodeMirror 6 renders `.cm-button`; the
+  panel now uses the CMS button style (hover/active included).
 
 ## [4.0.0] — 2026-12-03 (Next Tale)
 
