@@ -26,6 +26,9 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
   `chr-*.css` bundles are pruned after the build (168 KB per demo deploy). A
   file is removed only when no page references it **and** a bundle already
   contains it; anything else is reported and kept.
+- **Profile card avatar** — the avatar keeps its own shape now: 14 px radius
+  (12 px on mobile) with no border or background on the container, and the
+  wrapper's overlay is transparent instead of the shared placeholder tint.
 - **Image loading** — the image that becomes LCP now loads eagerly at high
   priority, chosen by its estimated position on the page (visible characters +
   code-block heights + the heights of the images before it) rather than by
