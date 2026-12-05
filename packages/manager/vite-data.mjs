@@ -1,7 +1,7 @@
 // Minimal data layer middleware for Vite dev server.
 // Serves /data/ and /.chronicle/ static files + CRUD for /api/* routes.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, unlinkSync, statSync, readdirSync, copyFileSync, renameSync, symlinkSync, cpSync } from 'node:fs'
-import { execSync, spawn } from 'node:child_process'
+import { execSync, spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 let previewServer = null
@@ -28,9 +28,28 @@ const updateRun = {
  * Start one update run. Shared by the stable (`npm run update`) and dev-build
  * (`npm run update:force-latest`) routes so both go through the same pipeline.
  */
+// The updater prints one "-> <phase>" line per stage. Mapping those to
+// percentages beats the old "+6 per output line" guess, which reached 90 % in
+// the first second and then sat there for the whole merge.
+const UPDATE_PHASES = [
+  ['Checking connectivity', 6],
+  ['upstream commit', 18],
+  ['Backing up local', 30],
+  ['Merging upstream', 55],
+  ['Restoring local data', 72],
+  ['Checking data version', 86],
+  ['Update complete', 96],
+]
+function progressFromOutput(text, current) {
+  for (const [needle, pct] of UPDATE_PHASES) {
+    if (text.includes(needle)) return Math.max(current, pct)
+  }
+  return Math.min(90, current + 2)
+}
+
 function startUpdateRun(command) {
   if (updateRun.running) return { started: false, ...updateRun }
-  Object.assign(updateRun, { running: true, progress: 5, stage: 'starting', exitCode: null, startedAt: Date.now(), output: [] })
+  Object.assign(updateRun, { running: true, progress: 3, stage: 'starting', exitCode: null, startedAt: Date.now(), output: [] })
   console.log('[update] starting:', command)
   try {
     const child = spawn(command, { cwd: repoRoot, shell: true, env: process.env })
@@ -40,7 +59,7 @@ function startUpdateRun(command) {
       updateRun.output.push(text)
       if (updateRun.output.length > 200) updateRun.output.shift()
       updateRun.stage = text.slice(0, 160)
-      updateRun.progress = Math.min(90, updateRun.progress + 6)
+      updateRun.progress = progressFromOutput(text, updateRun.progress)
       console.log('[update]', text)
     }
     child.stdout?.on('data', (chunk) => String(chunk).split(/\r?\n/).forEach(push))
@@ -268,10 +287,74 @@ function scanDirSize(root, dirPath) {
 }
 function readBody(req) { return new Promise(r => { const c = []; req.on('data', b => c.push(b)); req.on('end', () => { try { r(JSON.parse(Buffer.concat(c).toString())) } catch { r(null) } }) }) }
 
+// ── Upstream version resolution & CMS restart ────────────────
+// The update card used to ask api.github.com from the browser. Behind a shared
+// proxy that endpoint answers 403 (60 req/h per egress IP), so the check failed
+// exactly when a proxy was on. Resolve the tag here with `git ls-remote` — the
+// same source `npm run update` uses — and fall back to the proxy git itself
+// picks up from http.proxy, mirroring scripts/update-app.sh.
+const UPSTREAM_REPO_URL = 'https://github.com/vanvanhasnophi/chronicle.git'
+const STABLE_TAG_RE = /^v?(\d+)\.(\d+)\.(\d+)$/
+const latestTagCache = { at: 0, version: '', source: '', error: '' }
+
+function readGitProxy() {
+  for (const key of ['http.proxy', 'https.proxy']) {
+    try {
+      const value = execSync(`git config --get ${key}`, { encoding: 'utf8', timeout: 5000 }).trim()
+      if (value) return value
+    } catch { /* unset */ }
+  }
+  return process.env.HTTPS_PROXY || process.env.HTTP_PROXY || ''
+}
+
+function lsRemoteTags(proxy) {
+  const config = proxy
+    ? ['-c', `http.proxy=${proxy}`, '-c', `https.proxy=${proxy}`]
+    : ['-c', 'http.proxy=', '-c', 'https.proxy=']
+  return spawnSync('git', [...config, 'ls-remote', '--tags', '--refs', UPSTREAM_REPO_URL], {
+    encoding: 'utf8',
+    timeout: 20000,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  })
+}
+
+function resolveLatestTag({ force = false } = {}) {
+  if (!force && latestTagCache.at && Date.now() - latestTagCache.at < 10 * 60 * 1000) return latestTagCache
+  const attempts = []
+  let out = lsRemoteTags('')
+  attempts.push(`direct: ${(out.stderr || '').trim() || `exit ${out.status}`}`)
+  if (out.status !== 0) {
+    const proxy = readGitProxy()
+    if (proxy) {
+      out = lsRemoteTags(proxy)
+      attempts.push(`proxy ${proxy}: ${(out.stderr || '').trim() || `exit ${out.status}`}`)
+    }
+  }
+  const tags = String(out.stdout || '')
+    .split(/\r?\n/)
+    .map((line) => line.split('refs/tags/')[1]?.trim())
+    .filter((tag) => tag && STABLE_TAG_RE.test(tag))
+    .map((tag) => tag.replace(/^v/, ''))
+  if (out.status !== 0 || !tags.length) {
+    Object.assign(latestTagCache, { at: Date.now(), version: '', source: '', error: attempts.join(' | ') || 'no stable tag' })
+    return latestTagCache
+  }
+  tags.sort((a, b) => {
+    const pa = a.split('.').map(Number)
+    const pb = b.split('.').map(Number)
+    for (let i = 0; i < 3; i += 1) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+    return 0
+  })
+  Object.assign(latestTagCache, { at: Date.now(), version: tags[tags.length - 1], source: 'git ls-remote', error: '' })
+  return latestTagCache
+}
+
 export default function chronicleData() {
+  let viteServer = null
   return {
     name: 'chronicle-data',
     configureServer(server) {
+      viteServer = server
       server.middlewares.use(async (req, res, next) => {
         const method = req.method || 'GET'
         const url = new URL(req.url || '', 'http://localhost')
@@ -620,6 +703,32 @@ if (method === 'POST' && urlPath === '/api/app/update') {
 
 if (method === 'GET' && urlPath === '/api/app/update-status') {
   return ok(res, updateRun)
+}
+
+// Latest stable tag, resolved server-side (git ls-remote). The browser never
+// talks to api.github.com here, so a shared proxy IP cannot rate-limit the card.
+if (method === 'GET' && urlPath === '/api/app/latest-version') {
+  const info = resolveLatestTag({ force: url.searchParams.get('force') === '1' })
+  return info.version
+    ? ok(res, { success: true, version: info.version, source: info.source })
+    : json(res, { success: false, error: info.error || 'Could not read upstream tags' }, 502)
+}
+
+// Restart the dev server in place so a finished update is picked up without
+// touching the terminal. The response is flushed first — restarting closes the
+// socket the browser is waiting on.
+if (method === 'POST' && urlPath === '/api/app/restart') {
+  ok(res, { success: true, restarting: true })
+  setTimeout(() => {
+    try {
+      if (!viteServer) throw new Error('vite server unavailable')
+      console.log('[restart] restarting dev server')
+      viteServer.restart()
+    } catch (error) {
+      console.error('[restart] failed:', error?.message || error)
+    }
+  }, 400)
+  return
 }
 if (method === 'POST' && urlPath === '/api/preview/start') {
             try {

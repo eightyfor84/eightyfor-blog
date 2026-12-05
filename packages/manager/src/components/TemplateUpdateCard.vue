@@ -126,6 +126,20 @@ function clearStorage(key: string) {
  * card report the previous version right after a tag-only release.
  */
 async function fetchLatest(): Promise<string> {
+  // Ask the dev server first: it resolves the tag with `git ls-remote`, the
+  // same source `npm run update` uses. The GitHub API is the fallback because
+  // a shared proxy egress IP exhausts its 60 req/h quota and answers 403.
+  try {
+    const local = await fetch('/api/app/latest-version')
+    if (local.ok) {
+      const payload = await local.json()
+      const version = String(payload?.version || '').replace(/^v/i, '')
+      if (STABLE_TAG.test(version)) return version
+    }
+  } catch {
+    /* fall through to the GitHub API */
+  }
+
   try {
     const response = await fetch(TAGS_API, { headers: { Accept: 'application/vnd.github+json' } })
     if (response.ok) {
@@ -192,6 +206,23 @@ function resume() {
 }
 
 /**
+ * Restart the CMS dev server, then reload the tab once it is back. The server
+ * flushes the response first, so the fetch may reject when the socket closes —
+ * that is expected, not a failure.
+ */
+async function restartCms() {
+  try {
+    await fetch('/api/app/restart', { method: 'POST' })
+  } catch {
+    /* the dev server is going down; the reload below reconnects */
+  }
+  window.setTimeout(() => window.location.reload(), 2500)
+}
+notifications.registerAction('app-restart', () => {
+  void restartCms()
+})
+
+/**
  * Run the updater through the dev server. `stable` = `npm run update`
  * (release tag), `latest` = `npm run update:force-latest` (branch head).
  */
@@ -213,7 +244,7 @@ async function runUpdate(mode: 'stable' | 'latest') {
       ? (t('settings.templateUpdate.devProgress') || 'Starting the update…')
       : (t('settings.templateUpdate.stableProgress') || 'Starting the update…'),
     state: 'active',
-    progress: 5,
+    progress: { current: 3, total: 100, unit: '%' },
     _key: 'app-update',
   })
 
@@ -228,7 +259,7 @@ async function runUpdate(mode: 'stable' | 'latest') {
     notifications.update(id, {
       state: 'failed',
       level: 'error',
-      progress: 100,
+      progress: { current: 100, total: 100, unit: '%' },
       message: isLatest
         ? (t('settings.templateUpdate.devFailed') || 'Could not start the update. Run npm run update:force-latest manually.')
         : (t('settings.templateUpdate.stableFailed') || 'Could not start the update. Run npm run update manually.'),
@@ -244,7 +275,7 @@ async function runUpdate(mode: 'stable' | 'latest') {
       if (status.running) {
         notifications.update(id, {
           state: 'active',
-          progress: Number(status.progress || 0),
+          progress: { current: Number(status.progress || 0), total: 100, unit: '%' },
           message: String(status.stage || ''),
         })
         window.setTimeout(tick, 900)
@@ -252,15 +283,31 @@ async function runUpdate(mode: 'stable' | 'latest') {
       }
       const ok = status.exitCode === 0
       notifications.update(id, {
-        state: ok ? 'success' : 'failed',
+        state: ok ? 'completed' : 'failed',
         level: ok ? 'success' : 'error',
-        progress: 100,
+        progress: { current: 100, total: 100, unit: '%' },
+        autoDismiss: ok ? 4000 : 0,
         message: ok
-          ? (t('settings.templateUpdate.devRestart') || 'Update finished. Restart the CMS dev server to load it.')
+          ? (t('settings.templateUpdate.progressDone') || '更新完成。')
           : (isLatest
               ? (t('settings.templateUpdate.devFailed') || 'The update failed. Check the dev server console.')
               : (t('settings.templateUpdate.stableFailed') || 'The update failed. Check the dev server console.')),
       })
+      // A finished update needs one more step (restart) — raise a separate,
+      // persistent notification that carries that action, so it is still
+      // reachable after the progress toast fades.
+      if (ok) {
+        notifications.push({
+          kind: 'status',
+          level: 'success',
+          state: 'active',
+          title: t('settings.templateUpdate.restartTitle') || '更新完成',
+          message: `${t('settings.templateUpdate.restartBody') || '重启 CMS 以加载新版本'}${latestVersion.value ? ` (${latestVersion.value})` : ''}`,
+          actions: [{ label: t('settings.templateUpdate.restartAction') || '重启 CMS', handler: 'app-restart', kind: 'primary' }],
+          autoDismiss: 0,
+          _key: 'app-restart',
+        })
+      }
     } catch {
       window.setTimeout(tick, 1500)
     }
