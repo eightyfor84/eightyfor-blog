@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
+import { pruneGhostNodes } from '../../data/postSource';
 import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
 import type { PostMeta } from '../../data/types';
 import type { CollectionMembership } from '@chronicle/shared/src/postIndex';
@@ -157,6 +158,10 @@ function getCollections(locale?: string): Record<string, unknown> {
     const localized = contentLocale ? collection.i18n?.[contentLocale] : undefined;
     return {
       ...collection,
+      // A post node whose file is gone cannot be opened; drop it (and groups
+      // it emptied) so the tree never links to a 404. The collection itself
+      // stays listed.
+      nodes: pruneGhostNodes(collection.nodes, dataDir()),
       displayName: localized?.name || collection.name,
       displayDescription: localized?.description || collection.description || '',
     };

@@ -485,8 +485,12 @@ export default defineConfig({
     // ── Bundle page CSS and defer below-the-fold plugin styles ───────
     // Astro emits one stylesheet per component. A post page can end up with
     // 18 CSS requests. Concatenate the page's critical-path stylesheet set
-    // into one hashed base file, and its body-level plugin styles into one
-    // async file. Fonts and Markdown typography keep their async links.
+    // into two hashed files — a shared core (global + utilities + Layout,
+    // identical on every page) and a page-shape file — plus one async file
+    // for body-level plugin styles. The shared core keeps its URL across
+    // page shapes, so a visit to a second page type reuses it from cache
+    // instead of re-downloading ~10 KB gz of identical rules. Fonts and
+    // Markdown typography keep their own links.
     (function chronicleBundlePageCss() {
       return {
         name: 'chronicle-bundle-page-css',
@@ -507,18 +511,26 @@ export default defineConfig({
               return readFileSync(join(outDir, rel), 'utf-8');
             };
             const bundleCache = new Map();
-            const makeBundle = (hrefs) => {
+            const makeBundle = (hrefs, prefix) => {
               const unique = [...new Set(hrefs)];
               if (!unique.length) return null;
               const contents = unique.map(readAsset).join('\n');
               const hash = createHash('sha1').update(contents).digest('hex').slice(0, 10);
-              if (!bundleCache.has(hash)) {
-                const fileName = `chr-page.${hash}.css`;
+              const key = `${prefix}.${hash}`;
+              if (!bundleCache.has(key)) {
+                const fileName = `${key}.css`;
                 writeFileSync(join(outDir, '_astro', fileName), contents, 'utf-8');
-                bundleCache.set(hash, fileName);
+                bundleCache.set(key, fileName);
               }
-              return `${BASE_PATH}_astro/${bundleCache.get(hash)}`;
+              return `${BASE_PATH}_astro/${bundleCache.get(key)}`;
             };
+            // Core stylesheets are emitted on every page. Bundling them apart
+            // from the page-shape styles keeps one immutable URL across page
+            // types, so soft navigation and repeat visits reuse it. Page CSS
+            // that is unlayered (.blogs/.post/.cb__*) does not share a single
+            // selector with Layout.css, so moving Layout ahead of it is safe;
+            // layered page CSS (chr-component) is unaffected by order.
+            const CORE_FILE_RE = /\/_astro\/(?:global|utilities|Layout)\.[\w-]+\.css$/;
             const walk = (current) => {
               for (const entry of readdirSync(current, { withFileTypes: true })) {
                 const abs = join(current, entry.name);
@@ -545,15 +557,22 @@ export default defineConfig({
                   if (!href || !href.includes('/_astro/') || /media="print"/.test(tag)) continue;
                   asyncHrefs.push(href);
                 }
-                const baseBundle = makeBundle(baseHrefs);
-                const asyncBundle = makeBundle(asyncHrefs);
-                if (baseBundle) {
-                  let first = true;
+                const coreHrefs = baseHrefs.filter((href) => CORE_FILE_RE.test(href));
+                const pageHrefs = baseHrefs.filter((href) => !CORE_FILE_RE.test(href));
+                const coreBundle = makeBundle(coreHrefs, 'chr-core');
+                const pageBundle = makeBundle(pageHrefs, 'chr-page');
+                const asyncBundle = makeBundle(asyncHrefs, 'chr-async');
+                if (coreBundle || pageBundle) {
+                  let inserted = false;
                   head = head.replace(linkRe, (tag) => {
                     const href = tag.match(hrefRe)?.[1];
                     if (!href || !baseHrefs.includes(href)) return tag;
-                    if (first) { first = false; return `<link rel="stylesheet" href="${baseBundle}">`; }
-                    return '';
+                    if (inserted) return '';
+                    inserted = true;
+                    return [coreBundle, pageBundle]
+                      .filter(Boolean)
+                      .map((href2) => `<link rel="stylesheet" href="${href2}">`)
+                      .join('');
                   });
                 }
                 if (asyncBundle) {
@@ -866,6 +885,71 @@ export default defineConfig({
         },
       };
     })(),
+      // ── Delete CSS chunks the bundler has already inlined elsewhere ──
+      // Astro writes one stylesheet per page/component; chronicle-bundle-page-css
+      // then concatenates them into chr-*.css and rewrites the HTML. The source
+      // chunks stay on disk untouched and are never requested, so every deploy
+      // carries a duplicate copy of the site's CSS.
+      //
+      // A file is removed only when both hold: nothing references it (HTML,
+      // JS or JSON), and its full content is already inside one of the chr-*
+      // bundles. Anything that fails either check is reported and kept.
+      (function chroniclePruneOrphanCss() {
+        return {
+          name: 'chronicle-prune-orphan-css',
+          hooks: {
+            'astro:build:done': async ({ dir }) => {
+              const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+              const astroDir = join(outDir, '_astro');
+              if (!existsSync(astroDir)) return;
+
+              const walk = (current, out = []) => {
+                for (const entry of readdirSync(current, { withFileTypes: true })) {
+                  const abs = join(current, entry.name);
+                  if (entry.isDirectory()) walk(abs, out);
+                  else out.push(abs);
+                }
+                return out;
+              };
+
+              const files = walk(outDir);
+              const payload = files
+                .filter((f) => /\.(html|js|json|xml|txt|webmanifest)$/.test(f))
+                .map((f) => readFileSync(f, 'utf-8'))
+                .join('\n');
+              const bundles = files
+                .filter((f) => /_astro[\\/]chr-.*\.css$/.test(f))
+                .map((f) => ({ name: f, text: readFileSync(f, 'utf-8') }));
+
+              let removed = 0;
+              let removedBytes = 0;
+              let kept = 0;
+              for (const file of files.filter((f) => f.endsWith('.css'))) {
+                const rel = relative(outDir, file).replace(/\\/g, '/');
+                const base = rel.split('/').pop();
+                if (payload.includes(rel) || payload.includes(base)) continue;
+                const text = readFileSync(file, 'utf-8').trim();
+                if (!text) { continue }
+                const shipped = bundles.some((bundle) => bundle.text.includes(text));
+                if (!shipped) {
+                  console.warn(`[chronicle-prune-css] kept ${rel}: no page references it and no bundle contains it`);
+                  kept++;
+                  continue;
+                }
+                rmSync(file, { force: true });
+                removed++;
+                removedBytes += Buffer.byteLength(text);
+              }
+              if (removed || kept) {
+                console.log(
+                  `[chronicle-prune-css] removed ${removed} unreferenced chunk(s), ${(removedBytes / 1024).toFixed(0)} KB` +
+                  (kept ? `; kept ${kept} that no bundle contains` : ''),
+                );
+              }
+            },
+          },
+        };
+      })(),
   ],
 
   server: { port: 4321 },

@@ -35,3 +35,12 @@
   .cn-panel[data-cn-variant="sidebar"] { top:90px; left:20px; }
   .cn-panel[data-cn-variant="sidebar"].collapsed { transform:translateX(calc(-260px + 0px)); opacity:0.5; }
 }
+
+/* 移动端：桌面侧栏在硬路由首帧会浮在正文上。
+   全量 collection-nav.css 用 `html.is-mobile` 隐藏它，但那两条依赖（is-mobile
+   类 + 异步样式表）都要等 JS/网络，首帧之前面板已按桌面样式渲染成一叠浮层。
+   这里用媒体查询（与 layout-init.ts 的 innerWidth<768 同界）在首帧直接隐藏，
+   移动端不显示 collection-nav。 */
+@media (max-width:767px) {
+  .cn-panel[data-cn-variant="sidebar"] { display:none; }
+}
