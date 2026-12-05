@@ -123,7 +123,6 @@
   padding: 0.2em 0.3em;
   font-size: 0.9em;
   font-family: var(--app-font-stack-mono);
-  font-weight: 500;
   vertical-align: baseline;
 }
 
@@ -218,6 +217,7 @@
 
 .chr-md .md-alert-title {
   font-weight: 600;
+  font-variation-settings: 'wght' 600;
   letter-spacing: 0.01em;
   color: var(--alert-color, var(--accent));
 }
@@ -594,7 +594,6 @@
 .chr-md .file-card-title {
   font-size: 14px;
   color: var(--comp-text-pri);
-  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -644,7 +643,6 @@
 
 .chr-md .file-card-mini .file-card-title {
   font-size: inherit;
-  font-weight: 500;
   line-height: 1;
 }
 
@@ -1455,7 +1453,8 @@
 }
 .chr-md .profile-card__name {
   font-size: 1.08rem;
-  font-weight: 700;
+  font-weight: 600;
+  font-variation-settings: 'wght' 600;
   line-height: 1.2;
   color: var(--app-text-pri);
 }

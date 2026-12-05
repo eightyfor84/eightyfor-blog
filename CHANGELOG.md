@@ -29,6 +29,10 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
 - **Profile card avatar** — the avatar keeps its own shape now: 14 px radius
   (12 px on mobile) with no border or background on the container, and the
   wrapper's overlay is transparent instead of the shared placeholder tint.
+- **Markdown type weights** — inline code, file-card titles and the alert title
+  no longer carry a synthetic `font-weight: 500` (the variable font renders both
+  500 and 600 through `font-variation-settings`), and the profile-card name moved
+  from 700 to 600 so headings and card titles share one weight scale.
 - **Image loading** — the image that becomes LCP now loads eagerly at high
   priority, chosen by its estimated position on the page (visible characters +
   code-block heights + the heights of the images before it) rather than by
