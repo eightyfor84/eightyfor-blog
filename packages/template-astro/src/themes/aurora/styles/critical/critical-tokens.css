@@ -6,6 +6,62 @@
    Keep formulas IDENTICAL between this file and global.css —
    otherwise the async load causes a visible color flash. */
 
+/* Metric-compatible Latin fallback.
+   Inter arrives 2-3 s after first paint on slow links; swapping from the raw
+   system font rewrapped every English paragraph and shifted the article down
+   (CLS ~0.21 on long posts; CJK text is unaffected because it never uses Inter).
+   Each face below is pinned to the Latin subset Inter itself ships, so CJK and
+   other scripts keep the next family in the stack at its own metrics.
+
+   One cross-platform first choice instead of a per-OS stack: Arial resolves on
+   Windows, macOS, iOS and Linux (fontconfig aliases it to metric-compatible
+   Liberation Sans), so a single size-adjust covers every desktop. 106% is the
+   value that keeps both locales stable - a sweep over 105.4-107.2% measured CLS
+   on EN and ZH posts, 105.4% regressed Chinese pages (0.033/0.022) while
+   105.8-107.2% stayed at 0.000-0.006, because a near-match flips line breaks in
+   mixed Latin/CJK paragraphs worse than a slightly wider one.
+
+   Android has no Arial and falls through to the Roboto face, which carries its
+   own adjustment - the two must stay separate families so one ratio never
+   applies to the other font. Inter/Roboto is estimated (~1.069, Roboto is about
+   1.4% narrower than Arial); verify on a device if Android CLS matters. */
+@font-face {
+  font-family: 'Inter Fallback';
+  font-style: normal;
+  src: local('Arial'), local('Helvetica Neue'), local('Liberation Sans');
+  size-adjust: 106%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  font-style: italic;
+  src: local('Arial Italic'), local('Helvetica Neue Italic'), local('Liberation Sans Italic');
+  size-adjust: 106%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter Fallback Android';
+  font-style: normal;
+  src: local('Roboto');
+  size-adjust: 106.9%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter Fallback Android';
+  font-style: italic;
+  src: local('Roboto Italic');
+  size-adjust: 106.9%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ═══ Dark theme (default) ═══ */
 :root {
   /* Font */
