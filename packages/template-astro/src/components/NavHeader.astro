@@ -32,11 +32,11 @@ const NavSearchActionSlot = getPluginSlot('nav-search-action', { featureFlags, d
 const NavPluginLinks = getPluginSlots('nav-link', { featureFlags, dataSource });
 // Initial SSR state for the perf toggle. 'auto' defaults to 'full' — the
 // client-side script corrects it immediately if the device is low-end.
-const aboutHref = buildLocalizedPath(locale, "/p/about");
-const showAbout = dataSource.getPages().some((page) => page.id === 'about' && page.visibility === 'visible');
+// 静态页导航：pages 里 nav: true 的页面（含 about）一视同仁——about 不再是
+// 固定入口，是否进导航由页面自己的 nav/navOrder 决定。
 const headerPages = dataSource
   .getPages(locale)
-  .filter((page) => page.visibility === 'visible' && page.nav === true && page.id !== 'about')
+  .filter((page) => page.visibility === 'visible' && page.nav === true)
   .sort((a, b) => (a.navOrder ?? 1000) - (b.navOrder ?? 1000));
 
 const navCollapsedIcons = {
@@ -93,29 +93,6 @@ const isBlogsActive = isActive("/blogs") || activePath === "/post" || activePath
     </div>
 
     <div class="nav-actions">
-      <!-- Mobile Menu Toggle -->
-      <button class="menu-toggle" id="menu-toggle" aria-label="Toggle menu">
-        <svg
-          class="menu-icon"
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-        >
-          <use href="#sym-menu"/>
-        </svg>
-        <svg
-          class="close-icon"
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-        >
-          <use href="#sym-close"/>
-        </svg>
-      </button>
 
       <div class="nav-links" id="nav-links">
         <button class="nav-close" id="nav-close" aria-label="Close menu">
@@ -174,6 +151,30 @@ const isBlogsActive = isActive("/blogs") || activePath === "/post" || activePath
         <NavSearchActionSlot locale={locale} activePath={activePath} t={t} />
       ) : null}
 
+      <!-- Mobile Menu Toggle -->
+      <button class="menu-toggle" id="menu-toggle" aria-label="Toggle menu">
+        <svg
+          class="menu-icon"
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <use href="#sym-menu"/>
+        </svg>
+        <svg
+          class="close-icon"
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <use href="#sym-close"/>
+        </svg>
+      </button>
+
       <!-- Settings Button -->
       <button
         class="nav-setting-btn"
@@ -199,90 +200,103 @@ const isBlogsActive = isActive("/blogs") || activePath === "/post" || activePath
 
       <!-- Settings Menu -->
       <div class="nav-settings-menu mtl-container" id="settings-menu">
-        <!-- Theme controls (top) -->
-        <button class="popup-item" data-theme="follow">
-          <span class="popup-label"
-            >{locale === "zh-CN" ? "跟随系统" : "Follow System"}</span
-          >
-          <span class="popup-check">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <use href="#sym-check"/>
+        <!-- 抽屉里用分组标题把「导航」和「设置」拉开层级；桌面浮层不显示 -->
+        <span class="popup-section-label">{t("nav.settings")}</span>
+
+        <!-- 颜色模式：整行点击轮换（跟随 → 浅色 → 深色）；桌面浮层不显示这一行 -->
+        <button type="button" class="popup-item popup-row" id="color-row">
+          <span class="popup-row-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8.5"/>
+              <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>
             </svg>
           </span>
+          <span class="popup-row-label">{locale === "zh-CN" ? "颜色模式" : "Color Mode"}</span>
+          <span class="popup-row-value" id="color-value"></span>
         </button>
-        <button class="popup-item" data-theme="light">
-          <span class="popup-label"
-            >{locale === "zh-CN" ? "浅色" : "Light"}</span
-          >
-          <span class="popup-check">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <use href="#sym-check"/>
+
+        <!-- 主题 / 语言是「三选一」，桌面浮层用 display: contents 保持竖排列表 -->
+        <div class="popup-segmented popup-segmented--equal popup-segmented--theme" role="group" aria-label={locale === "zh-CN" ? "主题" : "Theme"}>
+          <button class="popup-item" data-theme="follow">
+            <span class="popup-label">{locale === "zh-CN" ? "系统" : "System"}</span>
+            <span class="popup-check">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                <use href="#sym-check"/>
+              </svg>
+            </span>
+          </button>
+          <button class="popup-item" data-theme="light">
+            <span class="popup-label">{locale === "zh-CN" ? "浅色" : "Light"}</span>
+            <span class="popup-check">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                <use href="#sym-check"/>
+              </svg>
+            </span>
+          </button>
+          <button class="popup-item" data-theme="dark">
+            <span class="popup-label">{locale === "zh-CN" ? "深色" : "Dark"}</span>
+            <span class="popup-check">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                <use href="#sym-check"/>
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <!-- 语言：整行点击展开菜单 -->
+        <button type="button" class="popup-item popup-row" id="locale-row" aria-expanded="false" aria-controls="locale-menu">
+          <span class="popup-row-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8.5"/>
+              <path d="M3.5 12h17"/>
+              <path d="M12 3.5c2.3 2.4 3.6 5.3 3.6 8.5s-1.3 6.1-3.6 8.5c-2.3-2.4-3.6-5.3-3.6-8.5s1.3-6.1 3.6-8.5z"/>
             </svg>
           </span>
+          <span class="popup-row-label">{locale === "zh-CN" ? "语言" : "Language"}</span>
+          <span class="popup-row-value" id="locale-value"></span>
+          <svg class="popup-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
         </button>
-        <button class="popup-item" data-theme="dark">
-          <span class="popup-label">{locale === "zh-CN" ? "深色" : "Dark"}</span
-          >
-          <span class="popup-check">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <use href="#sym-check"/>
-            </svg>
-          </span>
-        </button>
+
+        <div class="popup-menu" id="locale-menu">
+          <div class="popup-segmented popup-segmented--locale" role="group" aria-label={locale === "zh-CN" ? "语言" : "Language"}>
+            <button class="popup-item" data-locale="follow">
+              <span class="popup-label">{t("settings.locale.follow")}</span>
+              <span class="popup-check">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <use href="#sym-check"/>
+                </svg>
+              </span>
+            </button>
+            <button class="popup-item" data-locale="zh-CN">
+              <span class="popup-label">中文（简体）</span>
+              <span class="popup-check">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <use href="#sym-check"/>
+                </svg>
+              </span>
+            </button>
+            <button class="popup-item" data-locale="en">
+              <span class="popup-label">English</span>
+              <span class="popup-check">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <use href="#sym-check"/>
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
 
         <hr/>
 
         <!-- Performance toggle -->
         <button class="popup-item" id="perf-toggle" onclick="window.__chronicleTogglePerf?.()">
-          <span class="popup-label">{
-            locale === "zh-CN" ? "高级效果" : "Visual Effects"
-          }</span>
+          <span class="popup-label">
+            {locale === "zh-CN" ? "高级效果" : "Visual Effects"}
+          </span>
           <span class="popup-switch">
             <span class="popup-switch-knob"></span>
           </span>
         </button>
-
-        <hr/>
-
-        <!-- Language controls (below) -->
-        <button class="popup-item" data-locale="follow">
-          <span class="popup-label">{t("settings.locale.follow")}</span>
-          <span class="popup-check">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <use href="#sym-check"/>
-            </svg>
-          </span>
-        </button>
-        <button class="popup-item" data-locale="zh-CN">
-          <span class="popup-label">中文（简体）</span>
-          <span class="popup-check">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <use href="#sym-check"/>
-            </svg>
-          </span>
-        </button>
-        <button class="popup-item" data-locale="en">
-          <span class="popup-label">English</span>
-          <span class="popup-check">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <use href="#sym-check"/>
-            </svg>
-          </span>
-        </button>
-
-        <hr/>
-
-        <!-- About -->
-        {showAbout && (
-          <a href={aboutHref} class:list={["popup-item", "popup-item-link"]}>
-            <span class="popup-label">{t("nav.about")}</span>
-          </a>
-        )}
-
-        <div class="nav-footer-version">
-          Chronicle {__VERSION__}<br />
-          &copy; {__YEAR__} Eightyfor All Rights Reserved.
-        </div>
       </div>
     </div>
   </div>
@@ -310,6 +324,24 @@ const isBlogsActive = isActive("/blogs") || activePath === "/post" || activePath
     const navLinks = document.getElementById("nav-links");
     const navClose = document.getElementById("nav-close");
     if (!menuToggle || !navLinks) return;
+
+    // 移动端顶栏只留「菜单 + 搜索」：把设置面板并进导航抽屉，而不是再占一个
+    // 顶栏按钮。桌面端设置面板仍由 .nav-setting-btn 锚定，所以放回 <body>。
+    const settingsMenu = document.getElementById("settings-menu");
+    const mobileQuery = window.matchMedia("(max-width: 768px)");
+    function placeSettings() {
+      if (!settingsMenu || !navLinks) return;
+      if (mobileQuery.matches) {
+        if (settingsMenu.parentNode !== navLinks) navLinks.appendChild(settingsMenu);
+        settingsMenu.classList.add("in-drawer");
+      } else {
+        settingsMenu.classList.remove("in-drawer");
+        if (settingsMenu.parentNode !== document.body) document.body.appendChild(settingsMenu);
+      }
+    }
+    placeSettings();
+    mobileQuery.addEventListener("change", placeSettings);
+
     const overlay = document.createElement('div');
     overlay.className = 'mobile-menu-overlay';
     overlay.setAttribute('aria-hidden', 'true');
@@ -440,7 +472,38 @@ const isBlogsActive = isActive("/blogs") || activePath === "/post" || activePath
         else shouldBeActive = locale === storedLocale;
         btn.classList.toggle("active", shouldBeActive);
       });
+      syncRows();
     }
+
+    /** 两行「整行控件」显示的当前值，取自对应菜单项的文案 */
+    function syncRows() {
+      const colorRow = document.getElementById("color-row");
+      const colorValue = document.getElementById("color-value");
+      const localeValue = document.getElementById("locale-value");
+      const themeBtn = settingsMenu!.querySelector('[data-theme="' + getCurrentTheme() + '"]');
+      const localeBtn = settingsMenu!.querySelector("[data-locale].active");
+      if (colorValue && themeBtn) {
+        colorValue.textContent = (themeBtn.querySelector(".popup-label") as HTMLElement)?.textContent?.trim() || "";
+      }
+      if (colorRow) colorRow.setAttribute("data-mode", getCurrentTheme());
+      if (localeValue && localeBtn) {
+        localeValue.textContent = (localeBtn.querySelector(".popup-label") as HTMLElement)?.textContent?.trim() || "";
+      }
+    }
+
+    /** 颜色模式：跟随 → 浅色 → 深色 → 跟随 */
+    function applyTheme(theme: string) {
+      try {
+        const s = JSON.parse(localStorage.getItem("chronicle.settings") || "{}");
+        s.theme = theme;
+        localStorage.setItem("chronicle.settings", JSON.stringify(s));
+      } catch (e) {}
+      if (theme === "follow" || theme === "system") document.documentElement.removeAttribute("data-theme");
+      else if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
+      else if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+      updateMenuState();
+    }
+
     settingBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (settingsMenu.classList.contains('is-open')) { settingsMenu.classList.remove('is-open'); }
@@ -448,33 +511,44 @@ const isBlogsActive = isActive("/blogs") || activePath === "/post" || activePath
     });
     document.addEventListener("click", (e) => {
       if (!settingsMenu.contains(e.target as Node) && e.target !== settingBtn) settingsMenu.classList.remove('is-open');
+      const target = e.target as Node;
+      if (!localeMenu?.contains(target) && !localeRow?.contains(target)) setLocaleMenu(false);
     });
     settingsMenu.querySelectorAll("[data-theme]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const theme = btn.getAttribute("data-theme");
-        try {
-          const s = JSON.parse(localStorage.getItem("chronicle.settings") || "{}");
-          s.theme = theme;
-          localStorage.setItem("chronicle.settings", JSON.stringify(s));
-        } catch (e) {}
-        if (theme === "follow" || theme === "system") document.documentElement.removeAttribute("data-theme");
-        else if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
-        else if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
-        updateMenuState();
+        applyTheme(btn.getAttribute("data-theme") || "follow");
         settingsMenu.classList.remove('is-open');
       });
+    });
+
+    // 颜色模式行：点一下轮换一档
+    const THEME_CYCLE = ["follow", "light", "dark"];
+    document.getElementById("color-row")?.addEventListener("click", () => {
+      const next = THEME_CYCLE[(THEME_CYCLE.indexOf(getCurrentTheme()) + 1) % THEME_CYCLE.length];
+      applyTheme(next);
+    });
+
+    // 语言行：展开/收起子菜单
+    const localeRow = document.getElementById("locale-row");
+    const localeMenu = document.getElementById("locale-menu");
+    function setLocaleMenu(open: boolean) {
+      localeMenu?.classList.toggle("is-open", open);
+      localeRow?.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    localeRow?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setLocaleMenu(!localeMenu?.classList.contains("is-open"));
     });
     settingsMenu.querySelectorAll("[data-locale]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const locale = btn.getAttribute("data-locale");
         const nextLocale = locale === "follow" ? getBrowserLocale() : locale;
         saveLocalePreference(locale || "follow");
+        setLocaleMenu(false);
         window.dispatchEvent(new CustomEvent('localeChanged', { detail: { locale } }));
         navigate(buildLocalizedClientPath(nextLocale) + window.location.search, { history: "replace" });
       });
     });
-    const aboutLink = settingsMenu.querySelector(".popup-item-link");
-    if (aboutLink) aboutLink.addEventListener("click", () => settingsMenu.classList.remove('is-open'));
     updateMenuState();
   }
 

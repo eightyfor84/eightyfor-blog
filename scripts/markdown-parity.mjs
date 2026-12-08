@@ -99,6 +99,10 @@ const normalise = (html) =>
     .replace(/<div class="mermaid-group">[\s\S]*?<\/div>/g, '')
     // details label is localised by the caller
     .replace(/<span class="details-chevron[^"]*"/g, '<span')
+    // 图片的 loading / fetchpriority 是页面级决策：SSG 会按「第几张图、上方还有
+    // 多少内容」把首图设成 eager + fetchpriority="high"，CMS 预览没有页面上下文，
+    // 只能给懒加载。这里比的是结构，加载优先级另行由 perf 检查覆盖。
+    .replace(/\s(?:fetchpriority|loading)="[^"]*"/g, '')
     // whitespace / attribute order noise
     .replace(/\s+/g, ' ')
     .replace(/> </g, '><')

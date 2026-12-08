@@ -148,7 +148,7 @@ html.immersive .nav-header {
 }
 .nav-content {
   display:flex; justify-content:space-between; align-items:center;
-  padding:0 2rem; height:100%; max-width:min(1400px + 20%,80% + 100px); margin:0 auto;
+  padding:0 1rem 0 1.5rem; height:100%; max-width:min(1400px + 20%,80% + 100px); margin:0 auto;
 }
 .main-content {
   flex:1; overflow-y:auto; overflow-x:hidden;
@@ -176,8 +176,8 @@ html.immersive .nav-header {
    both nav-link-full and nav-link-collapsed show side-by-side,
    and menu-toggle shows both hamburger + close icons. */
 .nav-settings-menu { position:fixed; opacity:0; pointer-events:none }
-.nav-link-swap { position:relative; display:inline-flex; align-items:center; justify-content:center }
-.nav-link-full { display:inline-block }
+.nav-link-swap { position:relative; display:inline-grid; grid-template-columns:1fr; align-items:center; justify-items:stretch; min-width:18px }
+.nav-link-full { display:block; min-width:0; overflow:hidden; white-space:nowrap }
 .nav-link-collapsed { position:absolute; max-width:0; opacity:0; overflow:hidden }
 .nav-close { display:none }
 .menu-toggle { display:none; background: none; border: none;  align-items: center;  justify-content: center;  width: 40px;  height: 40px;}
@@ -192,6 +192,19 @@ html.immersive .nav-header {
    裸 a 链接首帧即最终色（不再出现 accent→accent-dark 闪现）。 */
 a { color:var(--accent-readable, var(--accent-dark)); }
 
+/* ── 导航密度（镜像 nav-header.css 的 --nav-* 变量，首帧即最终尺寸）── */
+@media (max-width:1180px) {
+  .nav-links { gap:1rem; }
+  .nav-link { padding:0.5rem 0.7rem; }
+  .nav-actions { gap:0.6rem; }
+  .nav-setting-btn, .nav-action-link { width:36px; height:36px; }
+}
+@media (max-width:980px) {
+  .nav-links { gap:0.4rem; }
+  .nav-link { padding:0.5rem 0.45rem; }
+  .nav-actions { gap:0.35rem; }
+  .nav-setting-btn, .nav-action-link { width:34px; height:34px; }
+}
 /* ── Mobile (≤768px) ── */
 @media (max-width:768px) {
   .nav-actions { gap:0.5rem; }

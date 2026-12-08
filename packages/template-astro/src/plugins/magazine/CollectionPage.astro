@@ -58,7 +58,6 @@ const entries = collections.map(({ name, slug, collection }) => {
     href: buildLocalizedPath(locale, `/collection/${encodeURIComponent(slug)}`),
   };
 });
-const hasCovers = entries.some((entry) => Boolean(entry.cover));
 ---
 
 <link rel="stylesheet" href={stylesUrl} />
@@ -74,42 +73,51 @@ const hasCovers = entries.some((entry) => Boolean(entry.cover));
     <div class="collection-main">
       <section class="layer-list" id="collection-list-layer">
         <h1 class="section-title" tabindex="-1">{t('collection.title')}</h1>
-        <div class:list={['collections-grid', { 'has-covers': hasCovers }]} id="collections-grid" aria-label={t('collection.title')}>
-          {entries.length ? entries.map((entry, index) => (
-            <a
-              class="collection-card-link"
-              href={entry.href}
-              data-collection-slug={entry.slug}
-            >
-              <article class="post-card mtl-surface interactive interactive--hl interactive--motion collection-card">
-                <div class:list={['collection-card-cover', entry.cover ? 'has-image' : 'is-empty']}>
-                  {showCovers && entry.cover ? (
+        <div class="collections-grid" id="collections-grid" aria-label={t('collection.title')}>
+          {entries.length ? entries.map((entry, index) => {
+            const hasCover = showCovers && Boolean(entry.cover);
+            return (
+              <a
+                class="collection-card-link"
+                href={entry.href}
+                data-collection-slug={entry.slug}
+              >
+                <article
+                  class:list={[
+                    'post-card',
+                    'mtl-surface',
+                    'interactive',
+                    'interactive--hl',
+                    'interactive--motion',
+                    'collection-card',
+                    { 'is-empty': !entry.cover, 'has-cover': hasCover },
+                  ]}
+                >
+                  {hasCover ? (
                     <ChronicleImage
                       src={entry.cover}
                       alt={entry.name}
                       class="collection-cover-img"
                       width={640}
-                      height={360}
-                      sizes="(max-width: 720px) 100vw, 360px"
+                      height={800}
+                      sizes="(max-width: 720px) 100vw, 320px"
                       loading={index === 0 ? 'eager' : 'lazy'}
                       decoding="async"
                     />
                   ) : null}
-                </div>
-                <div class="collection-card-content">
-                  <div class="collection-card-heading">
+                  <span class="collection-card-meta">
+                    {t(entry.posts === 1 ? 'collection.postsCountOne' : 'collection.postsCount').replace('{count}', String(entry.posts))}
+                  </span>
+                  <div class="collection-card-body">
                     <h3 class="collection-card-title font-semibold">{entry.name}</h3>
-                    <span class="collection-card-meta">
-                      {t(entry.posts === 1 ? 'collection.postsCountOne' : 'collection.postsCount').replace('{count}', String(entry.posts))}
-                    </span>
+                    {entry.description ? (
+                      <p class="collection-card-desc"><span>{entry.description}</span></p>
+                    ) : null}
                   </div>
-                  {entry.description ? (
-                    <p class="collection-card-desc">{entry.description}</p>
-                  ) : null}
-                </div>
-              </article>
-            </a>
-          )) : (
+                </article>
+              </a>
+            );
+          }) : (
             <div class="collections-empty">{t('collection.empty')}</div>
           )}
         </div>

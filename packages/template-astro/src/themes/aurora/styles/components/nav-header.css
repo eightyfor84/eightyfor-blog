@@ -41,11 +41,23 @@
     backdrop-filter: none !important;
   }
 
+  /* 导航密度：间距、内距、按钮尺寸都走变量，断点只改变量值——
+     这样展开态和折叠态（nav-collapsed）会一起响应，不会只缩一半 */
+  .nav-header{
+    --nav-link-gap: 2rem;
+    --nav-link-gap-collapsed: 0.75rem;
+    --nav-link-pad-x: 1rem;
+    --nav-link-pad-x-collapsed: 0.7rem;
+    --nav-actions-gap: 0.75rem;
+    --nav-action-size: 40px;
+    --nav-gear-pad: 8px;
+  }
+
   .nav-header .nav-content{
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0 2rem;
+    padding: 0 1rem 0 1.5rem;
     height: 100%;
     max-width: min(calc(1400px + 20%), calc(80% + 100px));
     margin: 0 auto;
@@ -148,23 +160,26 @@
   .nav-header .nav-actions{
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--nav-actions-gap);
     transition: gap 0.2s ease;
   }
 
   .nav-links{
     display: flex;
     align-items: center;
-    gap: 2rem;
+    gap: var(--nav-link-gap);
+    /* 折叠/展开时与文字收缩同步，避免间距瞬变 */
+    transition: gap 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .nav-link{
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: 0 0 auto;
     color: var(--app-text-sec);
     text-decoration: none;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem var(--nav-link-pad-x);
     border-radius: 6px;
     transition:
       background-color 0.4s ease,
@@ -174,12 +189,16 @@
     white-space: nowrap;
   }
 
+  /* 单列网格：收起时 1fr → 0fr。max-width 从 12rem 动画会在前 2/3 没反应、
+     最后一段突然收缩（窄间距下特别像弹跳），网格列宽是从内容宽度算的。 */
   .nav-link-swap{
     position: relative;
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns: 1fr;
     align-items: center;
-    justify-content: center;
+    justify-items: stretch;
     min-width: 18px;
+    transition: grid-template-columns 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .nav-link.router-link-active{
@@ -194,13 +213,14 @@
 
   .nav-link-full{
     position: relative;
-    display: inline-block;
+    display: block;
+    min-width: 0;
+    text-align: center;
     overflow: hidden;
-    max-width: 12rem;
+    white-space: nowrap;
     opacity: 1;
     transform: translateX(0);
     transition:
-      max-width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
       opacity 0.3s ease,
       transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -231,9 +251,13 @@
     flex: 0 0 auto;
   }
 
+  .nav-header.nav-collapsed:not(.at-top) .nav-link-swap,
+  html.focus .nav-header.nav-collapsed .nav-link-swap{
+    grid-template-columns: 0fr;
+  }
+
   .nav-header.nav-collapsed:not(.at-top) .nav-link-full,
   html.focus .nav-header.nav-collapsed .nav-link-full{
-    max-width: 0;
     opacity: 0;
     transform: translateX(-4px);
   }
@@ -245,9 +269,13 @@
     transform: translateX(0);
   }
 
+  .nav-header.nav-collapsed:not(.at-top) .nav-link.router-link-active .nav-link-swap,
+  html.focus .nav-header.nav-collapsed .nav-link.router-link-active .nav-link-swap{
+    grid-template-columns: 1fr;
+  }
+
   .nav-header.nav-collapsed:not(.at-top) .nav-link.router-link-active .nav-link-full,
   html.focus .nav-header.nav-collapsed .nav-link.router-link-active .nav-link-full{
-    max-width: 12rem;
     opacity: 1;
     transform: translateX(0);
   }
@@ -257,6 +285,30 @@
     max-width: 0;
     opacity: 0;
     transform: translateX(4px);
+  }
+
+  @media (max-width: 1180px){
+    .nav-header{
+      --nav-link-gap: 1rem;
+      --nav-link-gap-collapsed: 0.5rem;
+      --nav-link-pad-x: 0.7rem;
+      --nav-link-pad-x-collapsed: 0.5rem;
+      --nav-actions-gap: 0.6rem;
+      --nav-action-size: 36px;
+      --nav-gear-pad: 6px;
+    }
+  }
+
+  @media (max-width: 980px){
+    .nav-header{
+      --nav-link-gap: 0.4rem;
+      --nav-link-gap-collapsed: 0.3rem;
+      --nav-link-pad-x: 0.45rem;
+      --nav-link-pad-x-collapsed: 0.35rem;
+      --nav-actions-gap: 0.35rem;
+      --nav-action-size: 34px;
+      --nav-gear-pad: 4px;
+    }
   }
 
   .nav-link-search{
@@ -269,8 +321,8 @@
     align-items: center;
     justify-content: center;
     text-decoration: none;
-    width: 40px;
-    height: 40px;
+    width: var(--nav-action-size);
+    height: var(--nav-action-size);
     border-radius: 6px;
     color: var(--app-text-sec);
     transition: all 0.3s ease;
@@ -304,7 +356,10 @@
     background: transparent;
     border: none;
     color: var(--app-text-sec);
-    padding: 0 8px;
+    /* 首屏 critical CSS 把按钮钉死成 40×40，这里用变量覆盖，窄窗口才收得下去 */
+    width: var(--nav-action-size);
+    height: var(--nav-action-size);
+    padding: 0 var(--nav-gear-pad);
     cursor: pointer;
     transition: color 0.3s ease;
     display: flex;
@@ -326,13 +381,13 @@
     color: var(--comp-text-sec);
     backdrop-filter: blur(12px);
     border-radius: 12px;
-    min-width: 250px;
+    min-width: 260px;
     max-width: min(1400px + 20%, 80% + 100px);
     box-sizing: border-box;
     padding: 6px;
     gap: 2px;
     z-index: 10000;
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     opacity: 0;
     pointer-events: none;
     transform: translateY(-4px);
@@ -380,6 +435,67 @@
   .nav-settings-menu .popup-item.active{
     background: var(--highlight);
     color: var(--comp-text-pri-hl);
+  }
+
+  /* 分组标题：只在抽屉里出现（桌面浮层的上下文已足够明确） */
+  .nav-settings-menu .popup-section-label{
+    display: none;
+  }
+
+  /* 主题三选一的竖排列表只留作数据源，不渲染 */
+  .nav-settings-menu .popup-segmented.popup-segmented--theme{
+    display: none;
+  }
+
+  /* 桌面与抽屉共用的「整行控件」：图标 + 标签 + 当前值/箭头 */
+  .nav-settings-menu .popup-row{
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.4em;
+  }
+
+  .nav-settings-menu .popup-row-icon{
+    flex: 0 0 auto;
+    display: inline-flex;
+    width: 1.25em;
+    height: 1.25em;
+  }
+
+  .nav-settings-menu .popup-row-icon svg{
+    width: 100%;
+    height: 100%;
+  }
+
+  .nav-settings-menu .popup-row-label{
+    flex: 1 1 auto;
+  }
+
+  .nav-settings-menu .popup-row-value{
+    flex: 0 0 auto;
+    color: var(--comp-text-pri);
+  }
+
+  .nav-settings-menu .popup-row-chevron{
+    flex: 0 0 auto;
+    opacity: 0.6;
+    transition: transform 0.2s ease;
+  }
+
+  .nav-settings-menu .popup-row[aria-expanded="true"] .popup-row-chevron{
+    transform: rotate(90deg);
+  }
+
+  .nav-settings-menu .popup-menu{
+    display: none;
+  }
+
+  .nav-settings-menu .popup-menu.is-open{
+    display: block;
+  }
+
+  /* 语言子菜单选项仍是整行，缩进一层 */
+  .nav-settings-menu .popup-menu .popup-item{
+    padding-left: 1.6rem;
   }
 
   .nav-settings-menu .popup-item:not(.active):hover{
@@ -569,16 +685,89 @@
       display: flex;
     }
 
+    /* 抽屉：整列上对齐（展开语言子菜单时只有下方变长，不会整体重新居中） */
+    .nav-links{
+      justify-content: flex-start;
+      align-items: stretch;
+      gap: 2px;
+      padding: 72px 24px 32px;
+      box-sizing: border-box;
+    }
+
+    /* 导航项改成整行排列：左文字、右控件、同内距 */
     .nav-link{
-      font-size: 1.5em;
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+      justify-content: flex-start;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-size: 1.25em;
     }
 
     .nav-header .nav-setting-btn{
       z-index: 102;
+      /* 顶栏只留「菜单 + 搜索」：设置项并进导航抽屉 */
+      display: none;
     }
 
-    .nav-settings-menu .popup-item{
-      padding: 8px 14px;
+    /* 抽屉里的设置面板：与导航项共享左边缘和行网格（对齐），但矮一档、暗一档 */
+    .nav-settings-menu.in-drawer{
+      position: static;
+      opacity: 1;
+      pointer-events: auto;
+      transform: none;
+      top: auto;
+      right: auto;
+      width: 100%;
+      max-width: 420px;
+      min-width: 0;
+      margin: 44px auto 0;
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      backdrop-filter: none;
+      align-items: stretch;
+      gap: 2px;
+      font-size: 1.25em;
+    }
+
+    .nav-settings-menu.in-drawer .popup-section-label{
+      display: block;
+      padding: 0 1rem 6px;
+      font-size: 0.66em;
+      line-height: 1.4;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--comp-text-sec);
+      opacity: 0.8;
+    }
+
+    .nav-settings-menu.in-drawer .popup-item{
+      justify-content: space-between;
+      width: 100%;
+      gap: 0.5em;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      color: var(--comp-text-sec);
+      font-size: 0.82em;
+    }
+
+    .nav-settings-menu.in-drawer .popup-label{
+      flex: 1 1 auto;
+      text-align: left;
+    }
+
+    .nav-settings-menu.in-drawer .popup-check svg{
+      width: 1em;
+      height: 1em;
+    }
+
+    /* 语言子菜单：缩进一层 */
+    .nav-settings-menu.in-drawer .popup-menu{
+      padding-left: 1.6rem;
     }
   }
 
@@ -598,8 +787,8 @@
   @media (min-width: 769px) {
     .nav-header.nav-collapsed:not(.at-top) .nav-link:not(.router-link-active),
     html.focus .nav-header.nav-collapsed .nav-link:not(.router-link-active){
-      padding-left: 0.7rem;
-      padding-right: 0.7rem;
+      padding-left: var(--nav-link-pad-x-collapsed);
+      padding-right: var(--nav-link-pad-x-collapsed);
     }
   }
 
@@ -647,13 +836,13 @@
 @media (max-width: 768px) {
   .nav-links .nav-close {
     position: absolute;
-    top: 20px;
-    right: 20px;
+    top: 1rem;
+    right: 1rem;
     background: transparent;
     border: none;
     color: var(--app-text-pri);
-    width: 44px;
-    height: 44px;
+    width: 2rem;
+    height: 2rem;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -665,8 +854,8 @@
     justify-content: center;
   }
   .nav-links .nav-close .nav-close-icon svg {
-    width: 32px;
-    height: 32px;
+    width: 1.5rem;
+    height: 1.5rem;
     display: block;
     stroke: currentColor;
   }

@@ -9,7 +9,7 @@
  */
 
 import { ref, type Ref } from 'vue'
-import { readYaml, readJson, writeYaml, writeJson, reindexPosts } from '../data/dataAccess'
+import { readYaml, readJson, writeYaml, writeJson, reindexPosts, dropYamlKeys } from '../data/dataAccess'
 import { getMapping } from '../data/schemaRegistry'
 import { schemaStore, syncSchemas } from './schemaApi'
 import { resolveBackgroundUrlAsync, readBackgroundMeta, discoverBackendBgUrlAsync } from '../utils/backgroundSettings'
@@ -468,6 +468,14 @@ function stripVirtualKeys(value: any): any {
       }
       if (ok && contentFile && Object.keys(contentPayload).length > 0) {
         ok = await writeYaml(contentFile, JSON.parse(JSON.stringify(contentPayload)))
+      }
+      // Config and content own separate files. writeYaml merges instead of
+      // replacing, so a key that once leaked into the wrong file would survive
+      // every save — drop the foreign keys explicitly on each write.
+      if (ok && contentFile && contentKeys.length) {
+        const schemaKeys = Object.keys(schema.value?.properties || {})
+        ok = (await dropYamlKeys(contentFile, schemaKeys.filter((k) => !contentKeys.includes(k)))) && ok
+        ok = (await dropYamlKeys(mapping.filePath, contentKeys)) && ok
       }
 
       // Write cross-file fields (x-file) — Document API preserves hand-written comments.

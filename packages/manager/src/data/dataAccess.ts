@@ -176,6 +176,30 @@ export async function writeYaml(relativePath: string, data: unknown): Promise<bo
   }
 }
 
+/**
+ * Delete top-level keys from a YAML file (Document API, comments preserved).
+ * Used to keep plugin config and plugin content from bleeding into each other:
+ * a key that leaked once would otherwise survive every merge-write forever.
+ */
+export async function dropYamlKeys(relativePath: string, keys: string[]): Promise<boolean> {
+  if (!keys.length) return true
+  try {
+    const existing = await readText(relativePath)
+    if (!existing) return true
+    const YAML = await import('yaml')
+    const doc = YAML.parseDocument(existing, { keepSourceTokens: true })
+    let changed = false
+    for (const key of keys) {
+      if (doc.has(key)) { doc.delete(key); changed = true }
+    }
+    if (!changed) return true
+    return writeText(relativePath, doc.toString({ lineWidth: -1 }))
+  } catch (e) {
+    console.error('[dataAccess.dropYamlKeys] failed:', relativePath, e)
+    return false
+  }
+}
+
 /** 递归把 payload 的每个路径 setIn 到 YAML Document（对象递归、标量/数组/空对象直接 set）。 */
 function applyPayload(doc: any, payload: Record<string, any>, prefix: string[] = []): void {
   for (const [k, v] of Object.entries(payload || {})) {

@@ -1,6 +1,6 @@
 .site-footer {
   margin-top: 0;
-  padding: 1.5rem 1.25rem 2rem;
+  padding: 1.5rem 1.5rem 2rem;
   background: linear-gradient(to bottom, transparent, var(--app-bg-pri));
   color: var(--comp-text-sec);
   font-size: 0.8rem;

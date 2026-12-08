@@ -180,6 +180,10 @@ async function main() {
     }
     const doc = existing ? YAML.parseDocument(existing, { keepSourceTokens: true }) : new YAML.Document()
     applyPayload(doc, defaults)
+    // 配置与内容分文件：清掉不属于本文件的顶层键（合并写会让错放的键永久滞留）
+    if (contentKeys?.length) {
+      for (const key of contentKeys) if (doc.has(key)) doc.delete(key)
+    }
     if (!DRY_RUN) writeText(file, doc.toString({ lineWidth: -1 }))
     log(file + ' 已重置' + (DRY_RUN ? '（dry-run）' : ''))
     if (contentFile && Object.keys(contentPayload).length > 0) {
@@ -188,6 +192,8 @@ async function main() {
         ? YAML.parseDocument(contentExisting, { keepSourceTokens: true })
         : new YAML.Document()
       applyPayload(contentDoc, contentPayload)
+      const foreign = Object.keys(sch.properties || {}).filter((k) => !contentKeys.includes(k))
+      for (const key of foreign) if (contentDoc.has(key)) contentDoc.delete(key)
       if (!DRY_RUN) writeText(contentFile, contentDoc.toString({ lineWidth: -1 }))
       log(contentFile + ' 已重置' + (DRY_RUN ? '（dry-run）' : ''))
     }

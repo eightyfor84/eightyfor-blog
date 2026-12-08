@@ -11,7 +11,7 @@
 
 import { ref } from 'vue'
 import { schemaStore, syncSchemas } from './schemaApi'
-import { writeYaml, writeJson, writeText, deleteDir, deleteFile, mkdir, readDir } from '../data/dataAccess'
+import { writeYaml, writeJson, writeText, deleteDir, deleteFile, mkdir, readDir, dropYamlKeys } from '../data/dataAccess'
 import { buildPostIndexFile } from '@chronicle/shared/src/postIndex'
 import systemSettings from '../../schemas/system-settings.schema.json'
 import { collectionsMeta } from '../../../template-astro/src/plugins/collections/meta'
@@ -138,6 +138,14 @@ export function useGlobalReset() {
       if (!ok) return false
       if (meta?.contentFile && Object.keys(contentPayload).length > 0) {
         ok = await writeYaml(meta.contentFile, contentPayload)
+        if (!ok) return false
+        // Config keys must not live in the content file (and vice versa) —
+        // a stray key would otherwise survive every later merge-write.
+        const ownedKeys = meta.contentKeys!
+        const schemaKeys = Object.keys(sch.properties || {})
+        ok = await dropYamlKeys(meta.contentFile, schemaKeys.filter((k) => !ownedKeys.includes(k)))
+        if (!ok) return false
+        ok = await dropYamlKeys(file, ownedKeys)
         if (!ok) return false
       }
     }
