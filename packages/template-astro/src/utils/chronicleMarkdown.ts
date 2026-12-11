@@ -47,6 +47,12 @@ const md = new MarkdownIt({
   breaks: false,
 });
 
+// Wide tables: wrap in a scroll container so CSS can grow them to their natural
+// width (capped at 1000px) instead of squeezing columns. Narrow tables keep
+// width:100%. Both renderers must emit the same markup.
+md.renderer.rules.table_open = () => '<div class="table-scroll"><table>\n';
+md.renderer.rules.table_close = () => '</table></div>\n';
+
 // Explicit protocol whitelist (P3-6): the old trailing [a-zA-Z][a-zA-Z0-9+.-]*:
 // branch accepted ANY protocol (e.g. javascript:). Now only known-safe ones pass.
 //

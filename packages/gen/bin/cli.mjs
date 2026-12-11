@@ -59,6 +59,9 @@ Build Options:
   --codeDir, -c   <path>   Path to Astro project directory
   --targetDir, -t <path>   Where to place final build output
   --granularity, -g <full|posts|index>  Build granularity (default: full)
+  --keep-astro-cache       Keep the .astro content cache between builds
+  --profile                Time every build phase and hook; writes
+                           .chronicle/build-profile.json and prints a table
 
 Migrate Options:
   --dataDir, -d   <path>   Path to data directory (default: data)

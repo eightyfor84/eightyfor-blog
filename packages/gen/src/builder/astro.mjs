@@ -13,6 +13,8 @@ import { execSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, rmSync, chmodSync, renameSync, readdirSync } from 'node:fs';
 import { join, resolve, parse, dirname } from 'node:path';
 import { assertContentModel } from './contentModel.mjs';
+import { recordPhase, flushProfile, readProfile, printBuildReport, isProfileEnabled, getProfileFile, setProfileEnabled } from './profile.mjs';
+import { computeBuildSignature, isUpToDate, writeManifest } from './manifest.mjs';
 
 // ── CLI argument parsing ──────────────────────────────────
 
@@ -24,6 +26,8 @@ function parseArgs(argv) {
     else if (argv[i] === '--targetDir' || argv[i] === '-t') args.targetDir = argv[++i];
     else if (argv[i] === '--granularity' || argv[i] === '-g') args.granularity = argv[++i];
     else if (argv[i] === '--keep-astro-cache') args.keepAstroCache = true;
+    else if (argv[i] === '--profile') args.profile = true;
+    else if (argv[i] === '--force') args.force = true;
   }
   return args;
 }
@@ -144,10 +148,10 @@ function syncBuildOutputByGranularity(distDir, targetDir, granularity) {
 /**
  * Run a complete Astro SSG build.
  *
- * @param {{ dataDir: string, codeDir: string, targetDir: string, granularity?: string, keepAstroCache?: boolean }} opts
- * @returns {{ success: boolean, codeDir: string, targetDir: string, granularity: string, copiedPaths: string[], duration: number, distDir: string }}
+ * @param {{ dataDir: string, codeDir: string, targetDir: string, granularity?: string, keepAstroCache?: boolean, profile?: boolean, force?: boolean }} opts
+ * @returns {{ success: boolean, skipped?: boolean, codeDir: string, targetDir: string, granularity: string, copiedPaths: string[], duration: number, distDir: string }}
  */
-export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepAstroCache }) {
+export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepAstroCache, profile, force }) {
   if (!codeDir || !existsSync(codeDir)) {
     throw new Error(`Frontend code dir not found: ${codeDir}`);
   }
@@ -156,20 +160,48 @@ export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepA
   }
 
   const startTime = Date.now();
+  if (profile) setProfileEnabled(true);
+  const profileFile = getProfileFile();
 
-  // 0. Content model preflight — refuse data this build cannot read
-  //    (site.yml `contentModel`; warns when the marker is absent).
+  // ── Phase 0: short-circuit when nothing that affects the output changed ──
+  // Only a full build can be skipped: partial granularities rewrite a subset of
+  // the target and must always run.
+  const isFullBuild = !granularity || granularity === 'full';
+  const buildSignature = isFullBuild ? computeBuildSignature({ dataDir, codeDir }) : null;
+  if (buildSignature && !force && isUpToDate({ codeDir, targetDir, signature: buildSignature })) {
+    const duration = Date.now() - startTime;
+    console.log(`[chronicle-gen] no changes since the last build (${buildSignature.slice(0, 12)}) — skipped in ${duration}ms`);
+    return {
+      success: true,
+      skipped: true,
+      codeDir,
+      targetDir,
+      granularity: 'full',
+      copiedPaths: [],
+      duration,
+      distDir: join(codeDir, 'dist'),
+    };
+  }
+
+  // ── Phase 1: content model preflight ───────────────────────────────
+  //    Refuse data this build cannot read (site.yml `contentModel`;
+  //    warns when the marker is absent).
+  console.log('[chronicle-gen] ▸ 1/3 content-model preflight');
+  const tPreflight = performance.now();
   assertContentModel(dataDir);
 
-  // 1. Sync settings (no-op in Aurora)
+  // Sync settings (no-op in Aurora)
   await syncBuildSettings(dataDir, codeDir);
+  recordPhase('1/3 content-model preflight', performance.now() - tPreflight);
 
-  // 2. posts/index.json is rebuilt by the template itself: the
-  //    chronicle-data-index integration in astro.config.mjs runs before any
-  //    page renders, so `astro build` (not just this generator) has a fresh
-  //    index.
-  // 3. Run Astro build (vite plugin chronicle-asset-pipeline handles image compression + asset copying)
-  console.log('[chronicle-gen] Building in:', codeDir);
+  // ── Phase 2: Astro build ───────────────────────────────────────────
+  // posts/index.json is rebuilt by the template itself: the chronicle-data-index
+  // integration in astro.config.mjs runs before any page renders, so
+  // `astro build` (not just this generator) has a fresh index.
+  // The vite plugin chronicle-asset-pipeline handles image compression + asset
+  // copying inside this step, so its cost lands in the hooks table.
+  console.log('[chronicle-gen] ▸ 2/3 astro build');
+  const tBuild = performance.now();
   execSync('npm run build', {
     cwd: codeDir,
     stdio: 'inherit',
@@ -179,19 +211,44 @@ export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepA
       DATA_SOURCE: 'local',
       NODE_OPTIONS: process.env.NODE_OPTIONS || '--max-old-space-size=768',
       ...(keepAstroCache ? { CHRONICLE_KEEP_ASTRO_CACHE: '1' } : {}),
+      ...(isProfileEnabled() ? {
+        CHRONICLE_PROFILE: '1',
+        CHRONICLE_PROFILE_OUT: profileFile,
+        CHRONICLE_PROFILE_SIDE: 'astro',
+      } : {}),
     },
   });
+  recordPhase('2/3 astro build', performance.now() - tBuild);
 
   const distDir = join(codeDir, 'dist');
   if (!existsSync(distDir)) {
     throw new Error(`Build output not found: ${distDir}`);
   }
 
-  // 4. Sync output to target
+  // ── Phase 3: sync output to target ─────────────────────────────────
+  console.log('[chronicle-gen] ▸ 3/3 sync output');
+  const tSync = performance.now();
   const result = syncBuildOutputByGranularity(distDir, targetDir, granularity || 'full');
+  recordPhase('3/3 sync output', performance.now() - tSync);
   const duration = Date.now() - startTime;
 
+  // Record what this build was made from, so the next invocation can skip.
+  if (buildSignature) {
+    writeManifest(codeDir, {
+      signature: buildSignature,
+      targetDir,
+      distDir,
+      at: new Date().toISOString(),
+    });
+  }
+
   console.log(`[chronicle-gen] Build completed in ${duration}ms`);
+
+  if (isProfileEnabled()) {
+    // Merge the hook timings the Astro child wrote on its way out.
+    flushProfile({ hooks: readProfile(profileFile)?.hooks ?? [] });
+    printBuildReport(profileFile);
+  }
 
   return {
     success: true,
@@ -213,7 +270,7 @@ export function buildCommand(argv = []) {
 
 async function doBuild(args) {
   if (!args.dataDir || !args.codeDir || !args.targetDir) {
-    console.error('Usage: npx chronicle-gen build --dataDir <path> --codeDir <path> --targetDir <path> [--granularity full|posts|index] [--keep-astro-cache]');
+    console.error('Usage: npx chronicle-gen build --dataDir <path> --codeDir <path> --targetDir <path> [--granularity full|posts|index] [--keep-astro-cache] [--profile] [--force]');
     process.exit(1);
   }
 

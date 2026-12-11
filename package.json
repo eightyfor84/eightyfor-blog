@@ -1,6 +1,6 @@
 {
   "name": "chronicle",
-  "version": "4.0.3",
+  "version": "4.0.4",
   "description": "Local-first, git-backed Astro blog template with a built-in CMS — Markdown + YAML, no database, no runtime.",
   "keywords": [
     "astro",
@@ -74,6 +74,7 @@
     "check:commands": "node scripts/check-commands.mjs",
     "preview": "node scripts/serve-dist.mjs",
     "stop": "bash scripts/stop.sh",
-    "check:astro": "npm run check --workspace=@chronicle/template-astro"
+    "check:astro": "npm run check --workspace=@chronicle/template-astro",
+    "check:critical": "node scripts/check-critical.mjs"
   }
 }

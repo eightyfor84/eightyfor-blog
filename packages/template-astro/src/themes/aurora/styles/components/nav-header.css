@@ -816,7 +816,7 @@
   cursor: default;
   flex: 1 1 auto;
   min-width: 0;
-  max-width: calc(100vw - 240px);
+  max-width: calc(100vw - 160px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

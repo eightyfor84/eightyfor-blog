@@ -108,6 +108,13 @@ const metaDescription =
         {friendsCards.map((card) => {
           const storyHref = getStoryHref(card);
           const hasAvatar = Boolean(card.avatar);
+          const domain = (() => {
+            try {
+              return new URL(card.link).hostname.replace(/^www\./, "");
+            } catch {
+              return "";
+            }
+          })();
           return (
             <article
               class={`friend-card mtl-surface interactive interactive--hl interactive--motion friend-card--${card.style}${card.featured ? " friend-card--featured" : ""}`}
@@ -137,6 +144,9 @@ const metaDescription =
                 <div class="friend-card__heading">
                   <div class="friend-card__name-wrap">
                     <h3>{card.name}</h3>
+                    {domain ? (
+                      <span class="friend-card__domain">{domain}</span>
+                    ) : null}
                     {/* homepage button removed - clicking card handles home navigation */}
                   </div>
                 </div>

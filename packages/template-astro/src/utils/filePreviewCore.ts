@@ -2,6 +2,9 @@
  * File preview modal — vanilla JS rendering core.
  * Lazy-loaded on first click via dynamic import().
  * DOM refs are re-queried on each open() to survive soft navigation.
+ *
+ * Every mode renders into the same shell (header + body); images zoom/pan
+ * inside the body instead of taking over a second overlay.
  */
 
 function $$<T extends HTMLElement>(root: Element | null, sel: string) { return root?.querySelector(sel) as T | null; }
@@ -44,25 +47,24 @@ function getDom() {
   if (!root) return null;
   return {
     root,
-    fileOverlay: $$<HTMLElement>(root, '.file-preview-overlay'),
-    imgOverlay: $$<HTMLElement>(root, '.image-preview-overlay'),
-    imgEl: (root.querySelector('.image-preview-overlay img') || null) as HTMLImageElement | null,
+    overlay: $$<HTMLElement>(root, '.file-preview-overlay'),
+    body: $$<HTMLElement>(root, '.file-preview-body'),
+    title: $$<HTMLElement>(root, '.file-preview-title'),
+    download: $$<HTMLAnchorElement>(root, '.preview-action-btn[download]'),
+    encoding: $$<HTMLSelectElement>(root, '.encoding-select'),
   };
 }
 
+function fileName(url: string): string {
+  return decodeURIComponent((url.split('?')[0].split('#')[0].split('/').pop() || ''));
+}
+
 // ── Show / hide ─────────────────────────────────────────
-function showOverlay(dom: NonNullable<ReturnType<typeof getDom>>, mode: 'file' | 'image') {
+function showOverlay(dom: NonNullable<ReturnType<typeof getDom>>) {
   dom.root.dataset.state = 'visible';
   dom.root.setAttribute('aria-hidden', 'false');
   dom.root.style.display = '';
   document.body.style.overflow = 'hidden';
-  if (mode === 'image') {
-    if (dom.imgOverlay) dom.imgOverlay.style.display = '';
-    if (dom.fileOverlay) dom.fileOverlay.style.display = 'none';
-  } else {
-    if (dom.imgOverlay) dom.imgOverlay.style.display = 'none';
-    if (dom.fileOverlay) dom.fileOverlay.style.display = '';
-  }
 }
 
 function hideOverlay(dom: NonNullable<ReturnType<typeof getDom>>) {
@@ -70,11 +72,16 @@ function hideOverlay(dom: NonNullable<ReturnType<typeof getDom>>) {
   dom.root.setAttribute('aria-hidden', 'true');
   dom.root.style.display = 'none';
   document.body.style.overflow = '';
-  if (dom.imgOverlay) dom.imgOverlay.style.display = 'none';
-  if (dom.fileOverlay) dom.fileOverlay.style.display = 'none';
+  if (dom.body) dom.body.innerHTML = '';
 }
 
 // ── Renderers ───────────────────────────────────────────
+function renderImage(bodyEl: HTMLElement, url: string, title: string) {
+  bodyEl.innerHTML =
+    '<div class="fp-image"><img src="' + url + '" alt="' + title.replace(/"/g, '&quot;') + '" draggable="false"></div>';
+  applyImg($$(bodyEl, '.fp-image img') as HTMLImageElement | null);
+}
+
 function renderFileBody(bodyEl: HTMLElement, url: string, type: string, title: string) {
   switch (type) {
     case 'audio':
@@ -88,12 +95,15 @@ function renderFileBody(bodyEl: HTMLElement, url: string, type: string, title: s
       break;
     case 'file':
     default:
-      bodyEl.innerHTML = '<div class="fp-file" style="flex-direction:column"><p class="filename" style="font-size:1.2rem">' + (title || url.split('/').pop() || 'File') + '</p><p class="fp-unsupported">Preview not available for this file type.</p></div>';
+      bodyEl.innerHTML = '<div class="fp-file" style="flex-direction:column"><p class="filename" style="font-size:1.2rem">' + (title || fileName(url) || 'File') + '</p><p class="fp-unsupported">Preview not available for this file type.</p></div>';
   }
 }
 
 async function renderText(bodyEl: HTMLElement, url: string, encoding: string) {
-  bodyEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--app-text-sec,#a9a9a9);">Loading…</div>';
+  bodyEl.innerHTML =
+    '<div class="text-wrapper"><div class="text-scroll-container">' +
+    '<div class="loading-state">Loading…</div>' +
+    '</div></div>';
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error('Fetch failed: ' + res.status);
@@ -104,9 +114,15 @@ async function renderText(bodyEl: HTMLElement, url: string, encoding: string) {
     const maxLen = 50000;
     const display = decoded.length > maxLen ? decoded.slice(0, maxLen) + '\n\n… (truncated)' : decoded;
     const escaped = display.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    bodyEl.innerHTML = '<div class="chr-md"><pre class="fp-text">' + escaped + '</pre></div>';
+    bodyEl.innerHTML =
+      '<div class="text-wrapper"><div class="text-scroll-container">' +
+      '<pre class="fp-text">' + escaped + '</pre>' +
+      '</div></div>';
   } catch (e: any) {
-    bodyEl.innerHTML = '<div class="fp-file" style="flex-direction:column"><p>' + (e?.message || 'Failed to load') + '</p></div>';
+    bodyEl.innerHTML =
+      '<div class="text-wrapper"><div class="text-scroll-container">' +
+      '<div class="fp-file" style="flex-direction:column"><p>' + (e?.message || 'Failed to load') + '</p></div>' +
+      '</div></div>';
   }
 }
 
@@ -116,31 +132,51 @@ function bindEvents(dom: NonNullable<ReturnType<typeof getDom>>) {
   if (_bound) return;
   _bound = true;
 
-  const { root, fileOverlay, imgOverlay, imgEl } = dom;
+  const { root, overlay } = dom;
+  if (!overlay) return;
 
-  imgOverlay?.addEventListener('wheel', (e) => {
+  // Image zoom / pan — the <img> is looked up per event, it is re-created
+  // every time a preview opens.
+  const imgOf = () => $$<HTMLImageElement>(overlay, '.fp-image img');
+
+  overlay.addEventListener('wheel', (e) => {
+    const img = imgOf();
+    if (!img) return;
     e.preventDefault();
     is.scale = Math.min(Math.max(0.5, is.scale * (e.deltaY > 0 ? 0.9 : 1.1)), 5);
-    applyImg(imgEl);
+    applyImg(img);
+  }, { passive: false });
+
+  overlay.addEventListener('mousedown', (e) => {
+    const img = imgOf();
+    if (!img) return;
+    const target = e.target as HTMLElement;
+    if (target !== img && !target.classList.contains('fp-image')) return;
+    is.dragging = true;
+    is.startX = e.clientX - is.x;
+    is.startY = e.clientY - is.y;
+    img.classList.add('is-dragging');
+    img.style.cursor = 'grabbing';
   });
-  imgOverlay?.addEventListener('mousedown', (e) => {
-    const container = imgOverlay ? $$(imgOverlay, '.image-preview-container') : null;
-    if (e.target === imgEl || e.target === container) {
-      is.dragging = true; is.startX = e.clientX - is.x; is.startY = e.clientY - is.y;
-      if (imgEl) imgEl.style.cursor = 'grabbing';
-    }
-  });
+
   window.addEventListener('mousemove', (e) => {
     if (!is.dragging) return;
-    is.x = e.clientX - is.startX; is.y = e.clientY - is.startY;
-    applyImg(imgEl);
+    is.x = e.clientX - is.startX;
+    is.y = e.clientY - is.startY;
+    applyImg(imgOf());
   });
-  window.addEventListener('mouseup', () => { is.dragging = false; if (imgEl) imgEl.style.cursor = 'grab'; });
 
-  fileOverlay?.addEventListener('click', (e) => { if (e.target === fileOverlay) hideOverlay(dom); });
-  fileOverlay ? $$(fileOverlay, '.preview-header-actions button')?.addEventListener('click', () => hideOverlay(dom)) : null;
-  imgOverlay ? $$(imgOverlay, '.preview-header-actions button')?.addEventListener('click', () => hideOverlay(dom)) : null;
-  imgOverlay?.addEventListener('click', (e) => { if (e.target === imgOverlay) hideOverlay(dom); });
+  window.addEventListener('mouseup', () => {
+    if (!is.dragging) return;
+    is.dragging = false;
+    const img = imgOf();
+    if (img) { img.classList.remove('is-dragging'); img.style.cursor = ''; }
+  });
+
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) hideOverlay(dom); });
+  const closeBtn = $$<HTMLElement>(overlay, '.preview-header-actions button');
+  closeBtn?.addEventListener('click', () => hideOverlay(dom));
+
   document.addEventListener('keydown', function _fpEsc(e) {
     if (e.key === 'Escape' && root?.dataset.state === 'visible') hideOverlay(dom);
   });
@@ -155,43 +191,39 @@ export function open(opts: { url: string; title?: string; type?: string }) {
   if (!dom) return;
 
   bindEvents(dom);
+  showOverlay(dom);
 
   const type = detectType(opts.url, opts.type);
-  const title = opts.title || '';
+  const title = opts.title || fileName(opts.url) || 'Preview';
+
+  if (dom.title) dom.title.textContent = title;
+  if (dom.download) {
+    dom.download.href = opts.url;
+    dom.download.download = title;
+    dom.download.style.display = '';
+  }
+  if (dom.encoding) dom.encoding.style.display = (type === 'text') ? '' : 'none';
+
+  const bodyEl = dom.body;
+  if (!bodyEl) return;
+
+  // A fresh body means a fresh image: reset the zoom/pan transform.
+  resetImg(null);
 
   if (type === 'image') {
-    showOverlay(dom, 'image');
-    const imgEl = dom.imgEl;
-    if (imgEl) { imgEl.src = opts.url; imgEl.alt = title; }
-    resetImg(imgEl);
-    const dl = dom.imgOverlay ? $$<HTMLAnchorElement>(dom.imgOverlay, 'a') : null;
-    if (dl) { dl.href = opts.url; dl.download = title; }
-  } else {
-    showOverlay(dom, 'file');
-    const titleEl = dom.fileOverlay ? $$(dom.fileOverlay, '.file-preview-title') : null;
-    if (titleEl) titleEl.textContent = title || 'Preview';
-
-    const dl = dom.fileOverlay ? $$<HTMLAnchorElement>(dom.fileOverlay, '.preview-action-btn[download]') : null;
-    if (dl) { dl.href = opts.url; dl.style.display = ''; }
-
-    const encSel = dom.fileOverlay ? $$<HTMLSelectElement>(dom.fileOverlay, '.encoding-select') : null;
-    if (encSel) encSel.style.display = (type === 'text') ? '' : 'none';
-
-    const bodyEl = dom.fileOverlay ? $$<HTMLElement>(dom.fileOverlay, '.file-preview-body')! : null;
-    if (!bodyEl) return;
-
-    if (type === 'text') {
-      const enc = encSel?.value || 'utf-8';
-      renderText(bodyEl, opts.url, enc);
-      if (encSel) {
-        const handler = () => renderText(bodyEl!, opts.url, encSel.value);
-        (encSel as any).__fpHandler = handler;
-        encSel.addEventListener('change', handler);
-      }
-    } else {
-      renderFileBody(bodyEl, opts.url, type, title);
-    }
+    renderImage(bodyEl, opts.url, title);
+    return;
   }
+  if (type === 'text') {
+    renderText(bodyEl, opts.url, dom.encoding?.value || 'utf-8');
+    if (dom.encoding) {
+      const handler = () => renderText(bodyEl, opts.url, dom.encoding!.value);
+      (dom.encoding as any).__fpHandler = handler;
+      dom.encoding.addEventListener('change', handler);
+    }
+    return;
+  }
+  renderFileBody(bodyEl, opts.url, type, title);
 }
 
 export function close() {

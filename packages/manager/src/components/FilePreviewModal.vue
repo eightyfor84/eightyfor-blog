@@ -1,44 +1,19 @@
 <template>
   <Teleport to="body">
-    <!-- ═══ Image mode: full-screen zoom/pan ═══ -->
-    <div
-      v-if="state.visible && state.mode === 'image'"
-      class="image-preview-overlay"
-      @click="closePreview"
-      @mousemove="onImgMouseMove"
-      @mouseup="onImgMouseUp"
-      @mouseleave="onImgMouseUp"
-    >
-      <div class="preview-header-actions" style="position:fixed;top:30px;right:30px;z-index:20002">
-        <a :href="state.imageSrc" download target="_blank" class="preview-action-btn" @click.stop title="Download">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </a>
-        <button class="preview-action-btn" @click.stop="closePreview" title="Close">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-
-      <div class="image-preview-container" @click.stop>
-        <img :src="state.imageSrc" class="image-preview-content"
-          :class="{ 'is-dragging': imgState.isDragging }"
-          :style="{ transform: `translate(${imgState.x}px, ${imgState.y}px) scale(${imgState.scale})` }"
-          @wheel="onImgWheel" @mousedown="onImgMouseDown" @dragstart.prevent />
-      </div>
-    </div>
-
-    <!-- ═══ File mode: matches Astro FilePreviewModal ═══ -->
-    <div v-else-if="state.visible && state.mode === 'file'" class="file-preview-overlay" @click.self="closePreview">
+    <!-- One shell for every mode: header (title + actions) over a body.
+         Images zoom/pan inside the body instead of taking over a second overlay. -->
+    <div v-if="state.visible" class="file-preview-overlay" @click.self="closePreview">
       <div class="file-preview-container">
         <header class="file-preview-header">
-          <h3 class="file-preview-title">{{ state.file?.name }}</h3>
+          <h3 class="file-preview-title">{{ title }}</h3>
           <div class="preview-header-actions">
-            <select v-if="isTextFile" v-model="encoding" class="encoding-select" title="Change text encoding">
+            <select v-if="showEncoding" v-model="encoding" class="encoding-select" title="Change text encoding">
               <option value="utf-8">UTF-8</option>
               <option value="gbk">GBK</option>
               <option value="iso-8859-1">ISO-8859-1</option>
               <option value="windows-1252">Windows-1252</option>
             </select>
-            <a v-if="state.file?.path" download :href="state.file?.path" target="_blank" rel="noopener" class="preview-action-btn" title="Download">
+            <a :href="downloadHref" download target="_blank" rel="noopener" class="preview-action-btn" title="Download">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </a>
             <button class="preview-action-btn" @click="closePreview" title="Close">
@@ -48,8 +23,17 @@
         </header>
 
         <main class="file-preview-body">
+          <!-- Image -->
+          <div v-if="state.mode === 'image'" class="fp-image"
+            @wheel.prevent="onImgWheel" @mousedown="onImgMouseDown">
+            <img :src="state.imageSrc" :alt="title" draggable="false"
+              :class="{ 'is-dragging': imgState.isDragging }"
+              :style="{ transform: `translate(${imgState.x}px, ${imgState.y}px) scale(${imgState.scale})` }"
+              @dragstart.prevent />
+          </div>
+
           <!-- Audio -->
-          <div v-if="state.file?.type === 'Audio'" class="fp-media">
+          <div v-else-if="state.file?.type === 'Audio'" class="fp-media">
             <audio :src="state.file?.path" controls preload="metadata" style="width:70%" />
           </div>
 
@@ -118,6 +102,21 @@ const isPdf = computed(() => {
   return (state.file?.type === 'Document' && name.endsWith('.pdf')) || name.endsWith('.pdf')
 })
 
+/** Encoding only matters for text in file mode. */
+const showEncoding = computed(() => state.mode === 'file' && isTextFile.value)
+
+/** Header title: file name in file mode, file name from the URL in image mode. */
+const title = computed(() => {
+  if (state.mode === 'image') {
+    const raw = state.imageSrc || ''
+    const name = raw.split('?')[0].split('#')[0].split('/').pop() || ''
+    try { return decodeURIComponent(name) } catch { return name }
+  }
+  return state.file?.name || 'Preview'
+})
+
+const downloadHref = computed(() => state.mode === 'image' ? state.imageSrc : (state.file?.path || ''))
+
 function escapeHtml(str: string) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
@@ -164,7 +163,7 @@ watch([() => state.file, encoding], ([newFile, _enc]) => {
 watch(() => state.file, () => { encoding.value = 'utf-8' })
 
 // ── Image handlers ──────────────────────────────────────
-function onImgWheel(e: WheelEvent) { e.preventDefault(); imgState.scale = Math.min(Math.max(0.5, imgState.scale * (e.deltaY > 0 ? 0.9 : 1.1)), 5) }
+function onImgWheel(e: WheelEvent) { imgState.scale = Math.min(Math.max(0.5, imgState.scale * (e.deltaY > 0 ? 0.9 : 1.1)), 5) }
 function onImgMouseDown(e: MouseEvent) { imgState.isDragging = true; imgState.startX = e.clientX - imgState.x; imgState.startY = e.clientY - imgState.y }
 function onImgMouseMove(e: MouseEvent) { if (!imgState.isDragging) return; imgState.x = e.clientX - imgState.startX; imgState.y = e.clientY - imgState.startY }
 function onImgMouseUp() { imgState.isDragging = false }
@@ -175,9 +174,15 @@ watch(() => state.visible, (v) => {
   if (typeof document === 'undefined') return
   document.body.style.overflow = v ? 'hidden' : ''
 })
-onMounted(() => document.addEventListener('keydown', onKey))
+onMounted(() => {
+  document.addEventListener('keydown', onKey)
+  window.addEventListener('mousemove', onImgMouseMove)
+  window.addEventListener('mouseup', onImgMouseUp)
+})
 onUnmounted(() => {
   document.removeEventListener('keydown', onKey)
+  window.removeEventListener('mousemove', onImgMouseMove)
+  window.removeEventListener('mouseup', onImgMouseUp)
   if (typeof document !== 'undefined') document.body.style.overflow = ''
 })
 </script>

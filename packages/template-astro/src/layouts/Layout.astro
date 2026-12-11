@@ -96,7 +96,7 @@ const criticalCSS = [
   isHome    ? themeCss(themeManifest.critical.home)    : '',
   (isPost || isStaticPage || isAbout) ? themeCss(themeManifest.critical.post) : '',
   isBlogs   ? themeCss(themeManifest.critical.blogs)   : '',
-  isAbout   ? themeCss(themeManifest.critical.about)    : '',
+  isAbout   ? themeCss((themeManifest.critical as Record<string, string>).about) : '',
   // Footer layout is part of first paint: without it the footer starts in the
   // wrong place and the sticky-position script produces a large CLS.
   siteFooterCss,

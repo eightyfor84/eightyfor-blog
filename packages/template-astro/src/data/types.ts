@@ -174,7 +174,8 @@ export interface LocalSettings {
     locale?: string;
     featureFlags?: Record<string, boolean>;
     friendsCards?: unknown;
-    friendsGlobalStyle?: unknown;
+    globalStyle?: unknown;
+  friendsGlobalStyle?: unknown;
     homepageMode?: string;
     /** @deprecated 3.1.0 — legacy homepage switch; use `cardColumns`. Removal planned for 4.0. */
     singleColumnHomepage?: boolean;

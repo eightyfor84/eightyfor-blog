@@ -8,6 +8,7 @@ import { dirname, join, extname, parse, relative } from 'path';
 import icon from 'astro-icon';
 import { checkContentModel, formatContentModelIssue } from '../shared/src/contentModel.ts';
 import { rebuildPostIndex } from '../gen/src/builder/indexer.mjs';
+import { withBuildProfile, flushProfile } from '../gen/src/builder/profile.mjs';
 import { normalizePostIndex } from '../shared/src/postIndex.ts';
 import { assignCollectionSlugs } from '../shared/src/collections.ts';
 import { readFriendStoryTerms } from './src/plugins/friends/data.ts';
@@ -236,6 +237,43 @@ function markdownToPlainText(md) {
     .trim();
 }
 
+// The asset pipeline is a Vite plugin, but its asset sync must run once per
+// build and *after* Astro has copied `public/` into dist. `closeBundle` fires
+// once per Rollup environment, and the early ones run before that copy, so the
+// sync is triggered explicitly from `astro:build:done` (chronicle-asset-sync).
+let assetPipeline = null;
+
+// ── Shared HTML store for the post-processing hooks ──────────────────
+// Several integrations each walk dist and read/rewrite every page. Reading
+// from disk once per hook is pure I/O: the HTML is small enough to keep in
+// memory for one build. Hooks read through this store and write back into it;
+// one flush persists the result. Each hook still sees exactly the bytes the
+// previous hook produced. CHRONICLE_HTML_CACHE=0 restores direct disk I/O.
+const htmlCacheEnabled = process.env.CHRONICLE_HTML_CACHE !== '0';
+const htmlStore = new Map(); // abs path -> { html, dirty }
+function readHtml(abs) {
+  if (!htmlCacheEnabled) return readFileSync(abs, 'utf-8');
+  const hit = htmlStore.get(abs);
+  if (hit) return hit.html;
+  const html = readFileSync(abs, 'utf-8');
+  htmlStore.set(abs, { html, dirty: false });
+  return html;
+}
+function writeHtml(abs, html) {
+  if (!htmlCacheEnabled) { writeFileSync(abs, html, 'utf-8'); return; }
+  const hit = htmlStore.get(abs);
+  if (hit) { hit.html = html; hit.dirty = true; }
+  else htmlStore.set(abs, { html, dirty: true });
+}
+function flushHtml() {
+  if (!htmlCacheEnabled) return;
+  for (const [abs, entry] of htmlStore) {
+    if (!entry.dirty) continue;
+    writeFileSync(abs, entry.html, 'utf-8');
+    entry.dirty = false;
+  }
+}
+
 export default defineConfig({
   site: SITE_URL,
   base: BASE_PATH,
@@ -258,7 +296,7 @@ export default defineConfig({
   // defer: a tiny custom prefetcher in Layout.astro activates after the page is
   // idle (requestIdleCallback / 2s fallback), so the first paint is unaffected and
   // subsequent navigations still benefit from pre-warmed pages.
-  integrations: [
+  integrations: withBuildProfile([
     chronicleContentModel(),
     chronicleDataIndex(),
     // ── 插件注册清单生成（构建期）：样式严格跟插件走 ──
@@ -336,7 +374,7 @@ export default defineConfig({
                 const abs = join(current, entry.name);
                 if (entry.isDirectory()) { walk(abs); continue }
                 if (!entry.name.endsWith('.html')) continue;
-                const html = readFileSync(abs, 'utf-8');
+                const html = readHtml(abs);
                 let next = html.replace(/<!--[\s\S]*?-->/g, (comment) => marker.test(comment.trim()) ? '' : comment);
                 // Plugin components can render the same stylesheet link twice
                 // (sidebar + inline variants). Keep the first exact tag only.
@@ -346,7 +384,7 @@ export default defineConfig({
                   seenLinks.add(tag);
                   return tag;
                 });
-                if (next !== html) writeFileSync(abs, next, 'utf-8');
+                if (next !== html) writeHtml(abs, next);
               }
             };
             walk(outDir);
@@ -385,7 +423,7 @@ export default defineConfig({
                 const abs = join(current, entry.name);
                 if (entry.isDirectory()) { walk(abs); continue }
                 if (!entry.name.endsWith('.html')) continue;
-                let html = readFileSync(abs, 'utf-8');
+                let html = readHtml(abs);
                 html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (full, attrs = '', body = '') => {
                   // `data-keep-inline` opts a script out: the nav trigger's tiny
                   // first-paint interception must not become a deferred module,
@@ -400,7 +438,7 @@ export default defineConfig({
                   }
                   return `<script${attrs} src="${BASE_PATH}_astro/${fileName}"></script>`;
                 });
-                writeFileSync(abs, html, 'utf-8');
+                writeHtml(abs, html);
               }
             };
             walk(outDir);
@@ -435,12 +473,12 @@ export default defineConfig({
                 const abs = join(current, entry.name);
                 if (entry.isDirectory()) { walk(abs); continue }
                 if (!entry.name.endsWith('.html')) continue;
-                let html = readFileSync(abs, 'utf-8');
+                let html = readHtml(abs);
                 if (html.includes(href)) continue;
                 const at = html.search(/<\/head>/i);
                 if (at < 0) continue;
                 html = html.slice(0, at) + tag + html.slice(at);
-                writeFileSync(abs, html, 'utf-8');
+                writeHtml(abs, html);
               }
             };
             walk(outDir);
@@ -461,7 +499,7 @@ export default defineConfig({
                 const abs = join(current, entry.name);
                 if (entry.isDirectory()) { walk(abs); continue }
                 if (!entry.name.endsWith('.html')) continue;
-                let html = readFileSync(abs, 'utf-8');
+                let html = readHtml(abs);
                 html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (full, attrs = '', body = '') => {
                   const isShellRuntime = (body.includes('window.__chronicleRouteProgress') || body.includes("querySelector('.site-footer')")) && body.trim().length >= 800;
                   if (!isShellRuntime) return full;
@@ -473,7 +511,7 @@ export default defineConfig({
                   }
                   return `<script${attrs} src="${BASE_PATH}_astro/${fileName}"></script>`;
                 });
-                writeFileSync(abs, html, 'utf-8');
+                writeHtml(abs, html);
               }
             };
             walk(outDir);
@@ -536,7 +574,7 @@ export default defineConfig({
                 const abs = join(current, entry.name);
                 if (entry.isDirectory()) { walk(abs); continue }
                 if (!entry.name.endsWith('.html')) continue;
-                let html = readFileSync(abs, 'utf-8');
+                let html = readHtml(abs);
                 const headEnd = html.indexOf('</head>');
                 if (headEnd < 0) continue;
                 let head = html.slice(0, headEnd);
@@ -583,7 +621,7 @@ export default defineConfig({
                   });
                   head += `<link rel="stylesheet" href="${asyncBundle}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${asyncBundle}"></noscript>`;
                 }
-                writeFileSync(abs, head + body, 'utf-8');
+                writeHtml(abs, head + body);
               }
             };
             walk(outDir);
@@ -599,6 +637,9 @@ export default defineConfig({
     // the inline skeleton CSS first, then applies the full bundle without
     // blocking. A <noscript> fallback preserves styling with JS disabled.
     (function chronicleDeferAstroCSS() {
+      // base/global consistency needs the same file and parse for every page.
+      let baseCssCache = null;
+      let baseMapCache = null;
       return {
         name: 'chronicle-defer-astro-css',
         hooks: {
@@ -609,10 +650,17 @@ export default defineConfig({
             // first paint → CLS ~0.8).
             const CSS_LINK_RE = /<link\b[^>]*rel="stylesheet"[^>]*href="(\/_astro\/[^"]+\.css)"[^>]*>/gi;
             const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
-            // Keep component CSS on the critical path until nav/blogs critical
-            // coverage is complete; the inline-critical minifier below still
-            // runs every build. Flip to true to enable deferred component CSS.
-            const DEFER_COMPONENT_CSS = false;
+            // Component CSS (chr-core / chr-page / chronicle-markdown) normally
+            // blocks rendering. Deferring it lets the inlined critical CSS paint
+            // first: measured FCP 1580→444 ms and LCP 1596→684 ms on the demo
+            // home page (Slow 4G + 4× CPU, cache cleared, n=8), because ~60 KB
+            // of CSS leaves the critical path. The cost is a small, bounded
+            // shift while the bundles land — CLS 0.0064 (home), 0.0144 (blogs),
+            // 0.0074 (post), all well inside the 0.1 "good" threshold — and the
+            // settled render is pixel-identical to blocking (24 page × width ×
+            // colour-scheme pairs, 0.00%). `CHRONICLE_DEFER_CSS=0` restores
+            // blocking; `npm run check:critical` reports first-paint coverage.
+            const DEFER_COMPONENT_CSS = process.env.CHRONICLE_DEFER_CSS !== '0';
 
             // Walk the emitted HTML directly: Astro's `pages` pathnames do not
             // always match the written files (e.g. 404/ vs 404.html), which
@@ -629,7 +677,7 @@ export default defineConfig({
 
             for (const filePath of htmlFiles) {
               const relPath = relative(outDir, filePath).replace(/\\/g, '/');
-              let html = readFileSync(filePath, 'utf-8');
+              let html = readHtml(filePath);
               let count = 0;
 
               html = html.replace(CSS_LINK_RE, (match, href) => {
@@ -641,7 +689,7 @@ export default defineConfig({
               });
 
               if (count > 0) {
-                writeFileSync(filePath, html);
+                writeHtml(filePath, html);
                 console.log(`[chronicle-defer-css] ${relPath}: deferred ${count} CSS file(s)`);
               }
 
@@ -651,7 +699,7 @@ export default defineConfig({
               // 布局（CLS）。构建期比对 base 是否 ⊇ global 层内的布局属性且
               // 值一致——不一致仅告警（不 fail），提示同步 critical-base。
               try {
-                const baseCss = readFileSync(join(__dirname, 'src', 'themes', 'aurora', 'styles', 'critical', 'critical-base.css'), 'utf-8');
+                const baseCss = baseCssCache ??= readFileSync(join(__dirname, 'src', 'themes', 'aurora', 'styles', 'critical', 'critical-base.css'), 'utf-8');
                 const astroDir = join(outDir, '_astro');
                 const globals = readdirSync(astroDir).filter((f) => /^global\..+\.css$/.test(f));
                 for (const g of globals) {
@@ -728,7 +776,7 @@ export default defineConfig({
                     }
                     return map;
                   };
-                  const baseMap = parseSelProps(baseCss);
+                  const baseMap = baseMapCache ??= parseSelProps(baseCss);
                   const globalLayer = stripMedia(stripComments(lm[1]));
                   const warnList = [];
                   const selBody = /([^{}]+)\{([^}]*)\}/g;
@@ -761,7 +809,7 @@ export default defineConfig({
                   if (warnList.length > 0) {
                     console.warn(`[chronicle-base-sync] ${relPath}: ${warnList.length} 处 base 与 global 布局不同步（首帧 CLS 风险）:`);
                     for (const w of warnList.slice(0, 12)) console.warn(`    - ${w}`);
-                  } else {
+                  } else if (process.env.CHRONICLE_VERBOSE === '1') {
                     console.log(`[chronicle-base-sync] ${relPath}: base ⊇ global 布局属性，同值 ✓`);
                   }
                   break;
@@ -797,7 +845,7 @@ export default defineConfig({
                 const minifiedHtml = styleParts.join('') + html.slice(styleLast);
                 if (minifiedHtml.length < html.length) {
                   html = minifiedHtml;
-                  writeFileSync(filePath, html);
+                  writeHtml(filePath, html);
                 }
               }
 
@@ -836,7 +884,7 @@ export default defineConfig({
                 scriptLast = scriptMatch.index + full.length;
               }
               if (scriptChanged) {
-                writeFileSync(filePath, scriptParts.join('') + html.slice(scriptLast));
+                writeHtml(filePath, scriptParts.join('') + html.slice(scriptLast));
               }
             }
           },
@@ -863,7 +911,7 @@ export default defineConfig({
                 if (e.isDirectory()) { if (e.name !== 'assets') collect(p); continue; }
                 const ext = extname(e.name).toLowerCase();
                 if (!['.html', '.js', '.json', '.css', '.webmanifest', '.xml'].includes(ext)) continue;
-                try { chunks.push(readFileSync(p, 'utf8')); } catch {}
+                try { chunks.push(ext === '.html' ? readHtml(p) : readFileSync(p, 'utf8')); } catch {}
               }
             }
             collect(outDir);
@@ -913,9 +961,12 @@ export default defineConfig({
               };
 
               const files = walk(outDir);
+              // HTML lives in the shared store until chronicle-html-flush runs, so
+              // read it from there — reading the stale bytes on disk made every
+              // chr-*.css bundle look unreferenced and pruned it.
               const payload = files
                 .filter((f) => /\.(html|js|json|xml|txt|webmanifest)$/.test(f))
-                .map((f) => readFileSync(f, 'utf-8'))
+                .map((f) => (f.endsWith('.html') ? readHtml(f) : readFileSync(f, 'utf-8')))
                 .join('\n');
               const bundles = files
                 .filter((f) => /_astro[\\/]chr-.*\.css$/.test(f))
@@ -950,7 +1001,37 @@ export default defineConfig({
           },
         };
       })(),
-  ],
+
+      // Persist the shared HTML store once, after every post-processing hook
+      // and before the asset sync / profile flush below.
+      {
+        name: 'chronicle-html-flush',
+        hooks: { 'astro:build:done': async () => { flushHtml(); } },
+      },
+
+      // Asset sync: once per build, after every environment wrote dist.
+      // `closeBundle` fires once per Rollup environment and the early calls run
+      // before Astro copies `public/` into dist, so syncing there left files
+      // overwritten by the later copy (site.webmanifest, favicons).
+      {
+        name: 'chronicle-asset-sync',
+        hooks: {
+          'astro:build:done': async () => {
+            // With the escape hatch on, closeBundle already syncs per environment.
+            if (process.env.CHRONICLE_ASSET_SYNC_EACH === '1') return;
+            if (typeof assetPipeline?.closeBundle === 'function') {
+              await assetPipeline.closeBundle(true);
+            }
+          },
+        },
+      },
+
+      // Flush the profile last, so the table includes every hook above it.
+      {
+        name: 'chronicle-profile-flush',
+        hooks: { 'astro:build:done': async () => { flushProfile(); } },
+      },
+  ]),
 
   server: { port: 4321 },
   vite: {
@@ -970,7 +1051,7 @@ export default defineConfig({
     optimizeDeps: {
       exclude: ['astro-icon'],
     },
-    plugins: [
+    plugins: withBuildProfile([
 
       // ── Dev-only data assets ──
       // Production copies data/assets → dist/assets in astro:build:done, but the
@@ -1080,8 +1161,24 @@ export default defineConfig({
 
       // ── Asset pipeline: copy originals + generate WebP/AVIF ──
       // Caching: content-hash based — only recompress when source changes.
-      (function assetPipelinePlugin() {
+      (assetPipeline = (function assetPipelinePlugin() {
         let _cache = null;
+        // The sync is idempotent and depends only on data/ + dist, never on the
+        // HTML being complete, so running it once per build is enough.
+        let assetSyncDone = false;
+        const SYNC_EACH_ENV = process.env.CHRONICLE_ASSET_SYNC_EACH === '1';
+        // How many sharp encodes may be in flight at once (1 = old behaviour).
+        const IMAGE_CONCURRENCY = Math.max(1, Number(process.env.CHRONICLE_IMAGE_CONCURRENCY || 4) || 4);
+        async function runWithConcurrency(tasks, limit) {
+          let next = 0;
+          const workers = Array.from({ length: Math.min(limit, tasks.length) }, async () => {
+            while (next < tasks.length) {
+              const task = tasks[next++];
+              try { await task(); } catch { /* per-image failures stay non-fatal */ }
+            }
+          });
+          await Promise.all(workers);
+        }
         // Persistent variant store — lives OUTSIDE dist (Astro wipes dist between
         // environment builds, so variants written there get deleted mid-build and
         // every image re-encodes on every build; and in CI it must survive via the
@@ -1308,7 +1405,12 @@ export default defineConfig({
             });
           },
 
-          async closeBundle() {
+          // Called by Vite once per environment (no-op) and once from
+          // chronicle-asset-sync at build:done (runAnyway = true).
+          async closeBundle(runAnyway = false) {
+            if (!runAnyway && !SYNC_EACH_ENV) return;
+            if (!SYNC_EACH_ENV && assetSyncDone) return;
+            assetSyncDone = true;
             const sharp = await loadSharp();
             const distDir = join(__dirname, 'dist');
             const cache = loadCache();
@@ -1376,19 +1478,21 @@ export default defineConfig({
                   misses++;
                   mkdirSync(persistDir, { recursive: true });
                   const effort = aggressive ? 6 : 4;
-                  try { await sharp(src).webp({ quality: webpQuality, effort }).toFile(persistWebp); } catch (_) {}
-                  try { await sharp(src).avif({ quality: avifQuality, effort }).toFile(persistAvif); } catch (_) {}
+                  // Encode the base pair + every width variant with bounded
+                  // concurrency: the sequential loop left the CPU idle between
+                  // native sharp calls. Per-image failures stay non-fatal.
+                  const encodeTasks = [
+                    () => sharp(src).webp({ quality: webpQuality, effort }).toFile(persistWebp),
+                    () => sharp(src).avif({ quality: avifQuality, effort }).toFile(persistAvif),
+                    ...variantFiles.flatMap(({ width, webp, avif }) => [
+                      () => sharp(src).resize({ width }).webp({ quality: webpQuality, effort }).toFile(join(persistDir, webp)),
+                      () => sharp(src).resize({ width }).avif({ quality: avifQuality, effort }).toFile(join(persistDir, avif)),
+                    ]),
+                  ];
+                  await runWithConcurrency(encodeTasks, IMAGE_CONCURRENCY);
                   try { copyFileSync(persistWebp, destWebp); } catch (_) {}
                   try { copyFileSync(persistAvif, destAvif); } catch (_) {}
-                  // Width variants: same quality, resized (upscaling small sources is
-                  // cheaper than carrying a variant manifest into every render).
-                  for (const { width, webp, avif } of variantFiles) {
-                    try {
-                      await sharp(src).resize({ width }).webp({ quality: webpQuality, effort }).toFile(join(persistDir, webp));
-                    } catch (_) {}
-                    try {
-                      await sharp(src).resize({ width }).avif({ quality: avifQuality, effort }).toFile(join(persistDir, avif));
-                    } catch (_) {}
+                  for (const { webp, avif } of variantFiles) {
                     try { copyFileSync(join(persistDir, webp), join(destDir, webp)); } catch (_) {}
                     try { copyFileSync(join(persistDir, avif), join(destDir, avif)); } catch (_) {}
                   }
@@ -1496,8 +1600,8 @@ export default defineConfig({
             return null;
           }
         };
-      })(),
+      })()),
 
-    ]
+    ])
   }
 });

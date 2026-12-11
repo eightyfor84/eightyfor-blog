@@ -1,6 +1,6 @@
 {
   "name": "create-chronicle-blog",
-  "version": "4.0.3",
+  "version": "4.0.4",
   "description": "Scaffold a Chronicle blog (Astro + local-first CMS) in seconds",
   "type": "module",
   "bin": {

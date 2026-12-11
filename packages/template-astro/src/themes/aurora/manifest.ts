@@ -16,7 +16,6 @@ export const theme = {
     blogs: 'critical-blogs.css',
     // 模块页型（search/collection/friends）的 critical 随插件（plugins/<id>/styles/critical.css），
     // 不在主题 manifest——主题只管主板预设页型与全站首帧
-    about: 'critical-about.css',
   },
 
   // 首屏令牌：内联 <head>，先于其它 critical 注入

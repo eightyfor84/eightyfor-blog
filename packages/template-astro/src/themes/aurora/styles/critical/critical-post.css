@@ -15,6 +15,13 @@
 .post-header { margin-bottom:2rem; border-bottom:1px solid var(--border-color); padding-bottom:1.5rem; }
 .post-title { font-size:2.5rem; font-weight:700; line-height:1.2; margin:0 0 1rem 0; }
 
+/* Title tracking per font variant (mirrors post.css). Without it the title is
+   wider on first paint and wraps to a second line, then collapses when the
+   bundle lands — the most visible one of the deferred-CSS font jumps. */
+.font-sans .post-title { letter-spacing:-0.02em; }
+.font-serif .post-title { letter-spacing:0; }
+.font-mono .post-title { letter-spacing:0; }
+
 /* ── Metadata rows ── */
 .post-meta { display:flex; flex-wrap:wrap; gap:1rem; align-items:center; }
 .meta-item { display:inline-flex; align-items:center; gap:0.4rem; font-size:0.85rem;}
@@ -96,13 +103,18 @@
 .chr-md ul, .chr-md ol { margin-top:0; margin-bottom:1.2rem; padding-left:2rem; }
 .chr-md li { margin:0.6rem 0; line-height:1.4; }
 .chr-md blockquote { margin:1.75rem 0; padding:0 1.15rem; border-left:2px solid var(--border-color); }
+/* Wide-table scroll container (mirrors chronicle-markdown.css). Box metrics
+   only: the wrapper margin, the reserved scrollbar height and the max width. */
+.chr-md .table-scroll { margin:1.8rem 0; overflow-x:auto; overflow-y:hidden; padding-bottom:8px; scrollbar-width:thin; }
+.chr-md .table-scroll > table { width:max-content; min-width:100%; max-width:1000px; margin:0; }
+
 .chr-md table { width:100%; border-collapse:separate; border-spacing:0; box-sizing:border-box; margin:1.8rem 0; border:1px solid var(--border-color); border-radius:0.5rem; overflow:hidden; }
 
 /* ── Mobile (≤768px) ── */
 @media (max-width:768px) {
   .post-detail-container { padding:1rem 0.5rem; }
   .post-title { font-size:2rem; }
-  .post-meta { grid-template-columns:repeat(3,auto); }
+  .post-meta { grid-template-columns:repeat(3,auto); gap:0.75rem; }
   .meta-item:not(.warning) .meta-label { display:none; }
   .post-nav { margin-bottom:0.5rem; }
   .scroll-blank { height:80px; }
@@ -167,3 +179,16 @@
 /* Mermaid renders client-side: reserve the block's height so the diagram
    replacing the empty container does not push the rest of the article down. */
 .chr-md .mermaid-container { min-height:240px; }
+
+
+/* ── Font-variant typography (mirrors chronicle-markdown.css §15) ──
+   The async markdown sheet sets line-height/letter-spacing per font variant;
+   without them the first paint uses 1.7 + normal spacing and every paragraph
+   re-wraps when the sheet lands. Values must stay identical to that file. */
+.font-sans .chr-md { line-height:1.6; letter-spacing:-0.01em; }
+.font-serif .chr-md { line-height:1.7; letter-spacing:0; }
+.font-mono .chr-md { line-height:1.5; letter-spacing:0; }
+
+/* Inline code metrics (mirrors chronicle-markdown.css §code): padding and
+   font-size change the line box, so they must exist before first paint. */
+.chr-md code:not(.code-chunk-container code):not(pre code){padding:0.2em 0.3em;font-size:0.9em;font-family:var(--app-font-stack-mono);vertical-align:baseline;color:color-mix(in srgb, var(--accent) 20%, var(--app-text-pri));}

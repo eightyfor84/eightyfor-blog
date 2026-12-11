@@ -214,4 +214,15 @@ a { color:var(--accent-readable, var(--accent-dark)); }
   .nav-link-collapsed { display:none; position:static }
   /* Mobile nav links are off-screen overlay until opened */
   .nav-links:not(.mobile-open) { position:fixed; top:0; left:0; right:0; bottom:0; opacity:0; transform:translateY(-100%); pointer-events:none }
+  /* Mobile keeps only menu + search: the settings button is hidden, otherwise it
+     keeps 38px of width in the actions row and every control sits ~46px to the
+     left of its final position until the bundle lands. */
+  .nav-header .nav-setting-btn { display:none; }
+  .nav-home-link { display:block; }
+  .nav-links { overflow:auto; }
 }
+
+/* Heading metrics (mirrors global.css h1/h2): without them first paint uses the
+   inherited line-height 1.5 and every section title jumps when the bundle lands. */
+h1{font-size:2.5em;line-height:1.2;}
+h2{font-size:2.1em;line-height:1.25;}

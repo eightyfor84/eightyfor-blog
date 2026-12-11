@@ -1,12 +1,12 @@
 ---
-// FilePreviewModal.astro — drops-in for the deleted FilePreviewModal.vue.
-// chronicle-markdown.css (43KB) loaded on-demand via ?url to avoid bloating
-// the critical CSS bundle — every page includes this component via Layout.astro.
+// FilePreviewModal.astro — one shell for every preview mode (image / text /
+// media / pdf / unsupported): header (title + actions) over a body that the
+// rendering core fills. chronicle-markdown.css (43KB) is loaded on demand via
+// ?url so the critical bundle does not carry it.
 import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
 ---
 
 <div id="file-preview-root" data-state="idle" style="display:none" aria-hidden="true" data-css-url={chronicleMarkdownCssUrl}>
-  <!-- ═══ File / Audio / Video / Text / PDF mode ═══ -->
   <div class="file-preview-overlay">
     <div class="file-preview-container">
       <header class="file-preview-header">
@@ -27,21 +27,6 @@ import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-mark
         </div>
       </header>
       <div class="file-preview-body"></div>
-    </div>
-  </div>
-
-  <!-- ═══ Image mode ═══ -->
-  <div class="image-preview-overlay" style="display:none">
-    <div class="preview-header-actions u-fixed-corner">
-      <a class="preview-action-btn" role="button" download target="_blank" rel="noopener" title="Download">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      </a>
-      <button class="preview-action-btn" title="Close">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-    <div class="image-preview-container">
-      <img class="image-preview-content" draggable="false" />
     </div>
   </div>
 </div>

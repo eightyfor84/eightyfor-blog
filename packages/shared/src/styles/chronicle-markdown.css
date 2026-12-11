@@ -350,6 +350,29 @@
 /* Rounded frame — needs `separate` borders: with `collapse`, the table's
    own 1px border is painted square over the radius (and the square cell
    borders merge into it).  Outer cell edges are dropped, inner grid stays. */
+/* ── Wide tables ──
+   Grow to the natural width inside a scroll container instead of squeezing
+   columns; cap at 1000px, keep narrow tables at 100%. The container always
+   reserves the horizontal scrollbar's height so content below does not shift
+   when a wide table starts to scroll. */
+.chr-md .table-scroll {
+  margin: 1.8rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+.chr-md .table-scroll > table {
+  width: max-content;
+  min-width: 100%;
+  max-width: 1000px;
+  margin: 0;
+}
+@media print {
+  .chr-md .table-scroll { overflow: visible; padding-bottom: 0; }
+  .chr-md .table-scroll > table { width: 100%; max-width: none; }
+}
+
 .chr-md table {
   width: 100%;
   border-collapse: separate;
@@ -1332,52 +1355,53 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
-   20. Image Preview Overlay
-   Shared between manager and template-astro.
+   20. Image Preview
+   One shell for every preview mode: header (title + actions) and body.
+   Images live in the body like text and media do — no second overlay,
+   so the chrome is identical on both ends and in every mode.
    ═══════════════════════════════════════════════════════════ */
 
-.image-preview-overlay {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
-  z-index: 20000;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  opacity: 0;
-  animation: fadeIn 0.15s forwards;
-}
-
-.image-preview-container {
+.fp-image {
   width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  padding: 0;
 }
 
-.image-preview-content {
-  max-width: 90%;
-  max-height: 90%;
+.fp-image img {
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
   cursor: grab;
   transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
   will-change: transform;
+  user-select: none;
+  -webkit-user-drag: none;
 }
-.image-preview-content.is-dragging { transition: none !important; }
-.image-preview-content:active { cursor: grabbing; }
+
+.fp-image img.is-dragging {
+  transition: none !important;
+}
+
+.fp-image img:active {
+  cursor: grabbing;
+}
 
 @media (max-width: 768px) {
-  .file-preview-header { height: 70px; }
-  .file-preview-overlay { backdrop-filter: none; }
+  .file-preview-header { height: 70px; zoom: 0.9;}
+  .file-preview-overlay { backdrop-filter: blur(2px); }
 
-  .image-preview-overlay {
-    align-items: flex-start;
-    padding-top: 80px;
+  .file-preview-container{
+    height: 90%;
+    width: 90%;
+  }
+
+  .file-preview-header .encoding-select {
+    width: 120px;
   }
 }
 
@@ -1411,8 +1435,8 @@
 }
 .chr-md .profile-card__avatar {
   flex: 0 0 auto;
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   overflow: hidden;
   border-radius: 14px;
 }
@@ -1428,6 +1452,13 @@
   margin: 0;
   border-radius: 0;
   background: transparent;
+  /* 通用图片块在 .loaded 之前用 2:1 占位并显示 Loading…；头像框已经是固定
+     72×72（移动端 60×60），继承那套占位会把头像压成一条 2:1 的横条。 */
+  aspect-ratio: auto !important;
+}
+
+.chr-md .profile-card__avatar .md-image-wrapper::before {
+  content: none;
 }
 
 .chr-md .profile-card__avatar .md-image-wrapper::after {
@@ -1439,6 +1470,9 @@
   height: 100%;
   border-radius: 0;
   object-fit: cover;
+  /* 头像不走「模糊占位 → 加载完成」的过渡：框子已经在等它，直接显示 */
+  opacity: 1;
+  filter: none;
 }
 .chr-md .profile-card__avatar .md-placeholder-text {
   display: none;
@@ -1496,8 +1530,8 @@
     gap: 0.75rem;
   }
   .chr-md .profile-card__avatar {
-    width: 60px;
-    height: 60px;
+    width: 48px;
+    height: 48px;
     border-radius: 12px;
   }
 }

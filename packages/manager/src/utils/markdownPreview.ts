@@ -35,6 +35,12 @@ const md = new MarkdownIt({
   breaks: false,
 });
 
+// Wide tables: wrap in a scroll container so CSS can grow them to their natural
+// width (capped at 1000px) instead of squeezing columns. Narrow tables keep
+// width:100%. Both renderers must emit the same markup.
+md.renderer.rules.table_open = () => '<div class="table-scroll"><table>\n';
+md.renderer.rules.table_close = () => '</table></div>\n';
+
 // Allow file:/// URLs and custom protocols: asset://, post://
 //
 // Relative destinations must pass too: markdown-it's link rule gives up entirely
