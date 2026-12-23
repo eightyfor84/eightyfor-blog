@@ -195,6 +195,9 @@ function buildGroups(fieldKeys: string[], propsMap: Record<string, any>, xGroups
 
   for (const key of fieldKeys) {
     const schema = propsMap[key]
+    // Hidden persistence fields (for example an instance config edited by its
+    // own modal) must not create an empty titled/_default group card.
+    if (schema?.['x-widget'] === 'hidden' || schema?.['x-chronicle-class'] === 'native-hidden') continue
     // Skip fields whose x-visible-when condition is not met
     if (!isFieldVisible(schema)) continue
     const groupKey = schema['x-group'] || '_default'

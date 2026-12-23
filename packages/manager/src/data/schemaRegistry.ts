@@ -285,6 +285,7 @@ const plugins: Record<string, PluginMapping> = {
     coverDeck: carouselMeta.coverDeck,
     coverDeckSettingsKey: carouselMeta.coverDeckSettingsKey,
     coverDeckSettingsEditor: carouselMeta.coverDeckSettingsEditor,
+    entries: carouselMeta.entries,
     homeCardTypes: carouselMeta.homeCardTypes,
     storage: carouselMeta.storage,
   },

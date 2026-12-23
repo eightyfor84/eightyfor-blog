@@ -13,7 +13,9 @@ export const carouselMeta = {
   coverDeck: true,
   /** Host-owned cover instance field and the generic schema editor used for it. */
   coverDeckSettingsKey: 'coverCarousel',
-  coverDeckSettingsEditor: 'carousel',
+  coverDeckSettingsEditor: 'carousel-instance',
+  /** Show this plugin's management link beneath Site settings. */
+  entries: [{ target: 'chronicle:homepage' }],
   homeCardTypes: [
     {
       id: 'carousel',
@@ -23,7 +25,7 @@ export const carouselMeta = {
       /** Host-owned generic instance field validated by this plugin's schema. */
       settingsKey: 'config',
       /** Manager-side instance editor key. */
-      settingsEditor: 'carousel',
+      settingsEditor: 'carousel-instance',
       /** Plugin config keys that may seed a new instance; content is excluded. */
       defaultsKeys: ['source', 'autoplay', 'interval', 'loop', 'pauseOnHover', 'showArrows', 'showDots', 'imageFit'],
     },

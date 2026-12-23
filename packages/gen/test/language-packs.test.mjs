@@ -499,14 +499,16 @@ test('each carousel placement owns an independent config and the editors bind to
   const schemaForm = fs.readFileSync(`${repo}packages/manager/src/components/schema/SchemaForm.vue`, 'utf8')
   assert.ok((schemaForm.match(/@update:data="\(v: any\) => emit\('update:data', v\)"/g) || []).length >= 2)
   assert.equal(carouselMeta.homeCardTypes[0].settingsKey, 'config', 'card instances use the generic host-owned config key')
-  assert.equal(carouselMeta.homeCardTypes[0].settingsEditor, 'carousel')
+  assert.equal(carouselMeta.homeCardTypes[0].settingsEditor, 'carousel-instance')
   assert.equal(carouselMeta.coverDeckSettingsKey, 'coverCarousel')
-  assert.equal(carouselMeta.coverDeckSettingsEditor, 'carousel')
+  assert.equal(carouselMeta.coverDeckSettingsEditor, 'carousel-instance')
+  assert.deepEqual(carouselMeta.entries, [{ target: 'chronicle:homepage' }], 'carousel registers its plugin link under Site settings')
   const schemaApi = fs.readFileSync(`${repo}packages/manager/src/composables/schemaApi.ts`, 'utf8')
   assert.match(schemaApi, /'chronicle:carousel-instance': carouselInstance/)
   const registry = fs.readFileSync(`${repo}packages/manager/src/data/schemaRegistry.ts`, 'utf8')
   assert.match(registry, /coverDeckSettingsKey: carouselMeta\.coverDeckSettingsKey/)
   assert.match(registry, /coverDeckSettingsEditor: carouselMeta\.coverDeckSettingsEditor/)
+  assert.match(registry, /entries: carouselMeta\.entries/)
   const packager = fs.readFileSync(`${repo}packages/gen/src/packages/index.mjs`, 'utf8')
   assert.match(packager, /rawMeta\.coverDeckSettingsEditor[\s\S]*?coverDeckSettingsEditor:/)
 
@@ -576,6 +578,8 @@ test('carousel is a data model rather than a content library', () => {
 test('shared modals teleport nested editors and localize the slide-card footer', () => {
   const shell = fs.readFileSync(`${repo}packages/manager/src/components/modals/ModalShell.vue`, 'utf8')
   assert.match(shell, /<Teleport to="body">[\s\S]*?class="modal-overlay"[\s\S]*?<\/Teleport>/, 'ModalShell escapes parent backdrop-filter containing blocks for nested dialogs')
+  const schemaFormUi = fs.readFileSync(`${repo}packages/manager/src/components/schema/SchemaForm.vue`, 'utf8')
+  assert.match(schemaFormUi, /if \(schema\?\.\[['"]x-widget['"]\] === ['"]hidden['"] \|\| schema\?\.\[['"]x-chronicle-class['"]\] === ['"]native-hidden['"]\) continue/, 'hidden persistence fields must not create empty settings groups')
   const cardList = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/CardListField.vue`, 'utf8')
   assert.match(cardList, /\{\{ t\('settings\.cancel'\) \}\}/)
   assert.match(cardList, /\{\{ t\('settings\.save'\) \}\}/)
@@ -591,6 +595,16 @@ test('shared modals teleport nested editors and localize the slide-card footer',
     assert.equal(settings.coverCarouselConfigure, undefined)
     assert.equal(settings.coverCarouselModalHint, undefined)
   }
+})
+
+test('update installs dependencies after a successful framework merge', () => {
+  const script = fs.readFileSync(path.join(repo, 'scripts/update-app.sh'), 'utf8')
+  const amend = script.indexOf('git commit --amend --no-edit')
+  const install = script.indexOf('if npm install; then')
+  const done = script.indexOf('| Update complete')
+  assert.ok(amend >= 0 && install > amend && done > install, 'npm install must run after the merge/migrations and before reporting update completion')
+  assert.match(script.slice(install, done), /Partial success: framework update, migrations and git commit completed, but npm install failed\./, 'install failure must report that the git update succeeded but dependencies are incomplete')
+  assert.match(script.slice(install, done), /exit 2/, 'partial success is non-zero and distinguishable from a failed merge')
 })
 
 test('Posts settings expose cover visibility and default-collapse fields', () => {
