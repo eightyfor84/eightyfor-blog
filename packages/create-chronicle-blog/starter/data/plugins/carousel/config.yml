@@ -1,0 +1,10 @@
+# Built-in carousel plugin. The cover source is selected in Site → Home → Cover deck.
+enabled: true
+source: slides
+autoplay: true
+interval: 5000
+loop: true
+pauseOnHover: true
+showArrows: true
+showDots: true
+imageFit: cover

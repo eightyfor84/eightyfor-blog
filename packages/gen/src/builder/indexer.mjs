@@ -39,6 +39,7 @@ import {
  * @property {string} status
  * @property {string} [summary]
  * @property {string} [image]
+ * @property {string} [cover]
  * @property {string} [font]
  * @property {string|null} [author]
  * @property {string[]} [authors]
@@ -320,6 +321,7 @@ export function buildPostIndex(dataDir) {
       status: fm.status || 'draft',
       summary,
       image: typeof fm.image === 'string' ? fm.image : undefined,
+      ...(typeof fm.cover === 'string' && fm.cover.trim() ? { cover: fm.cover.trim() } : {}),
       font: fm.font,
       author: authors[0] || null,
       authors: authors.length ? authors : undefined,

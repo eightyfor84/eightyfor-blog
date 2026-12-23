@@ -69,6 +69,15 @@ export const HTML_PRESETS: BackgroundPreset[] = [
     ],
   },
   {
+    id: 'ribbon-drift',
+    label: { en: 'Ribbon Drift', 'zh-CN': '光带漂移' },
+    params: [
+      { key: 'color1', type: 'color', label: { en: 'Main glow', 'zh-CN': '主光晕' }, default: '#ff9664' },
+      { key: 'color2', type: 'color', label: { en: 'Secondary glow', 'zh-CN': '次光晕' }, default: '#dd406e' },
+      { key: 'color3', type: 'color', label: { en: 'Accent glow', 'zh-CN': '点缀光' }, default: '#ffc56e' },
+    ],
+  },
+  {
     id: 'spotlight',
     label: { en: 'Spotlight', 'zh-CN': '单点光源' },
     params: [

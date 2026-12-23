@@ -46,6 +46,7 @@ test('indexes posts, normalises frontmatter and skips reserved directories', () 
       'status: published',
       'author: Ada, Bob',
       'image: https://example.com/og.png',
+      'cover: asset://alpha-cover.webp',
       '---',
       '',
       'Alpha body text.',
@@ -69,7 +70,9 @@ test('indexes posts, normalises frontmatter and skips reserved directories', () 
   assert.deepEqual(index.alpha.authors, ['Ada', 'Bob'])
   assert.equal(index.alpha.type, 'article')
   assert.equal(index.alpha.image, 'https://example.com/og.png')
+  assert.equal(index.alpha.cover, 'asset://alpha-cover.webp')
   assert.equal(index.beta.image, undefined, 'posts without an image frontmatter field carry no image')
+  assert.equal(index.beta.cover, undefined, 'posts without a cover frontmatter field carry no cover')
 
   assert.equal(index.beta.type, 'slides', 'marp: true should map to the slides type')
   assert.equal(index.gamma.status, 'draft', 'missing status defaults to draft')

@@ -27,6 +27,10 @@ export interface PostMeta {
   filename: string
   /** First ~200 chars of content, used in list views */
   summary: string
+  /** Editorial cover image (frontmatter `cover`). */
+  cover?: string
+  /** Social-preview image (frontmatter `image`). */
+  image?: string
   tags: string[]
   /** published | draft */
   status: PostStatus

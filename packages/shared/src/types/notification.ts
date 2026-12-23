@@ -40,6 +40,8 @@ export interface Notification {
     current: number
     total: number
     unit?: string
+    /** Optional human-readable phase name shown beside the percentage. */
+    label?: string
   }
   /** 操作按钮 (kind='status' 或失败时有效) */
   actions?: readonly NotificationAction[]

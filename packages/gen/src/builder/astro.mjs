@@ -10,8 +10,9 @@
  */
 
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, rmSync, chmodSync, renameSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, rmSync, chmodSync, renameSync, readdirSync, statSync, writeFileSync, readFileSync, copyFileSync } from 'node:fs';
 import { join, resolve, parse, dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { assertContentModel } from './contentModel.mjs';
 import { recordPhase, flushProfile, readProfile, printBuildReport, isProfileEnabled, getProfileFile, setProfileEnabled } from './profile.mjs';
 import { computeBuildSignature, isUpToDate, writeManifest } from './manifest.mjs';
@@ -78,6 +79,200 @@ function copyEntry(sourcePath, targetPath) {
   mkdirSync(dirname(targetPath), { recursive: true, mode: 0o775 });
   try { cpSync(sourcePath, targetPath, { force: true }); } catch { return false; }
   return true;
+}
+
+// ── Language route assembly ────────────────────────────────────────────────
+
+function normalizeDeployBase(value) {
+  const core = String(value || '/').replace(/^\/+|\/+$/g, '');
+  return core ? `/${core}/` : '/';
+}
+
+function normalizeRoute(route) {
+  const value = `/${String(route || '/').replace(/^\/+/, '')}`;
+  return value === '/' ? '/' : value.replace(/\/+$/g, '');
+}
+
+function routeFromHtmlRelative(relativePath) {
+  const rel = relativePath.replace(/\\/g, '/');
+  if (rel === 'index.html') return '/';
+  if (rel.endsWith('/index.html')) return `/${rel.slice(0, -'index.html'.length)}`;
+  return `/${rel.replace(/\.html$/i, '')}`;
+}
+
+function relativeOutputForRoute(route) {
+  const clean = normalizeRoute(route);
+  if (clean === '/') return 'index.html';
+  if (clean === '/404') return '404.html';
+  const noLeading = clean.replace(/^\/+/, '');
+  if (/\.[a-z0-9]+$/i.test(noLeading)) return noLeading;
+  return `${noLeading}/index.html`;
+}
+
+function walkHtmlFiles(dir, prefix = '') {
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const abs = join(dir, entry.name);
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walkHtmlFiles(abs, rel));
+    else if (entry.isFile() && entry.name.endsWith('.html')) out.push(rel);
+  }
+  return out;
+}
+
+async function loadRouteLayer(codeDir, dataDir) {
+  const planFile = join(codeDir, 'src', 'routes', 'build-plan.ts');
+  if (!existsSync(planFile)) return null;
+  try {
+    const planMod = await import(pathToFileURL(planFile).href);
+    if (typeof planMod.getRouteBuildPlan !== 'function') return null;
+    const redirectFile = join(codeDir, 'src', 'routes', 'redirect-page.ts');
+    const renderRedirectPage = existsSync(redirectFile)
+      ? (await import(pathToFileURL(redirectFile).href)).renderRedirectPage
+      : null;
+    return { plan: planMod.getRouteBuildPlan(dataDir), renderRedirectPage };
+  } catch (error) {
+    console.warn('[chronicle-gen] route layer unavailable, using directory routing:', error.message);
+    return null;
+  }
+}
+
+function isNonLocalizedRoute(route, plan) {
+  const normalized = normalizeRoute(route);
+  return (plan.nonLocalizedRoutes || []).some((entry) => normalizeRoute(entry) === normalized);
+}
+
+function localizedHref(base, locale, route) {
+  const prefix = locale.segment ? `${locale.segment}/` : '';
+  const raw = `/${String(route || '/').replace(/^\/+/, '')}`;
+  if (raw === '/') return `${base}${prefix}`;
+  return `${base}${prefix}${raw.replace(/^\/+/, '')}`;
+}
+
+function copyNonLocalizedOutputs(stageDir, defaultLocaleDir, plan) {
+  for (const route of plan.nonLocalizedRoutes || []) {
+    const rel = relativeOutputForRoute(route);
+    const source = join(defaultLocaleDir, rel);
+    if (!existsSync(source) || !statSync(source).isFile()) continue;
+    const target = join(stageDir, rel);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(source, target);
+  }
+}
+
+function writeLanguageRedirects(stageDir, plan, renderRedirectPage) {
+  if (plan.mode !== 'multi' || !plan.preset.redirects) return [];
+  if (typeof renderRedirectPage !== 'function') {
+    throw new Error('Language route layer is present but redirect-page.ts does not export renderRedirectPage');
+  }
+  const base = normalizeDeployBase(process.env.BASE_PATH);
+  const targetsByRoute = new Map();
+  for (const locale of plan.locales) {
+    const localeDir = join(stageDir, locale.segment);
+    for (const rel of walkHtmlFiles(localeDir)) {
+      const route = routeFromHtmlRelative(rel);
+      if (isNonLocalizedRoute(route, plan)) continue;
+      let targets = targetsByRoute.get(route);
+      if (!targets) {
+        targets = {};
+        targetsByRoute.set(route, targets);
+      }
+      targets[locale.code] = localizedHref(base, locale, route);
+    }
+  }
+
+  const written = [];
+  for (const [route, targets] of targetsByRoute) {
+    const rel = relativeOutputForRoute(route);
+    const html = renderRedirectPage({ path: route, targets, defaultLocale: plan.defaultLocale });
+    const target = join(stageDir, rel);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, html, 'utf8');
+    written.push(rel);
+  }
+  return written;
+}
+
+function copyPublicRoot(codeDir, stageDir) {
+  const publicDir = join(codeDir, 'public');
+  if (!existsSync(publicDir)) return;
+  cpSync(publicDir, stageDir, { recursive: true, force: true, dereference: true });
+}
+
+function runAstroBuild({ codeDir, dataDir, outDir, locale, keepAstroCache, profile, profileFile, mode, singleBuildMulti = false }) {
+  const env = {
+    ...process.env,
+    CHRONICLE_DATA_DIR: resolve(dataDir),
+    DATA_SOURCE: 'local',
+    CHRONICLE_OUT_DIR: resolve(outDir),
+    CHRONICLE_LOCALE_SEGMENT: locale?.segment || '',
+    CHRONICLE_LOCALE: locale?.code || '',
+    CHRONICLE_LANGUAGE_MODE: mode || '',
+    CHRONICLE_MULTI_SINGLE_BUILD: singleBuildMulti ? '1' : '',
+    NODE_OPTIONS: process.env.NODE_OPTIONS || '--max-old-space-size=768',
+    ...(keepAstroCache ? { CHRONICLE_KEEP_ASTRO_CACHE: '1' } : {}),
+    ...(isProfileEnabled() ? {
+      CHRONICLE_PROFILE: '1',
+      CHRONICLE_PROFILE_OUT: profileFile,
+      CHRONICLE_PROFILE_SIDE: 'astro',
+    } : {}),
+  };
+  execSync('npm run build', { cwd: codeDir, stdio: 'inherit', env });
+}
+
+async function buildMultiLocale({ routeLayer, dataDir, codeDir, targetDir, keepAstroCache, profile, profileFile }) {
+  if (!routeLayer?.plan) throw new Error('Language route layer is missing');
+  const plan = routeLayer.plan;
+  const targetAbs = resolve(targetDir);
+  const stageDir = `${targetAbs}.stage-${Date.now()}`;
+  if (existsSync(stageDir)) rmSync(stageDir, { recursive: true, force: true });
+  mkdirSync(dirname(stageDir), { recursive: true });
+  mkdirSync(stageDir, { recursive: true });
+
+  try {
+    if (process.env.CHRONICLE_MULTI_BUILD === 'per-locale') {
+      for (const locale of plan.locales) {
+        const outDir = join(stageDir, locale.segment);
+        console.log(`[chronicle-gen]   locale ${locale.code}${locale.segment ? ` (${locale.prefix})` : ''}`);
+        runAstroBuild({ codeDir, dataDir, outDir, locale, keepAstroCache, profile, profileFile, mode: plan.mode });
+        if (!existsSync(outDir)) throw new Error(`Locale build output not found: ${outDir}`);
+      }
+    } else {
+      // Build every locale route tree in one Astro pass. The locale-prefixed
+      // routes are injected in astro.config; shared content indexing, image
+      // processing, CSS bundling and assets are therefore paid once.
+      console.log(`[chronicle-gen]   single Astro build for ${plan.locales.map((entry) => entry.code).join(', ')}`);
+      runAstroBuild({
+        codeDir,
+        dataDir,
+        outDir: stageDir,
+        locale: null,
+        keepAstroCache,
+        profile,
+        profileFile,
+        mode: plan.mode,
+        singleBuildMulti: true,
+      });
+      if (!existsSync(stageDir)) throw new Error(`Multi-language build output not found: ${stageDir}`);
+    }
+
+    const defaultLocale = plan.locales.find((entry) => entry.code === plan.defaultLocale) || plan.locales[0];
+    const defaultLocaleDir = join(stageDir, defaultLocale.segment);
+    copyPublicRoot(codeDir, stageDir);
+    copyNonLocalizedOutputs(stageDir, defaultLocaleDir, plan);
+    writeLanguageRedirects(stageDir, plan, routeLayer.renderRedirectPage);
+
+    ensureWritableTree(stageDir);
+    ensureWritableTree(targetAbs);
+    rmSync(targetAbs, { recursive: true, force: true });
+    renameWithRetry(stageDir, targetAbs);
+    ensureWritableTree(targetAbs);
+    return { distDir: targetAbs, copiedPaths: ['*'], granularity: 'full' };
+  } catch (error) {
+    if (existsSync(stageDir)) rmSync(stageDir, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 // ── Settings sync (no-op in Aurora) ─────────────────────────
@@ -163,10 +358,17 @@ export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepA
   if (profile) setProfileEnabled(true);
   const profileFile = getProfileFile();
 
+  const routeLayer = await loadRouteLayer(resolve(codeDir), dataDir);
+  const routePlan = routeLayer?.plan || null;
+  const routeMode = routePlan?.mode || 'single';
+
   // ── Phase 0: short-circuit when nothing that affects the output changed ──
   // Only a full build can be skipped: partial granularities rewrite a subset of
   // the target and must always run.
   const isFullBuild = !granularity || granularity === 'full';
+  if (routeMode === 'multi' && !isFullBuild) {
+    throw new Error('Multi-language builds require --granularity full');
+  }
   const buildSignature = isFullBuild ? computeBuildSignature({ dataDir, codeDir }) : null;
   if (buildSignature && !force && isUpToDate({ codeDir, targetDir, signature: buildSignature })) {
     const duration = Date.now() - startTime;
@@ -179,7 +381,7 @@ export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepA
       granularity: 'full',
       copiedPaths: [],
       duration,
-      distDir: join(codeDir, 'dist'),
+      distDir: routeMode === 'multi' ? resolve(targetDir) : join(codeDir, 'dist'),
     };
   }
 
@@ -202,34 +404,46 @@ export async function runBuild({ dataDir, codeDir, targetDir, granularity, keepA
   // copying inside this step, so its cost lands in the hooks table.
   console.log('[chronicle-gen] ▸ 2/3 astro build');
   const tBuild = performance.now();
-  execSync('npm run build', {
-    cwd: codeDir,
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      CHRONICLE_DATA_DIR: resolve(dataDir),
-      DATA_SOURCE: 'local',
-      NODE_OPTIONS: process.env.NODE_OPTIONS || '--max-old-space-size=768',
-      ...(keepAstroCache ? { CHRONICLE_KEEP_ASTRO_CACHE: '1' } : {}),
-      ...(isProfileEnabled() ? {
-        CHRONICLE_PROFILE: '1',
-        CHRONICLE_PROFILE_OUT: profileFile,
-        CHRONICLE_PROFILE_SIDE: 'astro',
-      } : {}),
-    },
-  });
+  let distDir;
+  let result;
+  if (routeMode === 'multi') {
+    result = await buildMultiLocale({
+      routeLayer,
+      dataDir,
+      codeDir,
+      targetDir,
+      keepAstroCache,
+      profile,
+      profileFile,
+    });
+    distDir = result.distDir;
+  } else {
+    const singleLocale = routePlan?.locales?.[0] || { code: '', segment: '' };
+    const outDir = resolve(codeDir, 'dist');
+    runAstroBuild({
+      codeDir,
+      dataDir,
+      outDir,
+      locale: singleLocale,
+      keepAstroCache,
+      profile,
+      profileFile,
+      mode: 'single',
+    });
+    if (!existsSync(outDir)) {
+      throw new Error(`Build output not found: ${outDir}`);
+    }
+    distDir = outDir;
+  }
   recordPhase('2/3 astro build', performance.now() - tBuild);
 
-  const distDir = join(codeDir, 'dist');
-  if (!existsSync(distDir)) {
-    throw new Error(`Build output not found: ${distDir}`);
-  }
-
   // ── Phase 3: sync output to target ─────────────────────────────────
-  console.log('[chronicle-gen] ▸ 3/3 sync output');
-  const tSync = performance.now();
-  const result = syncBuildOutputByGranularity(distDir, targetDir, granularity || 'full');
-  recordPhase('3/3 sync output', performance.now() - tSync);
+  if (routeMode !== 'multi') {
+    console.log('[chronicle-gen] ▸ 3/3 sync output');
+    const tSync = performance.now();
+    result = syncBuildOutputByGranularity(distDir, targetDir, granularity || 'full');
+    recordPhase('3/3 sync output', performance.now() - tSync);
+  }
   const duration = Date.now() - startTime;
 
   // Record what this build was made from, so the next invocation can skip.
