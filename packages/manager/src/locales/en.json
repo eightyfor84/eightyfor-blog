@@ -1141,6 +1141,7 @@
     "color": "Color 1",
     "color2": "Color 2",
     "transparent": "Transparent",
+    "randomTimeSeed": "Random (time seed)",
     "clearColor": "Clear color",
     "overlay": "Overlay",
     "effects": "Effects",

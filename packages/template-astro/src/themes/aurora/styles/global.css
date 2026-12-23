@@ -771,6 +771,37 @@ body.backend::after{
     -webkit-mask-image: var(--bg-ribbon-mask-b, none);
     mask-image: var(--bg-ribbon-mask-b, none);
   }
+  #chr-bg-layer .bg-preset-starfield{
+    overflow: hidden;
+    background: transparent;
+  }
+  #chr-bg-layer .bg-preset-starfield .bg-starfield{
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+  #chr-bg-layer .bg-preset-starfield .bg-starfield-star{
+    position: absolute;
+    display: block;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 3px currentColor;
+    transform: translate(-50%, -50%);
+  }
+  #chr-bg-layer .bg-preset-starfield .bg-starfield-star.is-twinkling{
+    animation-name: chr-star-twinkle;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+  @keyframes chr-star-twinkle{
+    from { opacity: var(--star-min, .1); transform: translate(-50%, -50%) scale(.7); }
+    to { opacity: var(--star-max, 1); transform: translate(-50%, -50%) scale(1.14); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    #chr-bg-layer .bg-preset-starfield .bg-starfield-star.is-twinkling{ animation: none; }
+  }
   #chr-bg-layer .bg-preset-nexttale{
     overflow: hidden;
     filter: blur(51px);

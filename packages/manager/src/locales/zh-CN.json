@@ -1147,6 +1147,7 @@
     "color": "颜色 1",
     "color2": "颜色 2",
     "transparent": "透明",
+    "randomTimeSeed": "随机（时间种子）",
     "clearColor": "清除颜色",
     "overlay": "遮罩",
     "effects": "效果",
