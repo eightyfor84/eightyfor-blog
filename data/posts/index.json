@@ -108,6 +108,7 @@
       "id": "6c96284f-a6ec-44d8-a0ed-acce66641cde",
       "title": "乌萨奇？到！",
       "date": "2026-02-11T13:56:09.188Z",
+      "updatedAt": "2026-12-23T13:17:14.438Z",
       "tags": [
         "Notes",
         "usagi"
@@ -115,6 +116,7 @@
       "featured": false,
       "status": "published",
       "summary": "乌萨奇",
+      "cover": "asset://1770891564693_cktp_.png",
       "font": "sans",
       "author": null,
       "aiGenerated": false,
