@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
-import { extractHeadings } from '../packages/template-astro/src/utils/chronicleMarkdown.ts';
+import { extractHeadings } from '../packages/template-astro/src/utils/content/chronicleMarkdown.ts';
 
 const POSTS = join(process.cwd(), 'data', 'posts');
 function stripFrontmatter(raw: string): string {

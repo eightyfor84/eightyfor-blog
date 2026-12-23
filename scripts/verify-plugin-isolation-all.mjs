@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** All optional plugins disabled: assert no page/UI/index residue. */
+/** All optional plugins disabled: assert no optional page/UI/index residue; core TOC must remain. */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,11 +73,13 @@ try {
   const post = read(path.join(target, 'zh/post/getting-started/index.html'));
   check(!post.includes('data-menu="collection"'), 'collection action still present');
   check(!post.includes('data-action="scrollToComment"'), 'comment action still present');
-  check(!post.includes('data-menu="toc"'), 'TOC action still present');
+  check(post.includes('data-menu="toc"'), 'core TOC action disappeared');
   check(!post.includes('collection-nav-root'), 'collection sidebar still present');
-  check(!post.includes('chronicle-toc-data'), 'TOC data still present');
-  check(!post.includes('id="inline-toc"'), 'inline TOC still present');
+  check(post.includes('chronicle-toc-data'), 'core TOC data disappeared');
+  check(post.includes('id="inline-toc"'), 'core inline TOC disappeared');
   check(!post.includes('comment-section'), 'comment section still present');
+  check(!post.includes('author-card'), 'article-tail author card still present');
+  check(!post.includes('class="end-of-article"'), 'article-tail container still present');
 
   check(!fs.existsSync(path.join(target, 'posts/full_index.json')), 'full_index still generated');
   check(fs.existsSync(path.join(target, 'zh/post/getting-started/index.html')), 'normal post missing');

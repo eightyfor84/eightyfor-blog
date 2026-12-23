@@ -48,6 +48,11 @@ writePlugin('comments', {
 })
 const reading = { ...(site['reading-experience'] || {}) }
 delete reading.enabled
+const readingToc = reading.toc
+if (readingToc && typeof readingToc === 'object') {
+  site.post = { ...(site.post || {}), toc: { ...(site.post?.toc || {}), ...readingToc } }
+  delete reading.toc
+}
 writePlugin('reading-experience', {
   enabled: site['reading-experience']?.enabled !== false,
   'reading-experience': reading,

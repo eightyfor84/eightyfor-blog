@@ -31,7 +31,7 @@ const arg = (name, fallback) => {
 const BASE = arg('base', process.env.CRITICAL_BASE || 'http://127.0.0.1:4321')
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const VIEWPORT = { width: 1440, height: Number(arg('height', 900)) }
-const PAGES = (arg('pages', '/en/,/en/blogs/,/en/post/welcome-to-chronicle/,/en/collection/')).split(',')
+const PAGES = (arg('pages', '/en/,/en/blogs/,/en/post/welcome-to-chronicle/,/en/collection/,/en/friends/')).split(',')
 const DEBUG_PORT = Number(arg('port', 9711))
 
 // Box-affecting properties only. Paint-only properties (color, shadow, radius)

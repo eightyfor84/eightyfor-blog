@@ -21,6 +21,7 @@ docs/*
 !docs/content-model.md
 !docs/versioning.md
 !docs/builds.md
+!docs/performance.md
 !docs/astro-ecosystem.md
 !docs/migration-report-4.0.md
 !docs/catalogue-listing.md
@@ -34,6 +35,7 @@ packages/template-astro/.astro/content-modules.mjs
 packages/template-astro/.astro/data-store.json
 packages/template-astro/.astro/dev.json
 packages/template-astro/.astro/settings.json
+packages/template-astro/.astro/vite-sync/
 
 # build output
 dist/

@@ -2,7 +2,7 @@
 /**
  * Chronicle — Markdown renderer parity check
  *
- * The SSG renderer (template-astro/src/utils/chronicleMarkdown.ts) and the CMS
+ * The SSG renderer (template-astro/src/utils/content/chronicleMarkdown.ts) and the CMS
  * renderer (manager/src/utils/markdownPreview.ts) are two hand-synced copies of
  * the same pipeline. This script bundles both, feeds them one corpus, and diffs
  * the output after normalising the differences that are *by design*
@@ -44,6 +44,7 @@ const CASES = [
   ['card in list', '- item [report](report.pdf)\n- other'],
   ['image alone', '![figure](/a.png)'],
   ['image with size', '![figure](/a.png =300x200)'],
+  ['image height only', '![figure](https://example.com/a.png "caption" =x300)'],
   ['image with title', '![figure](/a.png "caption text")'],
   ['image inline', 'Text ![icon](/a.png) more text.'],
   ['image linked', '[![badge](https://img.shields.io/badge/v-1)](CHANGELOG.md)'],
@@ -135,7 +136,7 @@ fs.mkdirSync(tmp, { recursive: true })
 const astroBundle = path.join(tmp, 'astro.mjs')
 const cmsBundle = path.join(tmp, 'cms.mjs')
 
-await bundle('packages/template-astro/src/utils/chronicleMarkdown.ts', astroBundle)
+await bundle('packages/template-astro/src/utils/content/chronicleMarkdown.ts', astroBundle)
 await bundle('packages/manager/src/utils/markdownPreview.ts', cmsBundle)
 
 // DOM for DOMPurify (both renderers sanitize)

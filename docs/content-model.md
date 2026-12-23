@@ -79,6 +79,7 @@ ignored. A folder and a flat file with the same id are an error.
 | `featured` | boolean | Featured flag; the 3.x `featured` / `精选` tag is folded into it and removed from the tag list |
 | `summary` | string | Falls back to the first paragraph |
 | `image` | URL / `/path` | Social-preview card image |
+| `cover` | URL / `/path` | Optional editorial cover image. Accepts `https://…`, `/assets/…`, `asset://file`, or a path relative to the post folder. Rendered on the post page, blog listing cards and the home article stream; it also becomes the social-preview image when `image` is not set. Set it in the editor's Properties panel or in frontmatter directly |
 | `author` | string, `a, b`, or list | `$site$` expands to the site author |
 | `font` | `sans` \| `serif` | Per-post typography override |
 | `type` | `article` \| `slides` | Defaults to `article` |
@@ -108,7 +109,7 @@ posts/<id>.zh-CN.md            Chinese translation
 
 Locales are `en` and `zh-CN` (aliases such as `zh`, `en-US` and `zh-Hans` are
 normalised in file names and frontmatter). A translation file may translate
-`title`, `summary`, `tags`, `image` and `updatedAt`; everything else comes from
+`title`, `summary`, `tags`, `image`, `cover` and `updatedAt`; everything else comes from
 the source post. If `summary` is omitted, the index derives one from the
 translated body's first paragraph, so list cards and search show the reader's
 language instead of the source summary. It also carries the AI fields:
@@ -230,7 +231,9 @@ Two independent taxonomy axes:
   name/description for the active locale. Group nodes may carry
   `i18n.<locale>.title`.
 
-  The `collections` plugin is the data layer (parsing, memberships, settings);
+  The core owns TOC extraction, inline/floating TOC, the right-rail TOC and mobile TOC controls. `reading-experience` is now only the article-tail plugin (related posts, prev/next, share, author card).
+
+The `collections` plugin is the data layer (parsing, memberships, settings);
   the `magazine` plugin owns the collection pages, navigation and activity
   entries and can be disabled on its own — when it is, collection links and
   pages disappear while the data layer keeps assigning memberships. Disabling
@@ -276,9 +279,9 @@ Two independent taxonomy axes:
 ## Site settings (`site.yml`)
 
 `site.yml` holds site-wide configuration, grouped by owner: `homepage`,
-`appearance`, `post` (post-page chrome), and one section per plugin
-(`search`, `comments`, `reading-experience`, `friends`, `collections`,
-`magazine`, `slides`, `ai-enhance`). The CMS writes it with the YAML Document API, which
+`appearance`, `post` (post-page chrome, including `post.toc`), and one section
+per plugin (`search`, `comments`, `reading-experience` for article-tail blocks,
+`friends`, `collections`, `magazine`, `slides`, `ai-enhance`). The CMS writes it with the YAML Document API, which
 only touches the keys it saves — hand-written comments and unknown keys
 survive. `contentModel` is one of those keys: the CMS keeps it in place.
 
@@ -290,7 +293,7 @@ not in this document.
 
 - `data/posts/index.json` — versioned, array-shaped
   (`{ "indexVersion": 2, "posts": [ … ] }`). Each entry carries `id`, `title`,
-  `date`, `tags`, `status`, `summary`, `image`, `font`, `author`, `authors`,
+  `date`, `tags`, `status`, `summary`, `image`, `cover`, `font`, `author`, `authors`,
   `aiGenerated`, `type`, and — when assigned — `extensions.collections`: an
   array of memberships `{ name, slug, path, primary? }` (every collection the
   post appears in, data/plugins/collections/content.yml order). Translation state is part of the
@@ -321,4 +324,3 @@ plugin-owned fields keep working.
 
 For the version rules and the migration workflow, see
 [docs/versioning.md](versioning.md).
-

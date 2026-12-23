@@ -20,10 +20,20 @@ CHANGELOG section; `--tag` also creates `v<version>`.
 
 SemVer applies, and breaking changes require a major release. Breaking here
 means what downstream sites feel: data layout, URLs, frontmatter semantics,
-CLI flags, config keys. Chronicle's current line is **4.x, codename "Next
-Tale"**. Everything originally planned for 4.0 and 4.1 ships as one 4.0
-release, built up through betas (`4.0.0-beta.N`, see `docs/roadmap.md`); a
-pre-release suffix means the interface may still move before 4.0.0.
+CLI flags, config keys. Chronicle's current line is **4.1.x, codename "Next
+Tale"**. The 4.0 line shipped the content model, pages, translations and the
+plugin-config layout; 4.1 adds CMS-managed language packs, automatic single or
+multi-language routing based on the enabled pack count, and color-scheme
+locking. Language management stays in the Appearance page for 4.1 and is planned
+to split into its own page in the next major release. Pre-release suffixes mark
+a line still under construction.
+
+**4.0.0 is the larger compatibility boundary; 4.1.0 is the more visible
+refresh.** The 4.0 line introduced content model 1 and requires the migration
+work. Most 4.1 additions are additive or keep reading the old keys (for
+example the legacy appearance keys), but they change noticeably more of the
+surface: spotlight/listing materials, Color Wash, the CMS Home and Gallery.
+Visible change is not a proxy for breaking change.
 
 ## Content model
 

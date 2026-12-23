@@ -2,7 +2,7 @@
 /**
  * Chronicle — 生成 README 截图（桌面 + 移动，浅色模式，英文首页）
  *
- * 流程：复制 demo/ → 强制 `appearance.theme: light` → 构建到 dist-shots →
+ * 流程：复制 demo/ → 强制 `appearance.colorScheme: light` → 构建到 dist-shots →
  * 起本地静态服务 → 用 Chrome DevTools Protocol 以真实设备尺寸截图 →
  * 写入 .github/assets/。
  *
@@ -55,9 +55,9 @@ function prepareData() {
 
   const siteYml = path.join(dataDir, 'site.yml')
   const text = fs.readFileSync(siteYml, 'utf-8')
-  const patched = text.replace(/(appearance:\s*\n(?:[ \t].*\n)*?[ \t]+theme:\s*)\S+/, '$1light')
+  const patched = text.replace(/(appearance:\s*\n(?:[ \t].*\n)*?[ \t]+colorScheme:\s*)\S+/, '$1light')
   fs.writeFileSync(siteYml, patched, 'utf-8')
-  if (!/theme:\s*light/.test(patched)) throw new Error('could not force appearance.theme: light')
+  if (!/colorScheme:\s*light/.test(patched)) throw new Error('could not force appearance.colorScheme: light')
   return dataDir
 }
 
