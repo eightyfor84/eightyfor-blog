@@ -153,6 +153,29 @@ export function resolvePresetParams(presetId: string | undefined, params: Record
   return resolveParams(preset?.params || [], params)
 }
 
+/**
+ * Derived Ribbon Drift paint tokens. Every value is anchored to the three
+ * editable colors and becomes transparent when those colors are cleared, so
+ * the original layered artwork never leaves an immutable base tint behind.
+ */
+export function resolveRibbonDriftTokens(colors: { color1?: unknown; color2?: unknown; color3?: unknown }): Record<string, string> {
+  const color = (value: unknown) => {
+    const text = typeof value === 'string' ? value.trim() : ''
+    return text && text.toLowerCase() !== 'transparent' ? text : ''
+  }
+  const c1 = color(colors.color1)
+  const c2 = color(colors.color2) || c1
+  const c3 = color(colors.color3) || c2
+  const dark = c2 || c3
+  return {
+    '--bg-ribbon-base1': c1 ? `color-mix(in srgb, ${c1} 22%, #140a17)` : 'transparent',
+    '--bg-ribbon-base2': dark ? `color-mix(in srgb, ${dark} 28%, #2b1520)` : 'transparent',
+    '--bg-ribbon-haze': c3 || 'transparent',
+    '--bg-ribbon-light1': c1 ? `color-mix(in srgb, ${c1} 86%, #fff4ea)` : 'transparent',
+    '--bg-ribbon-light2': c2 ? `color-mix(in srgb, ${c2} 84%, #fff1f4)` : 'transparent',
+  }
+}
+
 export function resolveTextureParams(textureId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number | boolean> {
   const texture = HTML_TEXTURES.find(item => item.id === (textureId || 'none'))
   return resolveParams(texture?.params || [], params)

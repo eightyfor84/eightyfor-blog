@@ -27,31 +27,28 @@
     </div>
   </div>
 
-  <div v-if="isFilePickerOpen" class="modal-overlay file-picker-overlay" @click.self="handleFilePickerCancel">
-    <div class="file-picker-modal">
-      <div class="file-picker-modal__header">
-        <h3>{{ chooseLabel || t('settings.chooseImage') }}</h3>
-        <button type="button" class="close-btn" @click="handleFilePickerCancel">
-          <span class="icon-svg" v-html="Icons.close"></span>
-        </button>
-      </div>
-      <FilePicker
-        selectionMode="single"
-        :restrictedTypes="['image']"
-        :allowUpload="true"
-        :initialSelectedUrl="modelValue"
-        @select="handleFilePickerSelect"
-        @cancel="handleFilePickerCancel"
-      />
-    </div>
-  </div>
+  <ModalShell
+    v-if="isFilePickerOpen"
+    :title="String(chooseLabel || t('settings.chooseImage'))"
+    :close-label="String(t('settings.cancel'))"
+    @close="handleFilePickerCancel"
+  >
+    <FilePicker
+      selectionMode="single"
+      :restrictedTypes="['image']"
+      :allowUpload="true"
+      :initialSelectedUrl="modelValue"
+      @select="handleFilePickerSelect"
+      @cancel="handleFilePickerCancel"
+    />
+  </ModalShell>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
-import { Icons } from '../../../utils/icons'
 import FilePicker from '../../FilePicker.vue'
+import ModalShell from '../../modals/ModalShell.vue'
 const { t } = useI18n()
 const props = defineProps<{
   modelValue: string
@@ -179,10 +176,4 @@ function handleFilePickerCancel() { isFilePickerOpen.value = false }
 <style scoped>
 .form-row { display: flex; flex-direction: column; gap: .5rem; }
 .modern-input { width: 100%; }
-.modal-overlay { position: fixed; inset: 0; z-index: 10060; display: grid; place-items: center; background: rgba(0,0,0,.45); padding: 1rem; }
-.file-picker-modal { width: min(800px, 90vw); display: grid; grid-template-rows: auto 1fr; gap: 1rem; padding-top: 1rem; border-radius: 18px; background: var(--comp-bg); border: 1px solid var(--border-color); box-shadow: var(--shadow-elev-2); overflow: hidden; }
-.file-picker-modal__header { padding: 0 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.file-picker-modal__header h3 { margin: 0; font-size: 1.25rem; }
-.close-btn { background: none; border: none; color: var(--comp-text-sec); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
-.close-btn :deep(svg) { width: 24px; height: 24px; }
 </style>

@@ -23,7 +23,7 @@ import chronicleMarkdownMathCssUrl from '@chronicle/shared/src/styles/chronicle-
 import chronicleMarkdownMermaidCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.mermaid.css?url';
 import katexCssUrl from 'katex/dist/katex.min.css?url';
 
-import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveTextureParams, textureMaskSize, textureMaskUrl, type BackgroundLayer } from '@chronicle/shared/src/background'
+import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveRibbonDriftTokens, resolveTextureParams, textureMaskSize, textureMaskUrl, type BackgroundLayer } from '@chronicle/shared/src/background'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url';
@@ -424,6 +424,7 @@ function htmlLayerStyle(layer: BackgroundLayer) {
     : {};
   return {
     ...ribbonMasks,
+    ...(type === 'fx' && layer.preset === 'ribbon-drift' ? resolveRibbonDriftTokens({ color1, color2, color3 }) : {}),
     opacity: layer.opacity != null ? layer.opacity / 100 : undefined,
     '--bg-preset-color1': color1 || 'transparent',
     '--bg-preset-color2': color2 || color1 || 'transparent',

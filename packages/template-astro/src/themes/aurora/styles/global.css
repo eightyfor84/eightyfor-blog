@@ -744,8 +744,8 @@ body.backend::after{
       radial-gradient(76% 92% at 77% 26%, color-mix(in srgb, var(--bg-preset-color1) 76%, transparent) 0%, color-mix(in srgb, var(--bg-preset-color1) 71%, transparent) 13%, color-mix(in srgb, var(--bg-preset-color1) 59%, transparent) 25%, color-mix(in srgb, var(--bg-preset-color1) 43%, transparent) 38%, color-mix(in srgb, var(--bg-preset-color1) 28%, transparent) 50%, color-mix(in srgb, var(--bg-preset-color1) 16%, transparent) 63%, color-mix(in srgb, var(--bg-preset-color1) 8%, transparent) 75%, color-mix(in srgb, var(--bg-preset-color1) 4%, transparent) 88%, transparent 100%),
       radial-gradient(84% 68% at 51% 69%, color-mix(in srgb, var(--bg-preset-color2) 55%, transparent) 0%, color-mix(in srgb, var(--bg-preset-color2) 52%, transparent) 13%, color-mix(in srgb, var(--bg-preset-color2) 43%, transparent) 25%, color-mix(in srgb, var(--bg-preset-color2) 31%, transparent) 38%, color-mix(in srgb, var(--bg-preset-color2) 20%, transparent) 50%, color-mix(in srgb, var(--bg-preset-color2) 12%, transparent) 63%, color-mix(in srgb, var(--bg-preset-color2) 6%, transparent) 75%, color-mix(in srgb, var(--bg-preset-color2) 3%, transparent) 88%, transparent 100%),
       radial-gradient(50% 66% at 96% 74%, color-mix(in srgb, var(--bg-preset-color3) 38%, transparent) 0%, color-mix(in srgb, var(--bg-preset-color3) 36%, transparent) 13%, color-mix(in srgb, var(--bg-preset-color3) 30%, transparent) 25%, color-mix(in srgb, var(--bg-preset-color3) 22%, transparent) 38%, color-mix(in srgb, var(--bg-preset-color3) 14%, transparent) 50%, color-mix(in srgb, var(--bg-preset-color3) 8%, transparent) 63%, color-mix(in srgb, var(--bg-preset-color3) 4%, transparent) 75%, color-mix(in srgb, var(--bg-preset-color3) 2%, transparent) 88%, transparent 100%),
-      radial-gradient(60% 60% at 21% 16%, color-mix(in srgb, #6b4aa8 24%, transparent) 0%, color-mix(in srgb, #6b4aa8 23%, transparent) 13%, color-mix(in srgb, #6b4aa8 19%, transparent) 25%, color-mix(in srgb, #6b4aa8 14%, transparent) 38%, color-mix(in srgb, #6b4aa8 9%, transparent) 50%, color-mix(in srgb, #6b4aa8 5%, transparent) 63%, color-mix(in srgb, #6b4aa8 3%, transparent) 75%, color-mix(in srgb, #6b4aa8 1%, transparent) 88%, transparent 100%),
-      linear-gradient(180deg, #140a17 0%, #2b1520 100%);
+      radial-gradient(60% 60% at 21% 16%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 24%, transparent) 0%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 23%, transparent) 13%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 19%, transparent) 25%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 14%, transparent) 38%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 9%, transparent) 50%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 5%, transparent) 63%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 3%, transparent) 75%, color-mix(in srgb, var(--bg-ribbon-haze, transparent) 1%, transparent) 88%, transparent 100%),
+      linear-gradient(180deg, var(--bg-ribbon-base1, transparent) 0%, var(--bg-ribbon-base2, transparent) 100%);
     background-blend-mode: screen, screen, screen, screen, normal;
   }
   #chr-bg-layer .bg-preset-ribbon-drift::before, #chr-bg-layer .bg-preset-ribbon-drift::after{
@@ -760,13 +760,13 @@ body.backend::after{
     mask-repeat: no-repeat;
   }
   #chr-bg-layer .bg-preset-ribbon-drift::before{
-    background-color: color-mix(in srgb, var(--bg-preset-color1) 86%, #fff4ea);
+    background-color: var(--bg-ribbon-light1, var(--bg-preset-color1));
     opacity: .38;
     -webkit-mask-image: var(--bg-ribbon-mask-a, none);
     mask-image: var(--bg-ribbon-mask-a, none);
   }
   #chr-bg-layer .bg-preset-ribbon-drift::after{
-    background-color: color-mix(in srgb, var(--bg-preset-color2) 84%, #fff1f4);
+    background-color: var(--bg-ribbon-light2, var(--bg-preset-color2));
     opacity: .22;
     -webkit-mask-image: var(--bg-ribbon-mask-b, none);
     mask-image: var(--bg-ribbon-mask-b, none);

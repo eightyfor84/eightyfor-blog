@@ -578,6 +578,9 @@ test('carousel is a data model rather than a content library', () => {
 test('shared modals teleport nested editors and localize the slide-card footer', () => {
   const shell = fs.readFileSync(`${repo}packages/manager/src/components/modals/ModalShell.vue`, 'utf8')
   assert.match(shell, /<Teleport to="body">[\s\S]*?class="modal-overlay"[\s\S]*?<\/Teleport>/, 'ModalShell escapes parent backdrop-filter containing blocks for nested dialogs')
+  const imagePicker = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/ImagePickerField.vue`, 'utf8')
+  assert.match(imagePicker, /<ModalShell[\s\S]*?<FilePicker[\s\S]*?@select="handleFilePickerSelect"/, 'cover image picker uses the shared teleported modal framework')
+  assert.doesNotMatch(imagePicker, /modal-overlay|file-picker-modal|Icons\.close/, 'no bespoke clipped overlay remains for nested cover pickers')
   const schemaFormUi = fs.readFileSync(`${repo}packages/manager/src/components/schema/SchemaForm.vue`, 'utf8')
   assert.match(schemaFormUi, /if \(schema\?\.\[['"]x-widget['"]\] === ['"]hidden['"] \|\| schema\?\.\[['"]x-chronicle-class['"]\] === ['"]native-hidden['"]\) continue/, 'hidden persistence fields must not create empty settings groups')
   const cardList = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/CardListField.vue`, 'utf8')
@@ -605,6 +608,17 @@ test('update installs dependencies after a successful framework merge', () => {
   assert.ok(amend >= 0 && install > amend && done > install, 'npm install must run after the merge/migrations and before reporting update completion')
   assert.match(script.slice(install, done), /Partial success: framework update, migrations and git commit completed, but npm install failed\./, 'install failure must report that the git update succeeded but dependencies are incomplete')
   assert.match(script.slice(install, done), /exit 2/, 'partial success is non-zero and distinguishable from a failed merge')
+  const restore = script.indexOf('-> Restoring local data...')
+  const restoreLoop = script.slice(restore, script.indexOf('Version validation + migration chain'))
+  assert.match(restoreLoop, /RESTORE_STAGE=\"\$\{d\}\.update-restore-\$\$\"/)
+  assert.match(restoreLoop, /mv \"\$RESTORE_STAGE\" \"\$d\"/, 'restore swaps a verified staged copy into place instead of rm -rf local data')
+  assert.doesNotMatch(restoreLoop, /rm -rf \"\$d\"\/\n/, 'no destructive delete of the live local directory before restore')
+  assert.match(script, /PRESERVE_BACKUP=1[\s\S]*?if \[ \"\$PRESERVE_BACKUP\" = \"1\" \]; then[\s\S]*?local backup kept at/, 'failed restore preserves its backup and reports the path')
+  assert.match(script, /UPDATE_SETTLED=1\nPRESERVE_BACKUP=0\nsay \"\"[\s\S]*?Update complete/, 'backup is released only after install and full success')
+  const rollback = script.slice(script.indexOf('rollback_update() {'), script.indexOf('cleanup() {'))
+  assert.match(rollback, /git reset --hard \"\$PRE_MERGE_REF\"/, 'post-merge failures automatically reset Git to the pre-merge commit')
+  assert.match(rollback, /cp -a \"\$BACKUP_DIR\/\$d\/\.\" \"\$d\/\"/, 'automatic rollback restores local data as well as framework files')
+  assert.match(script, /\[ \"\$code\" -ne 0 \] && \[ \"\$code\" -ne 2 \][\s\S]*?rollback_update \|\| true/, 'failed restores trigger rollback, while npm partial success remains settled')
 })
 
 test('Posts settings expose cover visibility and default-collapse fields', () => {
