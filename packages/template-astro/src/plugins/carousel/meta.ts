@@ -11,15 +11,23 @@ export const carouselMeta = {
   storage: 'file' as const,
   builtin: true,
   coverDeck: true,
+  /** Host-owned cover instance field and the generic schema editor used for it. */
+  coverDeckSettingsKey: 'coverCarousel',
+  coverDeckSettingsEditor: 'carousel-instance',
+  /** Show this plugin's management link beneath Site settings. */
+  entries: [{ target: 'chronicle:homepage' }],
   homeCardTypes: [
     {
       id: 'carousel',
       label: { en: 'Carousel', 'zh-CN': '轮播' },
       icon: 'image',
-      tone: '#0ea5e9',
+      tone: 'var(--accent, #10b981)',
+      /** Host-owned generic instance field validated by this plugin's schema. */
+      settingsKey: 'config',
+      /** Manager-side instance editor key. */
+      settingsEditor: 'carousel-instance',
+      /** Plugin config keys that may seed a new instance; content is excluded. */
+      defaultsKeys: ['source', 'autoplay', 'interval', 'loop', 'pauseOnHover', 'showArrows', 'showDots', 'imageFit'],
     },
   ],
-  contentEditor: true,
-  contentFile: 'data/plugins/carousel/content.yml',
-  contentKeys: ['slides'],
 }

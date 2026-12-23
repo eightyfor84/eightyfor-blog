@@ -261,6 +261,7 @@
     "viewStory": "View Story"
   },
   "settings": {
+    "schemaFieldDeprecated": "Deprecated: this setting will be removed in {version} and is no longer compatible from {version}.",
     "templateUpdate": {
       "devProgressTitle": "App update",
       "devProgress": "Requesting the latest dev build…",
@@ -605,7 +606,7 @@
     "coverDeckUnavailable": "unavailable",
     "coverDeckUnavailableHint": "The selected cover plugin is disabled or not installed; the auto fallback is used.",
     "coverDeckDisabledHint": "This plugin is disabled. Choose another source or enable it in Plugins.",
-    "coverDeckNoSlidesHint": "This plugin is enabled but has no slides yet. Add slides in Plugins → Carousel.",
+    "coverDeckNoSlidesHint": "This plugin is enabled but has no manual slides yet. Use Configure carousel below to set up the cover instance.",
     "coverDeckCustomMissingHint": "data/homepage-cover.html does not exist yet. Saving the editor below creates it; otherwise the theme default is used.",
     "coverDeckHtmlTitle": "Custom cover HTML",
     "coverDeckHtmlPresent": "File present",
@@ -630,7 +631,12 @@
     "slideChooseLanguage": "Choose a language",
     "slideAddTranslation": "Add translation",
     "slideRemoveTranslation": "Remove translation",
-    "slideNoTranslations": "No translations yet."
+    "slideNoTranslations": "No translations yet.",
+    "coverCarouselTitle": "Cover carousel",
+    "coverCarouselEntryHint": "Slides, source, playback and layout are stored only for the cover deck.",
+    "coverCarouselStaged": "Carousel settings staged in this form. Click Save to write them to site.yml.",
+    "instanceConfigure": "Configure",
+    "instanceConfirm": "Confirm"
   },
   "postPicker": {
     "inputPlaceholder": "Search and select a published post",
@@ -732,6 +738,7 @@
     "metaTitle": "Post Properties",
     "restore": "Restore",
     "save": "Save",
+    "saveAll": "Save all",
     "saved": "Saved",
     "saveFailed": "Save Failed",
     "upload": "Upload",
@@ -1092,6 +1099,7 @@
     "created": "Created"
   },
   "backgroundEditor": {
+    "legacyBlurDeprecated": "Global background blur is deprecated and will be removed in 5.0.0. Prefer effects owned by individual layers.",
     "htmlTypeTexture": "Texture",
     "htmlTypeOverlay": "Overlay",
     "confirmRemove": "Delete this {type} layer?",
@@ -1136,6 +1144,7 @@
     "color": "Color 1",
     "color2": "Color 2",
     "transparent": "Transparent",
+    "randomTimeSeed": "Random (time seed)",
     "clearColor": "Clear color",
     "overlay": "Overlay",
     "effects": "Effects",

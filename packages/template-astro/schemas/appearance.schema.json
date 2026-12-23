@@ -416,6 +416,7 @@
         },
         "backgroundMeta": {
           "type": "string",
+          "x-deprecated": "5.0.0",
           "x-widget": "hidden",
           "x-group": "background",
           "x-order": 1,

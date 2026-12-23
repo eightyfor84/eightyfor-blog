@@ -4,36 +4,40 @@
   width: 100%;
   color: var(--carousel-ink);
   --carousel-radius: 24px;
+  /* The plugin follows the site accent. Literal emerald values appear only
+     as fallbacks when the host does not define accent tokens. */
+  --carousel-accent: var(--accent, #10b981);
+  --carousel-accent-dark: var(--accent-dark, #0b6958);
   --carousel-ink: #fff;
-  --carousel-muted: rgba(236, 252, 247, .82);
-  --carousel-cta: #d9fff1;
+  --carousel-muted: color-mix(in srgb, var(--carousel-accent) 9%, rgba(255, 255, 255, .90));
+  --carousel-cta: color-mix(in srgb, var(--carousel-accent) 24%, #fff);
   --carousel-cta-hover: #fff;
   --carousel-title-shadow: 0 2px 18px rgba(0, 0, 0, .28);
   --carousel-body-shadow: 0 1px 12px rgba(0, 0, 0, .35);
-  --carousel-surface: #0b1718;
+  --carousel-surface: color-mix(in srgb, var(--carousel-accent) 8%, #080f11);
   --carousel-control-ink: #fff;
-  --carousel-control-bg: rgba(246, 255, 251, .14);
-  --carousel-control-hover: rgba(246, 255, 251, .28);
+  --carousel-control-bg: rgba(255, 255, 255, .14);
+  --carousel-control-hover: rgba(255, 255, 255, .28);
   --carousel-dot: rgba(255, 255, 255, .42);
-  --carousel-dot-active: #b6ffe8;
+  --carousel-dot-active: color-mix(in srgb, var(--carousel-accent) 42%, #fff);
   --carousel-deck-shade:
     linear-gradient(180deg, rgba(5, 13, 15, .72) 0%, rgba(5, 13, 15, .34) 20%, rgba(5, 13, 15, .08) 43%, transparent 58%),
     linear-gradient(90deg, rgba(5, 13, 15, .78) 0%, rgba(5, 13, 15, .34) 48%, rgba(5, 13, 15, .04) 100%);
   --carousel-card-shade: linear-gradient(180deg, rgba(5, 13, 15, .03) 20%, rgba(5, 13, 15, .28) 52%, rgba(5, 13, 15, .88) 100%);
 }
 :root[data-theme="light"] .site-carousel {
-  --carousel-ink: #10211f;
-  --carousel-muted: rgba(16, 35, 32, .82);
-  --carousel-cta: var(--accent-dark, #0b6958);
-  --carousel-cta-hover: #063e34;
+  --carousel-ink: #111827;
+  --carousel-muted: rgba(17, 24, 39, .78);
+  --carousel-cta: var(--carousel-accent-dark);
+  --carousel-cta-hover: color-mix(in srgb, var(--carousel-accent-dark) 78%, #000);
   --carousel-title-shadow: none;
   --carousel-body-shadow: none;
-  --carousel-surface: #e8efec;
-  --carousel-control-ink: #10211f;
-  --carousel-control-bg: rgba(249, 252, 248, .82);
+  --carousel-surface: color-mix(in srgb, var(--carousel-accent) 8%, #eceeed);
+  --carousel-control-ink: #111827;
+  --carousel-control-bg: rgba(255, 255, 255, .82);
   --carousel-control-hover: rgba(255, 255, 255, .97);
-  --carousel-dot: rgba(13, 42, 36, .34);
-  --carousel-dot-active: var(--accent-dark, #0e7662);
+  --carousel-dot: rgba(17, 24, 39, .32);
+  --carousel-dot-active: var(--carousel-accent-dark);
   --carousel-deck-shade:
     linear-gradient(180deg, rgba(248, 250, 246, .96) 0%, rgba(248, 250, 246, .72) 16%, rgba(248, 250, 246, .30) 40%, rgba(248, 250, 246, .22) 100%),
     linear-gradient(90deg, rgba(248, 250, 246, .78) 0%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .22) 100%);
@@ -42,18 +46,18 @@
 /* Follow-system mode removes data-theme and resolves through the media query. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .site-carousel {
-    --carousel-ink: #10211f;
-    --carousel-muted: rgba(16, 35, 32, .82);
-    --carousel-cta: var(--accent-dark, #0b6958);
-    --carousel-cta-hover: #063e34;
+    --carousel-ink: #111827;
+    --carousel-muted: rgba(17, 24, 39, .78);
+    --carousel-cta: var(--carousel-accent-dark);
+    --carousel-cta-hover: color-mix(in srgb, var(--carousel-accent-dark) 78%, #000);
     --carousel-title-shadow: none;
     --carousel-body-shadow: none;
-    --carousel-surface: #e8efec;
-    --carousel-control-ink: #10211f;
-    --carousel-control-bg: rgba(249, 252, 248, .82);
+    --carousel-surface: color-mix(in srgb, var(--carousel-accent) 8%, #eceeed);
+    --carousel-control-ink: #111827;
+    --carousel-control-bg: rgba(255, 255, 255, .82);
     --carousel-control-hover: rgba(255, 255, 255, .97);
-    --carousel-dot: rgba(13, 42, 36, .34);
-    --carousel-dot-active: var(--accent-dark, #0e7662);
+    --carousel-dot: rgba(17, 24, 39, .32);
+    --carousel-dot-active: var(--carousel-accent-dark);
     --carousel-deck-shade:
       linear-gradient(180deg, rgba(248, 250, 246, .96) 0%, rgba(248, 250, 246, .72) 16%, rgba(248, 250, 246, .30) 40%, rgba(248, 250, 246, .22) 100%),
       linear-gradient(90deg, rgba(248, 250, 246, .78) 0%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .22) 100%);
@@ -124,8 +128,8 @@
 }
 .site-carousel__slide--text-only {
   background:
-    radial-gradient(58% 80% at 86% 14%, color-mix(in srgb, var(--accent, #10b981) 22%, transparent), transparent 72%),
-    radial-gradient(52% 75% at 10% 92%, color-mix(in srgb, var(--accent, #10b981) 13%, transparent), transparent 76%),
+    radial-gradient(58% 80% at 86% 14%, color-mix(in srgb, var(--carousel-accent) 22%, transparent), transparent 72%),
+    radial-gradient(52% 75% at 10% 92%, color-mix(in srgb, var(--carousel-accent) 13%, transparent), transparent 76%),
     var(--carousel-surface);
 }
 .site-carousel__slide--text-only .site-carousel__shade { display: none; }
@@ -201,7 +205,7 @@
   right: auto;
   bottom: auto;
   align-self: flex-start;
-  gap: .4rem;
+  gap: 0;
   margin-bottom: .05rem;
 }
 .site-carousel__arrow {
@@ -228,9 +232,16 @@
 .site-carousel__arrow:hover { background: var(--carousel-control-hover); }
 .site-carousel__arrow:disabled { --carousel-arrow-opacity: .3; cursor: default; }
 .site-carousel__arrow svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.site-carousel__dots { position: absolute; z-index: 4; right: clamp(1rem, 2.4vw, 2rem); bottom: clamp(1rem, 2.1vw, 1.8rem); display: flex; align-items: center; gap: .32rem; }
-.site-carousel__dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px; background: var(--carousel-dot); cursor: pointer; transition: width .2s ease, background .2s ease; }
-.site-carousel__dot.is-active { width: 21px; background: var(--carousel-dot-active); }
+.site-carousel__dots { position: absolute; z-index: 4; right: clamp(1rem, 2.4vw, 2rem); bottom: clamp(1rem, 2.1vw, 1.8rem); display: flex; align-items: center; gap: 0; }
+/* The button is an unpainted touch box with 8px padding; its pseudo-element is
+   the only painted indicator. Inactive boxes are 24px around an 8px dot;
+   active boxes are 52px around a 36px × 8px pill, keeping the same height
+   and padding on every side. Padding itself separates painted indicators. */
+.site-carousel__dot { box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; padding: 8px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; transition: width .2s ease; }
+.site-carousel__dot::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 999px; background-color: var(--carousel-dot); transition: width .2s ease, background-color .2s ease; }
+.site-carousel__dot.is-active { width: 52px; height: 24px; background: transparent; }
+.site-carousel__dot.is-active::before { width: 36px; height: 8px; background-color: var(--carousel-dot-active); }
+.site-carousel__dot:focus-visible { outline: 2px solid var(--carousel-cta); outline-offset: 3px; }
 /* The existing controls double as hover zones: no extra DOM is needed. */
 @media (hover: hover) and (pointer: fine) {
   .site-carousel__arrows::before,
@@ -251,7 +262,9 @@
   .site-carousel__arrow { pointer-events: auto; }
 }
 
-/* Card variant mirrors the CMS dashboard carousel's material and element sizes. */
+/* Card variant mirrors the CMS dashboard carousel's material and element sizes.
+   Home-shell zoom is .9, so card typography and arrow controls are authored
+   10% larger; the indicators keep their own explicitly requested compact sizes. */
 .site-carousel--card { --carousel-radius: 20px; }
 .site-carousel--card .site-carousel__viewport {
   width: 100%;
@@ -265,15 +278,18 @@
   background: var(--carousel-card-shade);
 }
 .site-carousel--card .site-carousel__content { gap: .42rem; max-width: 100%; padding: 1.5rem 4.2rem 1.5rem 1.55rem; }
-.site-carousel--card .site-carousel__content h3 { margin: 0; color: var(--carousel-ink); font-size: clamp(1.25rem, 2.1vw, 1.9rem); font-weight: 650; font-variation-settings: 'wght' 650; line-height: 1.15; letter-spacing: -.025em; }
-.site-carousel--card .site-carousel__content p { display: -webkit-box; overflow: hidden; font-size: .9rem; line-height: 1.42; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.site-carousel--card .site-carousel__cta { margin-top: .2rem; font-size: .76rem; font-weight: 650; }
-.site-carousel--card .site-carousel__arrow { width: 34px; height: 34px; }
-.site-carousel--card .site-carousel__arrow svg { width: 22px; height: 22px; }
-.site-carousel--card .site-carousel__arrows { padding: 0 .85rem; }
-.site-carousel--card .site-carousel__dots { right: 1.25rem; bottom: 1.1rem; gap: .3rem; }
-.site-carousel--card .site-carousel__dot { width: 6px; height: 6px; }
-.site-carousel--card .site-carousel__dot.is-active { width: 19px; }
+.site-carousel--card .site-carousel__content h3 { margin: 0; color: var(--carousel-ink); font-size: clamp(1.375rem, 2.31vw, 2.09rem); font-weight: 650; font-variation-settings: 'wght' 650; line-height: 1.15; letter-spacing: -.025em; }
+.site-carousel--card .site-carousel__content p { display: -webkit-box; overflow: hidden; font-size: .99rem; line-height: 1.42; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.site-carousel--card .site-carousel__cta { margin-top: .2rem; font-size: .836rem; font-weight: 650; }
+.site-carousel--card .site-carousel__arrow { width: 37.4px; height: 37.4px; }
+.site-carousel--card .site-carousel__arrow svg { width: 24.2px; height: 24.2px; }
+.site-carousel--card .site-carousel__arrows { padding: 0 .935rem; }
+.site-carousel--card .site-carousel__dots { right: 1.25rem; bottom: 1.1rem; gap: 0; }
+/* Card indicators use the compact 6px set; the cover deck keeps 8/8/36. */
+.site-carousel--card .site-carousel__dot { width: 18px; height: 18px; padding: 6px; }
+.site-carousel--card .site-carousel__dot::before { width: 6px; height: 6px; }
+.site-carousel--card .site-carousel__dot.is-active { width: 36px; height: 18px; }
+.site-carousel--card .site-carousel__dot.is-active::before { width: 24px; height: 6px; }
 .site-carousel-card {
   min-width: 0;
   max-width: 100%;
@@ -289,7 +305,7 @@
 @media (max-width: 700px) {
   .site-carousel--card .site-carousel__viewport { min-height: 260px; }
   .site-carousel--card .site-carousel__content { padding: 1.1rem 2.9rem 1.1rem 1rem; }
-  .site-carousel--card .site-carousel__content h3 { font-size: 1.35rem; }
+  .site-carousel--card .site-carousel__content h3 { font-size: 1.485rem; }
 }
 
 @media (max-width: 760px) {
@@ -308,5 +324,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-carousel__slide, .site-carousel__arrow, .site-carousel__dot { transition: none; }
+.site-carousel__slide, .site-carousel__arrow, .site-carousel__dot, .site-carousel__dot::before { transition: none; }
 }

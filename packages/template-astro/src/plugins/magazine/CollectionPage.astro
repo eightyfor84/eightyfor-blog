@@ -101,7 +101,7 @@ const entries = collections.map(({ name, slug, collection }) => {
                       class="collection-cover-img"
                       width={640}
                       height={800}
-                      sizes="(max-width: 720px) 100vw, 320px"
+                      sizes="(max-width: 720px) calc(100vw - 64px), 240px"
                       loading={index === 0 ? 'eager' : 'lazy'}
                       decoding="async"
                     />

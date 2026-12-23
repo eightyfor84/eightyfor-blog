@@ -9,6 +9,16 @@
       @update:model-value="onModelUpdate"
     />
     <p v-if="selectedWarning" class="cover-deck-field__warning">{{ selectedWarning }}</p>
+    <InstanceSettingsField
+      v-if="canConfigureCarousel && selectedProvider"
+      :model-value="providerConfig(selectedProvider)"
+      :schema="selectedInstanceSchema || {}"
+      :title="String(t('settings.coverCarouselTitle'))"
+      :description="String(t('settings.coverCarouselEntryHint'))"
+      :disabled="disabled"
+      @update:model-value="onCarouselInstanceUpdate"
+    />
+    <p v-if="carouselStaged" class="cover-deck-field__status">{{ t('settings.coverCarouselStaged') }}</p>
 
     <details class="cover-deck-html" :open="htmlOpen" @toggle="onToggleHtml">
       <summary>
@@ -40,6 +50,7 @@
         <p v-if="htmlStatus" class="cover-deck-field__status" :class="{ 'is-error': htmlError }">{{ htmlStatus }}</p>
       </div>
     </details>
+
   </div>
 </template>
 
@@ -48,7 +59,9 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { deleteFile, listInstalledPlugins, readText, readYaml, writeText } from '../../../data/dataAccess'
 import { TEMPLATE_MANIFEST } from '../../../data/schemaRegistry'
+import { schemaStore } from '../../../composables/schemaApi'
 import NativeDropdown from './NativeDropdown.vue'
+import InstanceSettingsField from './InstanceSettingsField.vue'
 
 interface CoverProvider {
   key: string
@@ -56,6 +69,10 @@ interface CoverProvider {
   label: string
   enabled: boolean
   slideCount?: number
+  /** Plugin-wide behavior defaults, used only to seed a new instance editor. */
+  defaultsConfig?: Record<string, any>
+  coverDeckSettingsKey?: string
+  coverDeckSettingsEditor?: string
 }
 
 const props = defineProps<{
@@ -64,11 +81,17 @@ const props = defineProps<{
   label?: string
   hint?: string
   disabled?: boolean
+  /** Full settings form data; coverCarousel is a sibling of coverDeck. */
+  formData?: Record<string, any>
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  'update:data': [value: Record<string, any>]
+}>()
 const { t } = useI18n()
 
 function onModelUpdate(value: unknown) {
+  carouselStaged.value = false
   emit('update:modelValue', String(value || 'auto'))
 }
 
@@ -81,8 +104,67 @@ const htmlSaving = ref(false)
 const coverHtmlDraft = ref('')
 const htmlStatus = ref('')
 const htmlError = ref(false)
+const carouselStaged = ref(false)
 
 const selected = computed(() => String(props.modelValue || 'auto'))
+const selectedProvider = computed(() =>
+  providers.value.find((item) => item.value === selected.value) || null,
+)
+const selectedSettingsKey = computed(() => selectedProvider.value?.coverDeckSettingsKey || '')
+const selectedInstanceSchema = computed<Record<string, any> | null>(() => {
+  const editor = selectedProvider.value?.coverDeckSettingsEditor
+  return editor ? schemaStore[`chronicle:${editor}`] || null : null
+})
+const canConfigureCarousel = computed(() =>
+  Boolean(selectedProvider.value?.enabled && selectedSettingsKey.value && selectedInstanceSchema.value),
+)
+
+function isRecord(value: unknown): value is Record<string, any> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function ownCoverCarousel(key = selectedSettingsKey.value): Record<string, any> | undefined {
+  const data = props.formData
+  if (!data || !key) return undefined
+  const homepage = isRecord(data.homepage) ? data.homepage : data
+  return isRecord(homepage[key]) ? homepage[key] : undefined
+}
+
+function providerConfig(provider: CoverProvider): Record<string, any> {
+  const key = provider.coverDeckSettingsKey
+  const editor = provider.coverDeckSettingsEditor
+  if (!key || !editor) return {}
+  const modelKeys = Object.keys(schemaStore[`chronicle:${editor}`]?.properties || {})
+  const own = ownCoverCarousel(key)
+  if (own) {
+    // Drop plugin-control/unknown keys from legacy or hand-written objects.
+    return Object.fromEntries(modelKeys.filter((key) => Object.prototype.hasOwnProperty.call(own, key)).map((key) => [key, own[key]]))
+  }
+  const defaults = provider.defaultsConfig || {}
+  return Object.fromEntries(
+    modelKeys
+      .filter((key) => key !== 'slides' && Object.prototype.hasOwnProperty.call(defaults, key))
+      .map((key) => [key, defaults[key]]),
+  )
+}
+
+function countManualSlides(config: Record<string, any>): number {
+  if (!Array.isArray(config.slides)) return 0
+  return config.slides.filter((slide: any) => {
+    if (!isRecord(slide)) return false
+    return ['image', 'title', 'description', 'link', 'cta'].some((key) =>
+      typeof slide[key] === 'string' && slide[key].trim().length > 0,
+    ) || Object.keys(slide.i18n || {}).length > 0
+  }).length
+}
+
+function slideCountFor(provider: CoverProvider): number | undefined {
+  if (provider.key !== 'carousel') return provider.slideCount
+  const config = providerConfig(provider)
+  if (config.source === 'recent') return undefined
+  return countManualSlides(config)
+}
+
 const options = computed(() => {
   const base = [
     { value: 'auto', label: t('settings.coverDeckAuto') },
@@ -93,7 +175,7 @@ const options = computed(() => {
     .filter((provider) => provider.enabled)
     .map((provider) => ({
       value: provider.value,
-      label: provider.slideCount === 0 ? `${provider.label} · ${t('settings.coverDeckNoSlides')}` : provider.label,
+      label: slideCountFor(provider) === 0 ? `${provider.label} · ${t('settings.coverDeckNoSlides')}` : provider.label,
     }))
   const all = [...base, ...enabled]
   if (selected.value.startsWith('plugin:') && !all.some((option) => option.value === selected.value)) {
@@ -108,11 +190,26 @@ const selectedWarning = computed(() => {
     const provider = providers.value.find((item) => item.value === selected.value)
     if (!provider) return t('settings.coverDeckUnavailableHint')
     if (!provider.enabled) return t('settings.coverDeckDisabledHint')
-    if (provider.slideCount === 0) return t('settings.coverDeckNoSlidesHint')
+    if (provider.enabled && provider.key === 'carousel' && slideCountFor(provider) === 0) {
+      return t('settings.coverDeckNoSlidesHint')
+    }
   }
   if (selected.value === 'custom-html' && !customFileExists.value) return t('settings.coverDeckCustomMissingHint')
   return ''
 })
+
+function onCarouselInstanceUpdate(value: Record<string, any>) {
+  // Modal apply only stages the instance object in the Homepage form. It is
+  // written to site.yml when the page-level Save runs, never immediately.
+  const current = props.formData || {}
+  const key = selectedSettingsKey.value
+  if (!key) return
+  const merged = isRecord(current.homepage)
+    ? { ...current, homepage: { ...current.homepage, [key]: value } }
+    : { ...current, [key]: value }
+  emit('update:data', merged)
+  carouselStaged.value = true
+}
 
 async function loadProviders() {
   const rows: Array<Record<string, any>> = Object.values(TEMPLATE_MANIFEST.plugins)
@@ -130,25 +227,20 @@ async function loadProviders() {
     const key = String(plugin.key || '')
     if (!key) continue
     let enabled = true
-    let slideCount: number | undefined
+    let defaultsConfig: Record<string, any> = {}
     try {
       const config = (await readYaml<Record<string, any>>(plugin.filePath)) || {}
       enabled = !plugin.featureFlag || config[plugin.featureFlag] !== false
-      if (key === 'carousel' && config.source !== 'recent') {
-        const content = plugin.contentFile
-          ? (await readYaml<Record<string, any>>(plugin.contentFile)) || {}
-          : {}
-        slideCount = Array.isArray(content.slides)
-          ? content.slides.filter((slide: any) => slide && typeof slide.image === 'string' && slide.image.trim()).length
-          : 0
-      }
+      defaultsConfig = { ...config }
     } catch { /* fall back to the enabled state above */ }
     found.push({
       key,
       value: `plugin:${key}`,
       label: String(plugin.name || key),
       enabled,
-      slideCount,
+      defaultsConfig,
+      coverDeckSettingsKey: typeof plugin.coverDeckSettingsKey === 'string' ? plugin.coverDeckSettingsKey : undefined,
+      coverDeckSettingsEditor: typeof plugin.coverDeckSettingsEditor === 'string' ? plugin.coverDeckSettingsEditor : undefined,
     })
   }
   providers.value = found

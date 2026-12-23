@@ -1008,6 +1008,11 @@ export function getPublicSettings(): LocalSettings {
         homepageMode: raw.homepageMode,
         coverDeck: typeof raw.coverDeck === 'string' && raw.coverDeck ? raw.coverDeck : 'auto',
         carousel: raw.carousel && typeof raw.carousel === 'object' ? raw.carousel : {},
+        // Per-placement cover-deck carousel config. Legacy sites fall back to
+        // the plugin-level `carousel` section in DeckProvider.
+        coverCarousel: raw.coverCarousel && typeof raw.coverCarousel === 'object' && !Array.isArray(raw.coverCarousel)
+          ? raw.coverCarousel
+          : undefined,
         singleColumnHomepage: raw.singleColumnHomepage,
         cardColumns: normalizeHomeColumns(raw.cardColumns) ?? deriveLegacyHomeColumns(raw),        cardFlowMaxWidth: Number.isFinite(Number(raw.cardFlowMaxWidth)) && Number(raw.cardFlowMaxWidth) > 0
           ? Number(raw.cardFlowMaxWidth)

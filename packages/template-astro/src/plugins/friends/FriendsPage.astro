@@ -130,6 +130,7 @@ const metaDescription =
                   <ChronicleImage
                     src={card.avatar}
                     alt={card.name}
+                    sizes={card.style === 'left-sm' ? '84px' : card.style === 'left-lg' ? '(max-width: 768px) 96px, 156px' : '(max-width: 768px) 100vw, 500px'}
                     loading="lazy"
                     onerror="this.classList.add('is-hidden'); this.parentElement && this.parentElement.classList.add('is-broken');"
                   />

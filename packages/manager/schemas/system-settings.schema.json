@@ -181,6 +181,7 @@
       "x-meta": true
     },
     "uiBackgroundMeta": {
+      "x-deprecated": "5.0.0",
       "type": [
         "object",
         "string"

@@ -6,7 +6,7 @@ import { defaultSizes, isResponsiveRaster, responsiveSrcset, responsiveVariant }
  *
  * - External URLs (http/https)      → plain <img>
  * - Internal raster (jpg|jpeg|png)   → <picture> with AVIF + WebP srcsets
- *                                      (480w / 960w / 1440w variants)
+ *                                      (360w / 480w / 960w / 1440w variants)
  * - Internal GIF                    → <picture> with format switching only
  * - Internal SVG / other            → plain <img>
  *
@@ -14,8 +14,8 @@ import { defaultSizes, isResponsiveRaster, responsiveSrcset, responsiveVariant }
  *   <ChronicleImage src="/data/avatar/avatar.jpg" alt="Me" class="avatar" width="64" height="64" />
  *   <ChronicleImage src="https://example.com/photo.jpg" alt="External" />
  */
-// `thumbnail` keeps decorative card covers on the lightweight 480w variant;
-// other internal images keep the full 480w/960w/1440w responsive srcset.
+// `thumbnail` keeps decorative card covers on the lightweight 360w variant;
+// other internal images keep the full 360w/480w/960w/1440w responsive srcset.
 const { src, alt = '', class: cls = '', sizes, thumbnail = false } = Astro.props;
 // Root-relative images follow the deploy base path too (BASE_PATH).
 const imageSrc = withBase(String(src || ''));
@@ -42,8 +42,8 @@ for (const [k, v] of Object.entries(Astro.props)) {
     <picture>
       {IS_RESPONSIVE ? (
         <>
-          <source media={THUMBNAIL_MEDIA} srcset={responsiveVariant(imageSrc, 480, 'avif')} type="image/avif" />
-          <source media={THUMBNAIL_MEDIA} srcset={responsiveVariant(imageSrc, 480, 'webp')} type="image/webp" />
+          <source media={THUMBNAIL_MEDIA} srcset={responsiveVariant(imageSrc, 360, 'avif')} type="image/avif" />
+          <source media={THUMBNAIL_MEDIA} srcset={responsiveVariant(imageSrc, 360, 'webp')} type="image/webp" />
         </>
       ) : (
         <source media={THUMBNAIL_MEDIA} srcset={imageSrc} />

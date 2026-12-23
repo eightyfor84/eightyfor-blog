@@ -11,6 +11,17 @@
    surface/inset/overlay materials keep their own colors. The source and the
    two mode strengths are set by Layout on <html>; off falls back to 0%. */
 :root {
+  /* Semantic paint order. Background effects live in their own isolated stack
+     below the app; inside that stack slots ascend from zero, so no layer needs
+     an arbitrary global z-index and nothing can escape above detail-cover-bg. */
+  --chr-z-background: 0;
+  --chr-z-content: 1;
+  --chr-z-app-backdrop: 0;
+  --chr-bg-surface-level: 0;
+  --chr-bg-image-level: 1;
+  --chr-bg-effect-level: 2;
+  --chr-bg-video-level: 3;
+  --chr-bg-overlay-level: 4;
   --tint-strength: var(--tint-strength-dark, 0%);
   --tint-app-bg: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength), var(--app-bg-pri));
   --tint-container-bg: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength), var(--comp-bg-blur));
@@ -94,12 +105,12 @@ h1, h2, h3, h4, h5, h6 {
   margin:0; padding:0;
   padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
   box-sizing:border-box;
-  position:relative; z-index:1;
+  position:relative; z-index:var(--chr-z-content); isolation:isolate;
 }
 /* SVG sprite（body 级符号容器）：首帧必须隐藏，否则在文档流占位挤开 #app。
    与 utilities.css 的 .u-svg-defs 同值（critical/异步两处一致，防首帧漂移）。 */
 .u-svg-defs { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }
-#chr-bg-layer { position:fixed; inset:0; z-index:0; pointer-events:none; }
+#chr-bg-layer { position:fixed; inset:0; z-index:var(--chr-z-background); isolation:isolate; pointer-events:none; }
 /* 背景媒体首帧隐藏，layout-init.ts 在可解码后逐个淡入（图：decode，视频：loadeddata）。
    防止扫描式加载与缓存刷新时的闪烁；完整规则与过渡在 global.css。 */
 #chr-bg-layer .bg-image,

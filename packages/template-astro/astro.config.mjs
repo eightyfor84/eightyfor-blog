@@ -54,7 +54,7 @@ const MULTI_SINGLE_BUILD = process.env.CHRONICLE_MULTI_SINGLE_BUILD === '1';
 const IMG_RE = /\.(jpg|jpeg|png|gif)$/i;
 
 /** Responsive image widths emitted for jpg/jpeg/png sources (see utils/responsiveImage.ts). */
-const IMAGE_WIDTHS = [480, 960, 1440];
+const IMAGE_WIDTHS = [360, 480, 960, 1440];
 
 // ── Background video guardrail ────────────────────────────
 // Videos are copied verbatim (sharp can't decode them), so an oversized source
