@@ -1,42 +1,51 @@
 ---
+export const prerender = true;
+
 export function getStaticPaths() {
-  // One redirect page per published legal page: /legal/<id>/ → /{lang}/legal/<id>/
-  return dataSource
+  // Only published legal pages get a route; drafts stay in the CMS/editor.
+  const legal = dataSource
     .getPages()
-    .filter((page) => page.kind === 'legal' && page.visibility === 'visible')
-    .map((page) => ({ params: { id: page.id } }));
+    .filter((page) => page.kind === 'legal' && page.visibility === 'visible');
+  return legal.map((page) => ({ params: { id: page.id } }));
 }
 
+import Layout from '../../components/layout/Layout.astro';
+import MarkdownPageArticle from '../../components/content/MarkdownPageArticle.astro';
+import { getTranslation, getLocale } from '../../utils/site/i18n';
+import { buildLocalizedPath, languageMode, toRouteLocale } from '../../utils/routing/routeLocale';
+import { loadSiteSettings } from '../../utils/site/siteSettings';
 import { dataSource } from '../../data';
+import { markdownExtras } from '../../utils/content/contentUtils';
 
-const zhPath = '/zh/legal/' + Astro.params.id;
+const locale = getLocale(Astro.locals);
+const routeLang = toRouteLocale(locale);
+const t = (key: string) => getTranslation(locale, key);
+const settings = await loadSiteSettings();
+
+const page = dataSource.getPage(String(Astro.params.id), routeLang);
+const pageTitle = page?.title || (locale === 'zh-CN' ? '法律条款' : 'Legal');
+const metaDescription = page?.summary
+  || (locale === 'zh-CN' ? '法律条款页面' : 'Legal page');
+
+const alternates = languageMode === 'multi'
+  ? [...new Set([page?.lang, page?.sourceLang, ...(page?.translations || [])].filter(Boolean) as string[])]
+      .map((lang) => ({ hreflang: lang, href: buildLocalizedPath(lang, `/legal/${String(Astro.params.id)}/`) }))
+  : [];
+const mdExtras = markdownExtras(page?.compiledHtml || '');
 ---
 
-<html lang="en">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><title>Redirecting…</title>
-    <noscript><meta http-equiv="refresh" content={`0; url=${zhPath}`} /></noscript></head>
-  <body>
-    <script>
-      (function () {
-        var path = window.location.pathname.replace(/\/+$/,'').replace(/^\//,'');
-        var zh = false;
-        try {
-          var pref = localStorage.getItem('locale') || '';
-          if (pref === 'zh-CN' || pref === 'zh') zh = true;
-          else if (pref === 'en') zh = false;
-          else {
-            var m = document.cookie.match(/(?:^|; )locale=([^;]+)/);
-            var cp = m ? m[1] : '';
-            if (cp === 'zh-CN' || cp === 'zh') zh = true;
-            else if (cp === 'en') zh = false;
-            else zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-          }
-        } catch (e) {
-          zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-        }
-        window.location.replace((zh ? '/zh/' : '/en/') + path + window.location.search + window.location.hash);
-      })();
-    </script>
-  </body>
-</html>
+<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }} mdExtras={mdExtras}>
+  <MarkdownPageArticle
+    title={pageTitle}
+    html={page?.compiledHtml || ''}
+    locale={locale}
+    empty={locale === 'zh-CN' ? '暂无内容。' : 'Nothing here yet.'}
+  />
+</Layout>
+
+<script>
+  import('../../utils/content/mathTooltip').then(({ initMathTooltip }) => {
+    initMathTooltip(document.querySelector('.chr-md'));
+  }).catch(() => {});
+</script>
 

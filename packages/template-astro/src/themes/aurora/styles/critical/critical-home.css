@@ -10,8 +10,7 @@
 /* split / cover 的首屏都从视口顶端开始：
    去掉滚动容器的顶栏内边距，同时清掉 sticky 的 scroll-padding 钳制，
    这样 hero 不再需要 -顶栏高度 的负偏移，卡片也仍从折线下方开始。 */
-.main-content:has(> .home-container--split),
-.main-content:has(> .home-container--cover) {
+.main-content.home-hero-page {
   padding-top:0;
   scroll-padding-top:0;
 }
@@ -157,6 +156,26 @@ h3, .story-card--empty h2 { margin: 0; font-size: 1.2rem; }
 .stream-card__top { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
 .stream-card h4 { margin:0; font-size:1.2rem; line-height:1.1; }
 
+/* Right-side focus-card thumbnail: mirror the async cover geometry so the
+   cover neither adds a grid row, reserves padding nor shifts the copy when
+   that CSS arrives. */
+.stream-card.has-cover {
+  position:relative; overflow:hidden; isolation:isolate;
+}
+.stream-card.has-cover .stream-card__cover {
+  position:absolute; z-index:0; top:0; right:0; bottom:0;
+  width:clamp(112px,21%,150px); margin:0; border-radius:0;
+  background:transparent; opacity:.5; pointer-events:none;
+  -webkit-mask-image:linear-gradient(to left,#000 0%,#000 38%,rgba(0,0,0,.72) 65%,transparent 100%);
+  mask-image:linear-gradient(to left,#000 0%,#000 38%,rgba(0,0,0,.72) 65%,transparent 100%);
+}
+.stream-card.has-cover .stream-card__cover-image {
+  display:block; width:100%; height:100%; aspect-ratio:auto;
+  object-fit:cover; object-position:center;
+}
+.stream-card.has-cover .stream-card__date,
+.stream-card.has-cover .stream-card__body { position:relative; z-index:1; }
+
 /* ── Homepage mobile (≤768px) ── */
 @media (max-width:768px) {
   .hero { left:60px; width:calc(100% - 110px); }
@@ -164,5 +183,6 @@ h3, .story-card--empty h2 { margin: 0; font-size: 1.2rem; }
   .cover-subtitle { font-size:1rem; margin-bottom:2rem; }
   .home-shell { padding:.9rem .85rem 2rem; }
   .stream-card { grid-auto-flow:row; grid-template-columns:1fr; }
+  .stream-card.has-cover .stream-card__cover { display:none; }
   .section-head { align-items:flex-start; flex-direction:column; }
 }

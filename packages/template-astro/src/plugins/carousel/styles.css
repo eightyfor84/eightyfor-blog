@@ -1,0 +1,324 @@
+/* Carousel plugin — shared cover-deck and homepage-card surface. */
+.site-carousel {
+  position: relative;
+  width: 100%;
+  color: var(--carousel-ink);
+  --carousel-radius: 24px;
+  --carousel-ink: #fff;
+  --carousel-muted: rgba(236, 252, 247, .82);
+  --carousel-cta: #d9fff1;
+  --carousel-cta-hover: #fff;
+  --carousel-title-shadow: 0 2px 18px rgba(0, 0, 0, .28);
+  --carousel-body-shadow: 0 1px 12px rgba(0, 0, 0, .35);
+  --carousel-surface: #0b1718;
+  --carousel-control-ink: #fff;
+  --carousel-control-bg: rgba(246, 255, 251, .14);
+  --carousel-control-hover: rgba(246, 255, 251, .28);
+  --carousel-dot: rgba(255, 255, 255, .42);
+  --carousel-dot-active: #b6ffe8;
+  --carousel-deck-shade:
+    linear-gradient(180deg, rgba(5, 13, 15, .72) 0%, rgba(5, 13, 15, .34) 20%, rgba(5, 13, 15, .08) 43%, transparent 58%),
+    linear-gradient(90deg, rgba(5, 13, 15, .78) 0%, rgba(5, 13, 15, .34) 48%, rgba(5, 13, 15, .04) 100%);
+  --carousel-card-shade: linear-gradient(180deg, rgba(5, 13, 15, .03) 20%, rgba(5, 13, 15, .28) 52%, rgba(5, 13, 15, .88) 100%);
+}
+:root[data-theme="light"] .site-carousel {
+  --carousel-ink: #10211f;
+  --carousel-muted: rgba(16, 35, 32, .82);
+  --carousel-cta: var(--accent-dark, #0b6958);
+  --carousel-cta-hover: #063e34;
+  --carousel-title-shadow: none;
+  --carousel-body-shadow: none;
+  --carousel-surface: #e8efec;
+  --carousel-control-ink: #10211f;
+  --carousel-control-bg: rgba(249, 252, 248, .82);
+  --carousel-control-hover: rgba(255, 255, 255, .97);
+  --carousel-dot: rgba(13, 42, 36, .34);
+  --carousel-dot-active: var(--accent-dark, #0e7662);
+  --carousel-deck-shade:
+    linear-gradient(180deg, rgba(248, 250, 246, .96) 0%, rgba(248, 250, 246, .72) 16%, rgba(248, 250, 246, .30) 40%, rgba(248, 250, 246, .22) 100%),
+    linear-gradient(90deg, rgba(248, 250, 246, .78) 0%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .22) 100%);
+  --carousel-card-shade: linear-gradient(180deg, rgba(248, 250, 246, .02) 8%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .96) 100%);
+}
+/* Follow-system mode removes data-theme and resolves through the media query. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .site-carousel {
+    --carousel-ink: #10211f;
+    --carousel-muted: rgba(16, 35, 32, .82);
+    --carousel-cta: var(--accent-dark, #0b6958);
+    --carousel-cta-hover: #063e34;
+    --carousel-title-shadow: none;
+    --carousel-body-shadow: none;
+    --carousel-surface: #e8efec;
+    --carousel-control-ink: #10211f;
+    --carousel-control-bg: rgba(249, 252, 248, .82);
+    --carousel-control-hover: rgba(255, 255, 255, .97);
+    --carousel-dot: rgba(13, 42, 36, .34);
+    --carousel-dot-active: var(--accent-dark, #0e7662);
+    --carousel-deck-shade:
+      linear-gradient(180deg, rgba(248, 250, 246, .96) 0%, rgba(248, 250, 246, .72) 16%, rgba(248, 250, 246, .30) 40%, rgba(248, 250, 246, .22) 100%),
+      linear-gradient(90deg, rgba(248, 250, 246, .78) 0%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .22) 100%);
+    --carousel-card-shade: linear-gradient(180deg, rgba(248, 250, 246, .02) 8%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .96) 100%);
+  }
+}
+.site-carousel--deck {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+.home-cover-deck--plugin { width: 100%; height: 100%; }
+.split-hero-stage > .home-cover-deck--plugin {
+  position: absolute;
+  inset: 0;
+}
+.site-carousel__viewport {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 7;
+  min-height: clamp(270px, 45vh, 540px);
+  border-radius: var(--carousel-radius);
+  background: var(--carousel-surface);
+  isolation: isolate;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .24);
+}
+.site-carousel--deck .site-carousel__viewport {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+.site-carousel__slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .5s ease, visibility .5s ease;
+}
+.site-carousel__slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 1;
+}
+.site-carousel__image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--carousel-fit, cover);
+  background: var(--carousel-surface);
+}
+.site-carousel__shade {
+  position: absolute;
+  inset: 0;
+  background: var(--carousel-card-shade);
+}
+.site-carousel--deck .site-carousel__shade {
+  background: var(--carousel-deck-shade);
+}
+.site-carousel__slide--text-only {
+  background:
+    radial-gradient(58% 80% at 86% 14%, color-mix(in srgb, var(--accent, #10b981) 22%, transparent), transparent 72%),
+    radial-gradient(52% 75% at 10% 92%, color-mix(in srgb, var(--accent, #10b981) 13%, transparent), transparent 76%),
+    var(--carousel-surface);
+}
+.site-carousel__slide--text-only .site-carousel__shade { display: none; }
+.site-carousel__content {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: .7rem;
+  max-width: 760px;
+  padding: clamp(1.4rem, 3.4vw, 3rem);
+}
+.site-carousel--deck .site-carousel__content {
+  inset: 0;
+  justify-content: center;
+  gap: .85rem;
+  max-width: none;
+  padding: calc(var(--nav-h, 70px) + .5rem) clamp(1.5rem, 9vw, 10rem);
+}
+.site-carousel--deck .site-carousel__content h2 {
+  max-width: min(900px, 78vw);
+}
+.site-carousel__content h2 {
+  margin: 0;
+  color: var(--carousel-ink);
+  font-size: clamp(2rem, 4.1vw, 3.5rem);
+  font-weight: 600;
+  font-variation-settings: 'wght' 600;
+  line-height: 1.08;
+  letter-spacing: -.03em;
+  text-shadow: var(--carousel-title-shadow);
+}
+.site-carousel__content p {
+  margin: 0;
+  max-width: 620px;
+  color: var(--carousel-muted);
+  font-size: clamp(.88rem, 1.25vw, 1.05rem);
+  line-height: 1.55;
+  text-shadow: var(--carousel-body-shadow);
+}
+.site-carousel__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin-top: .3rem;
+  color: var(--carousel-cta);
+  font-size: .88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.site-carousel__cta:hover { color: var(--carousel-cta-hover); text-decoration: underline; }
+.site-carousel__cta:focus-visible { outline: 2px solid var(--carousel-cta); outline-offset: 4px; border-radius: 4px; }
+.site-carousel__arrows {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(12px, 2vw, 26px);
+  pointer-events: none;
+  --carousel-arrows-visible: 0;
+}
+.site-carousel--deck .site-carousel__dots--deck {
+  position: static;
+  z-index: auto;
+  right: auto;
+  bottom: auto;
+  align-self: flex-start;
+  gap: 0;
+  margin-bottom: .05rem;
+}
+.site-carousel__arrow {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--carousel-control-bg);
+  color: var(--carousel-control-ink);
+  cursor: pointer;
+  pointer-events: none;
+  opacity: calc(var(--carousel-arrows-visible, 0) * var(--carousel-arrow-opacity, 1));
+  backdrop-filter: blur(8px);
+  transition: background .2s ease, opacity .18s ease;
+}
+.site-carousel__arrows:hover { --carousel-arrows-visible: 1; }
+.site-carousel__arrows:hover .site-carousel__arrow { pointer-events: auto; }
+.site-carousel__arrow:focus-visible { opacity: 1; pointer-events: auto; }
+.site-carousel__arrow:hover { background: var(--carousel-control-hover); }
+.site-carousel__arrow:disabled { --carousel-arrow-opacity: .3; cursor: default; }
+.site-carousel__arrow svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.site-carousel__dots { position: absolute; z-index: 4; right: clamp(1rem, 2.4vw, 2rem); bottom: clamp(1rem, 2.1vw, 1.8rem); display: flex; align-items: center; gap: 0; }
+/* The button is an unpainted touch box with 8px padding; its pseudo-element is
+   the only painted indicator. Inactive boxes are 24px around an 8px dot;
+   active boxes are 52px around a 36px × 8px pill, keeping the same height
+   and padding on every side. Padding itself separates painted indicators. */
+.site-carousel__dot { box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; padding: 8px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; transition: width .2s ease; }
+.site-carousel__dot::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 999px; background-color: var(--carousel-dot); transition: width .2s ease, background-color .2s ease; }
+.site-carousel__dot.is-active { width: 52px; height: 24px; background: transparent; }
+.site-carousel__dot.is-active::before { width: 36px; height: 8px; background-color: var(--carousel-dot-active); }
+.site-carousel__dot:focus-visible { outline: 2px solid var(--carousel-cta); outline-offset: 3px; }
+/* The existing controls double as hover zones: no extra DOM is needed. */
+@media (hover: hover) and (pointer: fine) {
+  .site-carousel__arrows::before,
+  .site-carousel__arrows::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: clamp(3.5rem, 10vw, 7rem);
+    height: min(55%, 14rem);
+    transform: translateY(-50%);
+    pointer-events: auto;
+  }
+  .site-carousel__arrows::before { left: 0; }
+  .site-carousel__arrows::after { right: 0; }
+}
+@media (hover: none), (pointer: coarse) {
+  .site-carousel__arrows { --carousel-arrows-visible: 1; }
+  .site-carousel__arrow { pointer-events: auto; }
+}
+
+/* Card variant mirrors the CMS dashboard carousel's material and element sizes.
+   Home-shell zoom is .9, so card typography and arrow controls are authored
+   10% larger; the indicators keep their own explicitly requested compact sizes. */
+.site-carousel--card { --carousel-radius: 20px; }
+.site-carousel--card .site-carousel__viewport {
+  width: 100%;
+  max-width: 100%;
+  min-height: 350px;
+  aspect-ratio: auto;
+  border-radius: 20px;
+  box-shadow: none;
+}
+.site-carousel--card .site-carousel__shade {
+  background: var(--carousel-card-shade);
+}
+.site-carousel--card .site-carousel__content { gap: .42rem; max-width: 100%; padding: 1.5rem 4.2rem 1.5rem 1.55rem; }
+.site-carousel--card .site-carousel__content h3 { margin: 0; color: var(--carousel-ink); font-size: clamp(1.375rem, 2.31vw, 2.09rem); font-weight: 650; font-variation-settings: 'wght' 650; line-height: 1.15; letter-spacing: -.025em; }
+.site-carousel--card .site-carousel__content p { display: -webkit-box; overflow: hidden; font-size: .99rem; line-height: 1.42; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.site-carousel--card .site-carousel__cta { margin-top: .2rem; font-size: .836rem; font-weight: 650; }
+.site-carousel--card .site-carousel__arrow { width: 37.4px; height: 37.4px; }
+.site-carousel--card .site-carousel__arrow svg { width: 24.2px; height: 24.2px; }
+.site-carousel--card .site-carousel__arrows { padding: 0 .935rem; }
+.site-carousel--card .site-carousel__dots { right: 1.25rem; bottom: 1.1rem; gap: 0; }
+/* Card indicators use the compact 6px set; the cover deck keeps 8/8/36. */
+.site-carousel--card .site-carousel__dot { width: 18px; height: 18px; padding: 6px; }
+.site-carousel--card .site-carousel__dot::before { width: 6px; height: 6px; }
+.site-carousel--card .site-carousel__dot.is-active { width: 36px; height: 18px; }
+.site-carousel--card .site-carousel__dot.is-active::before { width: 24px; height: 6px; }
+.site-carousel-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.site-carousel-card .site-carousel--card .site-carousel__viewport { border-radius: 20px; }
+
+@media (max-width: 980px) {
+  .site-carousel--card .site-carousel__viewport { min-height: 300px; }
+}
+
+@media (max-width: 700px) {
+  .site-carousel--card .site-carousel__viewport { min-height: 260px; }
+  .site-carousel--card .site-carousel__content { padding: 1.1rem 2.9rem 1.1rem 1rem; }
+  .site-carousel--card .site-carousel__content h3 { font-size: 1.485rem; }
+}
+
+@media (max-width: 760px) {
+  .site-carousel--deck { padding: 0; }
+  .site-carousel--deck .site-carousel__viewport { aspect-ratio: auto; min-height: 0; border-radius: 0; }
+  .site-carousel--deck .site-carousel__content {
+    /* Keep the side controls outside the centered-left copy on narrow screens. */
+    padding: calc(var(--nav-h, 50px) + 1rem) 3.25rem;
+  }
+  .site-carousel--deck .site-carousel__content h2 { max-width: 100%; }
+  .site-carousel--deck .site-carousel__content h2 { font-size: clamp(1.8rem, 9vw, 2.6rem); }
+  .site-carousel--deck .site-carousel__content p { font-size: .84rem; }
+  .site-carousel--deck .site-carousel__dots { right: .9rem; bottom: .85rem; }
+  .site-carousel__arrows { padding: 0 .55rem; }
+  .site-carousel__arrow { width: 34px; height: 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+.site-carousel__slide, .site-carousel__arrow, .site-carousel__dot, .site-carousel__dot::before { transition: none; }
+}

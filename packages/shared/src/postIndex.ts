@@ -40,6 +40,8 @@ export interface PostIndexEntry {
   status?: string
   summary?: string
   image?: string
+  /** Editorial cover image (frontmatter `cover`): URL or site-relative path. */
+  cover?: string
   font?: string
   author?: string | null
   authors?: string[]

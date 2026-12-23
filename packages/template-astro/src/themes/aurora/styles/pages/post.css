@@ -15,13 +15,23 @@
       padding: 2rem 1rem;
       transition: padding 0.2s ease;
     }
+    /* 只有文章页（带两侧栏）才放大列宽 */
+    .post-detail-container--rails {
+      max-width: 1440px;
+      box-sizing: border-box;
+    }
 
     /* 常展开 floating TOC：正文右侧让位（仅桌面端；移动端 TOC 收纳进 CornerActions）。
        布局跟随组件渲染（CSS :has，无 core 判断）：TOC 以 always 模式渲染 → 正文右移。
        双规则：首帧容器内 + 客户端 mountToBody 后（body:has） */
-    @media (min-width: 900px) {
-      .post-detail-container:has(.toc-float[data-toc-mode="always"]) { padding-right: 240px; }
-      body:has(#floating-toc-root .toc-float[data-toc-mode="always"]) .post-detail-container { padding-right: 240px; }
+    /* 左右栏宽度由全局布局管理器分配：插件在 manifest.sidebar 里声明需求，
+       服务端把初始宽度写进内联变量，postLayout 再按视口折叠左栏→右栏。
+       核心不再识别任何插件类名/属性。 */
+    @media (min-width: 1280px) {
+      .post-detail-container--rails { padding-left: var(--rail-left-w, 0px); }
+    }
+    @media (min-width: 960px) {
+      .post-detail-container--rails { padding-right: var(--rail-right-w, 0px); }
     }
 
     .error-container {
@@ -36,6 +46,58 @@
 
     .post-nav {
       margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem 2rem;
+    }
+
+    .post-breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.85rem;
+      color: var(--comp-text-sec);
+      min-width: 0;
+    }
+
+    .post-breadcrumb li {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .post-breadcrumb li + li::before {
+      content: "/";
+      color: var(--border-color);
+    }
+
+    .post-breadcrumb a {
+      color: var(--accent-readable, var(--accent-dark));
+      text-decoration: none;
+    }
+
+    .post-breadcrumb a:hover {
+      text-decoration: underline;
+    }
+
+    .post-breadcrumb li[aria-current="page"] {
+      color: var(--app-text-sec);
+      min-width: 0;
+      max-width: 40ch;
+    }
+
+    .post-breadcrumb-current {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .nav-back,
@@ -58,6 +120,29 @@
       border-bottom: 1px solid var(--border-color);
       padding-bottom: 1.5rem;
     }
+
+    /* Article header: desktop shows the breadcrumb above the title; mobile shows the back link. */
+    .post-header--article {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .post-header--article > .nav-back {
+      display: none;
+      order: 1;
+      align-self: flex-start;
+      margin-bottom: 1rem;
+    }
+
+    .post-header--article > .post-nav {
+      order: 1;
+      min-width: 0;
+      min-height: 22px;
+    }
+
+    .post-header--article > .post-translation-note { order: 2; }
+    .post-header--article > .post-title { order: 3; }
+    .post-header--article > .post-meta { order: 4; }
 
     .post-title {
       font-size: 2.5rem;
@@ -384,7 +469,15 @@
   }
 
   .post-nav {
-    margin-bottom: .5rem;
+    margin-bottom: 1rem;
+  }
+
+  .post-header--article > .nav-back {
+    display: inline-flex;
+  }
+
+  .post-header--article > .post-nav {
+    display: none;
   }
 
   .scroll-blank {
@@ -415,4 +508,779 @@
 }
 .post-translation-note.stale {
   border-color: var(--featured);
+}
+
+.post-tags-row { display:flex; align-items:center; gap:.5rem; flex-basis:100%; min-width:0; }
+.post-tags-row .post-tags { flex:0 1 auto; margin-top:0; }
+.post-actions { display:inline-flex; align-items:center; gap:.35rem; margin-left:auto; }
+.post-action {
+  display:inline-flex; align-items:center; gap:.35rem;
+  height:30px; padding:0 .6rem; border:0; border-radius:9px;
+  background:transparent; color:var(--comp-text-sec);
+  font-size:.8rem; line-height:1; text-decoration:none; cursor:pointer;
+  transition:background-color .18s ease, color .18s ease;
+}
+.post-action:hover { background:var(--hover); color:var(--app-text-pri); }
+.post-action:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.post-action svg { width:15px; height:15px; flex:0 0 auto; }
+.post-action .md-spinner { display:none; }
+.post-action .md-check { display:none; }
+.post-action[data-copied] .md-icon { display:none; }
+.post-action[data-copied] .md-check { display:block; color:var(--accent); }
+@keyframes md-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .post-action[data-loading] .md-spinner { animation-duration:2s; } }
+@media (max-width:768px) {
+  .post-action { width:30px; padding:0; justify-content:center; }
+  .post-action__label { display:none; }
+}
+
+/* ── 侧栏容器（右栏）─────────────────────────────────────
+   宽屏：所有条目按 order 堆叠，栏自身纵向滚动；折叠：一次显示一个，
+   配上一个/下一个切换。栏宽由 --rail-right-w 决定（插件声明 → 核心分配）。 */
+/* 宽屏时右栏贴正文容器右缘；窄屏仍贴视口右（保留 24px 最小间距） */
+/* 栏底留出呼吸空间 */
+.post-rail {
+  position: fixed;
+  top: calc(var(--nav-h, 70px) + 24px);
+  /* 宽屏贴正文容器右缘，窄屏退回 24px 最小间距 */
+  right: max(24px, calc((100% - 1440px) / 2));
+  width: min(240px, var(--rail-right-w, 240px));
+  max-height: calc(100vh - var(--nav-h, 70px) - 48px);
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: width 0.28s ease;
+}
+.post-rail__track {
+  --rail-item-gap: 12px;
+  display: flex; flex-direction: column; gap: var(--rail-item-gap); overflow-y: auto; min-height: 0;
+  scrollbar-gutter: stable;
+}
+.post-rail__item { flex: 0 0 auto; }
+.post-rail__item:focus { outline: none; }
+.post-rail__item:focus-visible { outline: none; }
+
+.post-rail__nav-btn {
+  opacity: .5;
+  align-items: center; justify-content: center;
+  width: 100%; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--comp-text-sec); cursor: pointer;
+}
+.post-rail__nav-btn svg { width: 16px; height: 16px; }
+.post-rail__nav-btn:hover { opacity: 1; background: var(--hover); color: var(--app-text-pri); }
+.post-rail__nav-btn:active { opacity: 1; background: var(--highlight); }
+.post-rail__nav-btn:disabled { opacity: 0.35; cursor: default; }
+
+
+/* 折叠态：一次一个条目，卡片式，带 24px 右边距 */
+.post-rail[data-mode="collapsed"] {
+  /* 与 collection-nav 一致：整体移出并降低透明度，卡片宽度不变 */
+  transform: translateX(100%);
+  opacity: 0.5;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+.post-rail[data-mode="collapsed"]:hover,
+.post-rail[data-mode="collapsed"]:focus-within,
+.post-rail[data-mode="collapsed"][data-hover="1"],
+.post-rail[data-mode="collapsed"][data-open="1"] {
+  transform: translateX(0);
+  opacity: 1;
+}
+/* 主卡片是一个带边框的容器（::before 绘制表面），上下切换是位于其“下层”的
+   卡片一角：缩回时完全被主卡片盖住，展开时从上下两边滑出。 */
+.post-rail { overflow: visible; background: transparent; border: 0; box-shadow: none; }
+.post-rail__surface {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  /* 表面样式来自 .mtl-container；这里只保留定位/圆角与玻璃模糊 */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: none;
+}
+.post-rail__track { position: relative; z-index: 2; }
+.post-rail__nav-btn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  z-index: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 比 rail 窄 40px */
+  width: calc(100% - 40px);
+  /* 额外高度：一部分始终藏在主卡片下面，伸出时不会露缝 */
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  background: var(--comp-bg);
+  color: var(--comp-text-sec);
+  cursor: pointer;
+  /* 收起：完全缩回主卡片下方（含 10px 重叠部分） */
+  transform: translateY(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+.post-rail__nav-btn svg { width: 14px; height: 14px; }
+.post-rail__nav-btn:hover { background: var(--comp-bg-hvr); color: var(--app-text-pri); }
+.post-rail__nav-btn--top { top: -16px; align-items: flex-start; padding-top: 3px; border-radius: 10px 10px 0 0; border-bottom: 0; }
+.post-rail__nav-btn--bottom { bottom: -16px; align-items: flex-end; padding-bottom: 3px; border-radius: 0 0 10px 10px; border-top: 0; }
+
+/* 宽屏（占栏）时栏容器自身不画卡片：只有折叠抽屉才需要表面 */
+.post-rail[data-mode="expanded"] .post-rail__surface {
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* 宽屏不显示切换器 */
+.post-rail[data-mode="expanded"] .post-rail__nav-btn { display: none; }
+
+/* 展开：从上下两侧滑出 */
+.post-rail[data-mode="collapsed"]:hover .post-rail__nav-btn--top,
+.post-rail[data-mode="collapsed"]:focus-within .post-rail__nav-btn--top { transform: translateY(0); opacity: 0.6; pointer-events: auto; }
+.post-rail[data-mode="collapsed"]:hover .post-rail__nav-btn--bottom,
+.post-rail[data-mode="collapsed"]:focus-within .post-rail__nav-btn--bottom { transform: translateY(0); opacity: 0.5; pointer-events: auto; }
+
+/* 切换按钮自身 hover：恢复正常不透明度，并再多伸出一截 */
+/* 切换按钮自身 hover */
+.post-rail[data-mode="collapsed"] .post-rail__nav-btn--top:hover { transform: translateY(-8px); }
+.post-rail[data-mode="collapsed"] .post-rail__nav-btn--bottom:hover { transform: translateY(8px); }
+
+/* 没有上一张/下一张：整体缩回卡片下方（不做宽度压缩） */
+.post-rail[data-mode="collapsed"] .post-rail__nav-btn[data-disabled="1"] {
+  transform: translateY(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 切换动画：上下淡入淡出（动画期间锁住滚动，避免位移产生临时滚动条） */
+.post-rail__track.is-animating { overflow: hidden; }
+.rail-item--in-next { animation: rail-fade-next 0.26s ease both; }
+.rail-item--in-prev { animation: rail-fade-prev 0.26s ease both; }
+@keyframes rail-fade-next { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes rail-fade-prev { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 899px) { .post-rail { right: 24px; } }
+@media (prefers-reduced-motion: reduce) {
+  .rail-item--in-next, .rail-item--in-prev { animation: none; }
+  .post-rail { transition: none; }
+}
+
+/* 切换按钮自身 hover：恢复正常不透明度（放在最后，确保压过栏 hover 规则） */
+.post-rail[data-mode="collapsed"] .post-rail__nav-btn:hover,
+.post-rail[data-mode="collapsed"] .post-rail__nav-btn:focus-visible { opacity: 1; }
+
+/* ── 左栏（导航）：全高固定栏，三态由 data-state 驱动 ──
+   pinned=占位留白；overlay=悬浮不占位；hidden=整体左移只剩把手。 */
+.post-rail--left {
+  position: fixed;
+  top: var(--nav-h, 70px);
+  bottom: 0;
+  /* 贴内容列左侧（1440 列宽居中的左缘），而不是视口左侧 */
+  left: max(8px, calc((100% - 1440px) / 2));
+  width: min(280px, var(--rail-left-w, 280px));
+  box-sizing: border-box;
+  padding: 8px 0 8px 8px;
+  /* 把手伸在栏外，所以栏本身不能裁剪；滚动交给轨道 */
+  overflow: visible;
+  z-index: 1100;
+  /* 表面样式由 .mtl-container 提供，元素本身不绘制 */
+  background: none;
+  border: 0;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+.post-rail--left[data-state="hidden"] { transform: translateX(calc(-100% - 8px)); }
+/* overlay: narrower viewport but the user opened it manually; the first-paint
+   media query default must be overridden by a more specific state rule. */
+.post-rail--left[data-state="overlay"] { transform: translateX(0); }
+.post-rail--left[data-state="overlay"] .post-rail__surface,
+.post-rail--left[data-state="overlay"] .post-rail__track { opacity: 1; pointer-events: auto; }
+.post-rail--left[data-state="hidden"] .post-rail__surface,
+.post-rail--left[data-state="hidden"] .post-rail__track {
+  opacity: 0;
+  pointer-events: none;
+}
+/* 占位（pinned）时不要任何背景与模糊：导航直接贴在页面上，只留一条分隔线 */
+/* 折叠/展开的过渡：表面与轨道各自淡出，和位移同步 */
+.post-rail--left .post-rail__surface,
+.post-rail--left .post-rail__track { transition: opacity 0.28s ease; }
+
+.post-rail--left[data-state="pinned"] {
+  /* 宽屏展开：占满内容列的左侧 280px，正文向右让位 */
+  width: min(280px, var(--rail-left-w, 280px));
+}
+.post-rail--left .post-rail__track { overflow-y: auto; max-height: calc(90vh - 38px); }
+
+/* 左栏与右栏同构：平时是卡片容器，宽屏占位时透明无模糊无边框 */
+.post-rail--left[data-state="pinned"] .post-rail__surface { display: none; }
+
+/* 折叠把手：贴在栏的右缘 */
+.post-rail__toggle {
+  position: absolute;
+  top: 16px;
+  left: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 96px;
+  padding: 0;
+  border-radius: 0 8px 8px 0;
+  color: var(--comp-text-sec);
+  cursor: pointer;
+  z-index: 2;
+  opacity: 0.6;
+  transition: opacity 0.2s ease, color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.post-rail__toggle:hover { opacity: 1; }
+.post-rail__toggle svg { width: 18px; height: 18px; transition: transform 0.24s ease; }
+.post-rail--left[data-state="hidden"] .post-rail__toggle svg { transform: rotate(180deg); }
+
+/* 收起/悬浮时正文不留白 */
+body[data-rail-left="hidden"] .post-detail-container,
+body[data-rail-left="overlay"] .post-detail-container { padding-left: 0; }
+
+
+/* ── 文章 + 两栏的统一外壳 ──
+   栏 sticky 在文章两侧：随文章滚动保持可见，评论区/分享区位于外壳之外，
+   滚动到底时栏被往上推走。 */
+.post-shell { display: flex; align-items: flex-start; }
+.post-shell.post-shell--has-right-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail-right-w, 240px);
+  align-items: flex-start;
+}
+.post-shell > .post-detail-container--rails {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+.post-shell > .post-rail { position: sticky; flex: 0 0 auto; z-index: 1100; }
+/* 只有 ≥960 才是 sticky 的 flex 子项；窄屏首帧就是 fixed 抽屉，避免延迟 CSS 到达后
+   一瞬间把右栏塞回正文列（JS 还没写 data-mode 时） */
+@media (min-width: 960px) {
+  .post-shell > .post-rail--right {
+    top: calc(var(--nav-h, 70px) + 24px);
+    width: min(240px, var(--rail-right-w, 240px));
+    height: calc(100vh - var(--nav-h, 70px) - 48px);
+    left: auto; right: auto; bottom: auto;
+  }
+}
+@media (max-width: 959px) {
+  .post-shell.post-shell--has-right-rail { display: flex; }
+  .post-shell > .post-rail--right {
+    position: fixed;
+    top: calc(var(--nav-h, 70px) + 24px);
+    right: max(24px, calc((100% - 1440px) / 2));
+    width: 240px;
+    height: auto;
+    max-height: calc(100vh - var(--nav-h, 70px) - 48px);
+  }
+}
+/* 右栏折叠：让出空间，抽屉浮在右侧 */
+.post-shell > .post-rail--right[data-mode="collapsed"] {
+  position: fixed;
+  top: calc(var(--nav-h, 70px) + 24px);
+  right: max(24px, calc((100% - 1440px) / 2));
+  width: 240px;
+    height: auto;
+  max-height: calc(100vh - var(--nav-h, 70px) - 48px);
+}
+
+/* 栏已经在 shell 内，容器不再预留左右 padding */
+/* 左栏是全局 fixed，正文列重新为它留位；右栏在 shell 内，由 flex 分配 */
+.post-detail-container--rails { padding-left: var(--rail-left-w, 0px); padding-right: 1rem; }
+
+/* left rail bottom space */
+.post-rail--left { bottom: 72px; }
+/* 右栏不要底部 padding */
+.post-rail--right { padding-bottom: 0; }
+
+/* 滚动条自身做内缩（thumb 四周透明边框 + background-clip），不再用 padding 隔开内容 */
+.post-rail__track::-webkit-scrollbar { width: 10px; }
+.post-rail__track::-webkit-scrollbar-track { background: transparent; }
+.post-rail__track::-webkit-scrollbar-thumb {
+  background-color: var(--border-color-blur);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+.post-rail__track::-webkit-scrollbar-thumb:hover { background-color: var(--comp-text-sec); }
+
+/* 右栏 sticky 的 top 相对滚动容器的内容盒（已含 nav 的 padding-top），
+   所以这里只需再留 24px；否则会落到 94+70=164px，底部被截断。 */
+/* sticky offset is relative to the content box */
+.post-shell > .post-rail--right { top: 24px; }
+
+/* 折叠态（右栏抽屉）隐藏滚动条 */
+.post-rail[data-mode="collapsed"] .post-rail__track { scrollbar-width: none; }
+.post-rail[data-mode="collapsed"] .post-rail__track::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* The group wrappers are inert in the wide pinned rail; only the compact rail
+   turns them into collapsible cards. */
+.post-rail__controls-group,
+.post-rail__controls-clip,
+.post-rail__controls-card,
+.post-rail__toc-group,
+.post-rail__toc-clip { display: contents; }
+
+/* ── Compact right rail ──
+   The rail itself is a transparent hover / focus / shield frame (the 8px
+   padding); its cards carry the blur surfaces. Each of controls and TOC has a
+   collapsed state (initial folded form), a toggle state (the full-width switch
+   card shown while the other panel is open) and an expanded panel state. The
+   two panels swap with a CSS grid-row squeeze. */
+.post-shell > .post-rail--right[data-mode="mini"] {
+  position: fixed;
+  top: calc(22px + 10vh);
+  right: calc(2px + 2vw);
+  left: auto;
+  bottom: auto;
+  width: 54px;
+  height: auto;
+  max-height: calc(90vh - 38px);
+  box-sizing: border-box;
+  padding: 8px;
+  transform: none;
+  opacity: 1;
+  gap: 0;
+  transition: width 0.28s ease, top 0.28s ease, right 0.28s ease, opacity 0.28s ease;
+}
+.post-shell > .post-rail--right[data-mode="mini"][data-mini-open="1"] {
+  width: 256px;
+}
+
+.post-rail--right[data-mode="mini"] .post-rail__surface {
+  opacity: 0;
+  pointer-events: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__nav-btn,
+.post-rail--right[data-mode="mini"] .post-rail__shield {
+  display: none;
+}
+
+/* Shared toggle card: controls handle and TOC toggle. Both states use the
+   mtl-container material; positioning and the label motion stay local. */
+.post-rail__card-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--comp-text-sec);
+  gap: 0;
+  cursor: pointer;
+  overflow: hidden;
+  transition: width 0.28s ease, height 0.28s ease, margin-top 0.28s ease, margin-bottom 0.28s ease, border-color 0.28s ease, background-color 0.28s ease, box-shadow 0.28s ease, opacity 0.28s ease, color 0.28s ease;
+}
+.post-rail__card-toggle svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  opacity: 0.6;
+  transition: opacity 0.28s ease;
+}
+.post-rail__card-toggle-label {
+  display: inline-block;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  line-height: 1;
+  transform: translateY(1px);
+  transition: max-width 0.28s ease, opacity 0.28s ease, margin-left 0.28s ease;
+}
+.post-rail--right[data-mode="mini"] .post-rail__card-toggle {
+  display: inline-flex;
+}
+.post-rail__card-toggle--controls {
+  margin-bottom: var(--rail-item-gap, 12px);
+}
+.post-rail__card-toggle--toc {
+  order: 3;
+}
+.post-rail--right[data-mode="mini"] .post-rail__card-toggle--toc {
+  height: 0;
+  margin-top: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.post-rail__card-toggle:hover,
+.post-rail__card-toggle:focus-visible {
+  color: var(--app-text-pri);
+}
+.post-rail__card-toggle:hover svg,
+.post-rail__card-toggle:focus-visible svg {
+  opacity: 1;
+}
+
+/* TOC open: controls toggle is the full-width bar above the TOC panel. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--controls {
+  width: 100%;
+  box-shadow: var(--shadow-elev-1);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--controls svg {
+  opacity: 0.65;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--controls .post-rail__card-toggle-label {
+  max-width: 160px;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+/* Controls open: the controls toggle leaves the top of the stack. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--controls {
+  height: 0;
+  margin-bottom: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Controls open: the TOC toggle is the full-width bar below the controls panel. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--toc {
+  width: 100%;
+  height: 34px;
+  margin-top: var(--rail-item-gap, 12px);
+  border-width: 1px;
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: var(--shadow-elev-1);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--toc svg {
+  opacity: 0.65;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--toc .post-rail__card-toggle-label {
+  max-width: 160px;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+/* TOC open: the TOC toggle collapses into the TOC panel. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--toc {
+  height: 0;
+  margin-top: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.post-rail--right[data-mode="mini"] .post-rail__track {
+  --rail-item-gap: 12px;
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+/* Panels: both squeeze with grid rows. */
+.post-rail--right[data-mode="mini"] .post-rail__controls-group,
+.post-rail--right[data-mode="mini"] .post-rail__toc-group {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  transition: grid-template-rows 0.28s ease;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-group {
+  order: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.post-rail--right[data-mode="mini"] .post-rail__toc-group {
+  order: 2;
+  grid-template-rows: 1fr;
+  border-radius: 8px;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__controls-group {
+  grid-template-rows: 1fr;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__toc-group {
+  grid-template-rows: 0fr;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-group:focus,
+.post-rail--right[data-mode="mini"] .post-rail__toc-group:focus {
+  outline: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-clip,
+.post-rail--right[data-mode="mini"] .post-rail__toc-clip {
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rail-item-gap, 12px);
+  box-sizing: border-box;
+  max-height: calc(90vh - 102px);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* TOC collapsed state: the original line stack, a blur card without
+   mtl-container. In the TOC-expanded state it is the full TOC panel. */
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  width: 38px;
+  padding: 4px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  opacity: 1;
+  max-height: calc(70vh - 80px);
+  overflow-y: auto;
+  transition: padding 0.28s ease, max-height 0.28s ease;
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  scrollbar-width: none;
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float ul {
+  padding: 0;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li {
+  justify-content: center;
+  margin: 0;
+  min-height: 18px;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li[class*="toc-level-"] {
+  padding-left: var(--toc-collapse);
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-link {
+  padding: 0;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-text {
+  opacity: 0;
+  position: absolute;
+  transform: translateX(10px);
+  pointer-events: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-line {
+  display: block;
+  position: relative;
+  margin: 0;
+  opacity: 1;
+  transform: translateX(0);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  width: 100%;
+  padding: 0;
+  max-height: min(520px, calc(100vh - var(--nav-h, 70px) - 140px));
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float ul {
+  padding: 4px;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li {
+  justify-content: flex-start;
+  margin: 1px 0;
+  min-height: 20px;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li[class*="toc-level-"] {
+  padding-left: 0;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-text {
+  opacity: 1;
+  position: static;
+  transform: none;
+  pointer-events: auto;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-line {
+  display: none;
+  opacity: 0;
+  transform: translateX(10px);
+  pointer-events: none;
+}
+
+/* Collapsed TOC state: no card surface, only the blur. Card toggles keep
+   their mtl-container material in every state. */
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__toc-group {
+  background: transparent;
+  border: 0;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__toc-group {
+  border-radius: 8px;
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  background: transparent;
+  border: 0;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* Keep the TOC content on the same 0.28s beat as the rail cards. */
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float ul,
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li,
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-text,
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-line {
+  transition-duration: 0.28s;
+  transition-timing-function: ease;
+}
+
+/* 文章列作为 flex 子项必须允许收缩，否则宽代码块会把 post-content 撑到 max-content */
+/* post-shell article flex */
+.post-shell > .post-content { flex: 1 1 auto; min-width: 0; max-width: none; }
+
+/* 超窄屏直接不显示右栏（不是缩成 0 高度元素）；移动端 TOC 由 CornerActions 接管 */
+/* ultra narrow hides the right rail */
+@media (max-width: 768px) {
+  .post-rail--right { display: none; }
+}
+
+/* 折叠态保护罩：盖住整张折叠卡片，点击只触发“展开”，不会点到内部链接 */
+.post-rail__shield { display: none; }
+/* 已通过 hover / data-hover 展开时不再拦截（桌面端可直接点条目） */
+/* shield hides when expanded */
+.post-rail[data-mode="collapsed"]:not([data-open="1"]) .post-rail__shield {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 只要右栏处于展开状态（hover / focus / data-hover / data-open 任一），保护罩立即解除：
+   桌面端 hover 展开后可直接点条目，触屏点一下展开后也可直接点。 */
+.post-rail[data-mode="collapsed"]:hover .post-rail__shield,
+.post-rail[data-mode="collapsed"]:focus-within .post-rail__shield,
+.post-rail[data-mode="collapsed"][data-hover="1"] .post-rail__shield { display: none; }
+/* 任何方式展开（hover / focus / data-hover / data-open）都直接解除保护罩 */
+
+/* ── Mobile: left rail is replaced by the CornerActions "Navigation" panel ── */
+.ca-widgets { display: flex; flex-direction: column; gap: 10px; }
+.ca-widget[data-mobile-style="card"] {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--comp-bg);
+}
+.ca-widget[data-mobile-style="plain"] { padding: 0; border: 0; background: transparent; }
+
+@media (max-width: 768px) {
+  .post-detail-container,
+  .post-detail-container--rails,
+  .post-shell > .post-detail-container--rails {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .post-rail--left { display: none; }
+}
+
+/* The article cover is a normal foreground image/figure only; it is never
+   painted behind the page as a fixed or blurred article background. */
+.post-cover-disclosure { margin: -.75rem 0 1.75rem; }
+.post-cover-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .55rem .9rem;
+  border-radius: 999px;
+  color: var(--comp-text-sec);
+  font-size: .78rem;
+  line-height: 1;
+  list-style: none;
+  backdrop-filter: blur(14px);
+}
+.post-cover-summary::-webkit-details-marker { display: none; }
+.post-cover-summary:hover,
+.post-cover-summary:focus-visible {
+  color: var(--app-text-pri);
+}
+.post-cover-summary__icon { width: 16px; height: 16px; flex: none; }
+.post-cover-summary__chevron { width: 14px; height: 14px; flex: none; transition: transform .2s ease; }
+.post-cover-summary__hide { display: none; }
+.post-cover-disclosure[open] .post-cover-summary__show { display: none; }
+.post-cover-disclosure[open] .post-cover-summary__hide { display: inline; }
+.post-cover-disclosure[open] .post-cover-summary__chevron { transform: rotate(180deg); }
+.post-cover-disclosure[open] .post-cover-summary { margin-bottom: .8rem; }
+
+.post-cover {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+  border-radius: 12px;
+  background: var(--comp-bg);
+  box-shadow: 0 28px 80px color-mix(in srgb, var(--app-bg-pri) 66%, transparent);
+}
+.post-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--app-bg-pri) 28%, transparent));
+}
+/* Article cover uses the rendered-markdown image structure and classes so
+   img.md-image opens in FilePreviewModal. The frame shrink-wraps the natural
+   ratio (capped at 480px tall) instead of cropping to a full-width banner. */
+.post-cover.chr-md .md-image-container {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+}
+.post-cover.chr-md .md-image-wrapper {
+  width: 100%;
+  max-width: 100%;
+  max-height: 480px;
+  margin: 0 auto;
+  border-radius: inherit;
+  background: var(--comp-bg);
+}
+.post-cover.chr-md .md-image-wrapper .md-image.post-cover__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 480px;
+  border-radius: inherit;
+  object-fit: contain;
+}
+@media (max-width: 768px) {
+  .post-cover-disclosure { margin: -.35rem 0 1.3rem; }
+  .post-cover { border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-cover-summary, .post-cover-summary__chevron { transition: none; }
 }

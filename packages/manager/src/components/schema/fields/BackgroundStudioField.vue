@@ -64,10 +64,11 @@ watch(
     const incomingLayers = Array.isArray(incoming.layers) ? incoming.layers : []
     // Keep whatever the studio already produced when the incoming meta has no
     // layers (legacy records), otherwise mirror the stored value so the preview
-    // matches workspace.json as soon as it loads.
+    // matches workspace.json as soon as it loads. An explicit [] is a real
+    // empty layer stack and must clear previous layers, not revive them.
     internalMeta.value = {
       ...incoming,
-      layers: incomingLayers.length ? incomingLayers : internalMeta.value.layers,
+      layers: Array.isArray(incoming.layers) ? incomingLayers : internalMeta.value.layers,
     }
   },
   { immediate: true },
@@ -263,5 +264,4 @@ async function ensureBackgroundMedia(url: string, kind: 'image' | 'video'): Prom
   border-radius: 999px;
 }
 </style>
-
 

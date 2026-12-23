@@ -8,7 +8,7 @@
  *   - syntaxHighlight.ts (dead code, deleted)
  *
  * Keep custom grammars in sync with:
- *   packages/template-astro/src/utils/chronicleMarkdown.ts
+ *   packages/template-astro/src/utils/content/chronicleMarkdown.ts
  */
 
 import hljs from 'highlight.js/lib/common'

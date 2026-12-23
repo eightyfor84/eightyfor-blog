@@ -2,9 +2,10 @@
 # Chronicle — 停止占用常用端口的进程
 #   CMS 开发服务器: 5173（manager vite）
 #   Astro 开发/预览: 4321（astro dev/preview）
+#   Gallery 开发页: 8322（npm run gallery / astro dev）
 #   （可选扩展: 追加端口到 PORTS 数组）
 set -u
-PORTS=(5173 4321)
+PORTS=(5173 4321 8322)
 killed=0
 for port in "${PORTS[@]}"; do
   pids=$(lsof -ti :"$port" 2>/dev/null || true)

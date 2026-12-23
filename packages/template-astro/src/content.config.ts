@@ -52,6 +52,8 @@ const posts = defineCollection({
     sourceHash: z.string().optional(),
     summary: z.string().optional(),
     image: z.string().optional(),
+    /** Editorial cover image: URL, `/assets/...`, `asset://...`, or a path relative to the post folder. */
+    cover: z.string().optional(),
     /** Single name, comma-separated list, or YAML list. */
     author: z.union([z.string(), z.array(z.string())]).optional(),
     font: z.string().optional(),

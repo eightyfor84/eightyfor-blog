@@ -180,7 +180,7 @@ const progressLabel = computed(() => {
   if (p && p.total > 0) {
     if (p.unit === 'bytes') return `${formatBytes(p.current)} / ${formatBytes(p.total)}`
     const v = Math.min(100, Math.round((p.current / p.total) * 100))
-    return `${v}%`
+    return p.label ? `${p.label} · ${v}%` : `${v}%`
   }
   if (props.notification.kind === 'progress') return elapsed.value
   return ''

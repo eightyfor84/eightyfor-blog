@@ -1,6 +1,46 @@
-/* ── 组件样式：BlogPostCard ──
-   自 src/components/BlogPostCard.astro <style> 迁出。 */
+/* ── Component styles: BlogPostCard ── */
   .type-badge { transform:translateY(3px); justify-content: center; opacity:.5; display: inline-flex; margin: 0 8px 0 0; flex-shrink: 0; }
   .type-badge svg { width: 18px; height: 18px; }
-  /* 归档卡片默认只显示“日”；blogs 的标题排序视图会显示完整日期。 */
+  /* The archive cards show only the day; the blogs title-sort view shows the full date. */
   .post-card-full-date { display: none; }
+
+  /* Compact-card cover: a lightweight thumbnail anchored to the right edge,
+     fading inward toward the reading content. It is decorative, sits behind
+     the copy, and never changes the text flow. Featured cards never show one. */
+  .blog-container .post-card.has-cover {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .blog-container .post-card.has-cover .post-card-cover {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    opacity: 0.5;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to left, #000 0%, #000 38%, rgba(0, 0, 0, 0.72) 65%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 0%, #000 38%, rgba(0, 0, 0, 0.72) 65%, transparent 100%);
+  }
+  .blog-container .post-card.has-cover .post-card-cover__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+    object-position: center;
+  }
+  .blog-container .post-card.has-cover .compact-card-layout {
+    position: relative;
+    z-index: 1;
+  }
+  .blog-container .compact-card.has-cover .post-card-cover { width: clamp(120px, 32%, 270px); }
+  /* Mobile cards stay the same whether or not a cover exists: no cover and
+     no reserved space. */
+  @media (max-width: 768px) {
+    .blog-container .post-card.has-cover .post-card-cover { display: none; }
+  }

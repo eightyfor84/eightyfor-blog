@@ -5,7 +5,6 @@ reading-experience:
     enabled: true
     inlineToc: true
     tocFloat: true
-    tocFloatAlwaysExpanded: false
     mobileTocControl: true
   endOfArticle:
     share: true

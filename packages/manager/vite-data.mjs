@@ -9,6 +9,8 @@ import { join, extname, basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import YAML from 'yaml'
 import { extractBodySummary } from '../shared/src/utils/summary.ts'
+import { parseBuildPhaseProgress } from '../shared/src/buildProgress.ts'
+import { installPackage, listInstalledPlugins, listLanguagePacks } from '../gen/src/packages/index.mjs'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const repoRoot = resolve(__dirname, '..', '..')
@@ -147,25 +149,103 @@ const distDir = join(codeDir, 'dist')
 // Ports never to force-kill — system services, databases, other dev tools.
 const PORT_BLACKLIST = new Set([22, 80, 443, 3000, 3306, 5173, 5432, 6379, 8080, 8443, 9090])
 
-/** Run `astro build` in template-astro. Throws on failure. */
+// One shared build pipeline for the whole manager. The flag is set while the real
+// generator process runs (and through preview-start for /api/build/preview), so
+// every UI can disable its build buttons from actual server state.
+let buildState = { running: false, startedAt: 0, mode: '', progress: null }
+async function withBuildLock(mode, work) {
+  if (buildState.running) {
+    const busy = new Error('A build is already in progress')
+    busy.code = 'BUILD_IN_PROGRESS'
+    throw busy
+  }
+  buildState.running = true
+  buildState.startedAt = Date.now()
+  buildState.mode = mode
+  buildState.progress = { current: 0, total: 3, label: 'starting' }
+  try {
+    return await work()
+  } finally {
+    buildState.running = false
+    buildState.startedAt = 0
+    buildState.mode = ''
+    buildState.progress = null
+  }
+}
+
+
+/** Run the language-aware generator build in template-astro. Throws on failure. */
 async function runAstroBuild() {
-  const { exec } = await import('node:child_process')
   const dataSrc = dataDir
+  const genCli = join(repoRoot, 'packages', 'gen', 'bin', 'cli.mjs')
   await new Promise((resolve, reject) => {
-    exec('npm run build', {
-      cwd: codeDir, timeout: 180000, encoding: 'utf-8',
-      env: { ...process.env, CHRONICLE_DATA_DIR: dataSrc, DATA_SOURCE: 'local' }
-    }, (error, stdout, stderr) => {
+    const child = spawn(process.execPath, [
+      genCli,
+      'build',
+      '--dataDir', dataSrc,
+      '--codeDir', codeDir,
+      '--targetDir', distDir,
+      '--granularity', 'full',
+    ], {
+      cwd: repoRoot,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, CHRONICLE_DATA_DIR: dataSrc, DATA_SOURCE: 'local' },
+    })
+    let stdout = ''
+    let stderr = ''
+    let pendingOut = ''
+    let pendingErr = ''
+    let settled = false
+    const finish = (error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
       if (error) {
-        console.error('[vite-data] astro build stderr:', stderr)
+        console.error('[vite-data] generator build stderr:', stderr)
         reject(error)
       } else {
-        if (stdout) console.log('[vite-data] astro build stdout:', stdout.slice(0, 500))
+        if (stdout) console.log('[vite-data] generator build stdout:', stdout.slice(0, 500))
         resolve()
       }
+    }
+    const consume = (chunk, stream) => {
+      const text = String(chunk)
+      if (stream === 'stdout') stdout += text
+      else stderr += text
+      let pending = stream === 'stdout' ? pendingOut + text : pendingErr + text
+      const lines = pending.split(/\r?\n/)
+      pending = lines.pop() || ''
+      if (stream === 'stdout') pendingOut = pending
+      else pendingErr = pending
+      for (const line of lines) {
+        const progress = parseBuildPhaseProgress(line)
+        if (!progress) continue
+        buildState.progress = progress
+        console.log(`[vite-data] build phase ${progress.current}/${progress.total}: ${progress.label}`)
+      }
+    }
+    child.stdout?.on('data', (chunk) => consume(chunk, 'stdout'))
+    child.stderr?.on('data', (chunk) => consume(chunk, 'stderr'))
+    child.on('error', finish)
+    child.on('close', (code) => {
+      for (const pending of [pendingOut, pendingErr]) {
+        const progress = parseBuildPhaseProgress(pending)
+        if (progress) buildState.progress = progress
+      }
+      if (code === 0) finish()
+      else {
+        const error = new Error(`generator build exited with code ${code ?? 'unknown'}`)
+        error.stderr = stderr
+        finish(error)
+      }
     })
+    const timeout = setTimeout(() => {
+      try { child.kill() } catch (_) {}
+      finish(new Error('generator build timed out'))
+    }, 600000)
   })
-  console.log('[vite-data] astro build OK')
+  console.log('[vite-data] generator build OK')
 }
 
 /** Stop the preview server, waiting for it to fully release the port. */
@@ -186,15 +266,258 @@ async function stopPreviewServer() {
  * Start the preview server on the configured port.
  * If the port is in use, forcefully free it and retry.
  */
-async function startPreviewServer() {
-  // Wait for previous server to fully release the port
-  await stopPreviewServer()
-
+/** Read the configured preview port from workspace.json (fallback 4321). */
+function configuredPreviewPort() {
   let port = 4321
   try {
     const ws = JSON.parse(readFileSync(join(repoRoot, '.chronicle', 'workspace.json'), 'utf-8'))
     if (ws.previewPort) port = ws.previewPort
   } catch {}
+  return port
+}
+
+/** Check only whether something is listening on 127.0.0.1:port. */
+function isPortListening(port, host = '127.0.0.1') {
+  return new Promise((resolve) => {
+    import('node:net').then(({ connect }) => {
+      const socket = connect({ host, port })
+      let done = false
+      const finish = (value) => {
+        if (done) return
+        done = true
+        socket.destroy()
+        resolve(value)
+      }
+      socket.setTimeout(800, () => finish(false))
+      socket.once('connect', () => finish(true))
+      socket.once('error', () => finish(false))
+    }).catch(() => resolve(false))
+  })
+}
+
+/** GET a small HTML page from the local preview port. */
+function readPreviewHttp(port, pathname, host = '127.0.0.1') {
+  return new Promise((resolve) => {
+    import('node:http').then(({ get }) => {
+      const request = get({
+        host,
+        port,
+        path: pathname,
+        timeout: 1200,
+        headers: { accept: 'text/html,application/xhtml+xml', 'user-agent': 'Chronicle-Preview-Probe' },
+      }, (response) => {
+        let body = ''
+        response.setEncoding('utf8')
+        response.on('data', (chunk) => { if (body.length < 200000) body += chunk })
+        response.on('end', () => resolve({
+          reachable: true,
+          statusCode: response.statusCode || 0,
+          headers: response.headers,
+          body: body.slice(0, 200000),
+        }))
+        response.on('error', () => resolve({ reachable: false }))
+      })
+      request.on('timeout', () => { request.destroy(); resolve({ reachable: false }) })
+      request.on('error', () => resolve({ reachable: false }))
+    }).catch(() => resolve({ reachable: false }))
+  })
+}
+
+function looksLikeChronicle(body) {
+  if (!body) return false
+  if (body.includes('__CHRONICLE_SETTINGS__')) return true
+  if (/<meta\b[^>]*name\s*=\s*["']generator["'][^>]*content\s*=\s*["']Chronicle\b/i.test(body)) return true
+  return body.includes('data-site-base=') && body.includes('data-language-mode=') && body.includes('data-perf-default=')
+}
+
+function metaRefreshPath(body) {
+  if (!body) return null
+  const tag = body.match(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/i)?.[0]
+  if (!tag) return null
+  const content = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1]
+  return content?.match(/\burl\s*=\s*([^;\s"']+)/i)?.[1] || null
+}
+
+function localPreviewPath(target, port) {
+  if (!target) return null
+  try {
+    const url = new URL(target, 'http://127.0.0.1:' + port + '/')
+    if (url.protocol !== 'http:' || url.port !== String(port) || !['127.0.0.1', 'localhost'].includes(url.hostname)) return null
+    return url.pathname + url.search
+  } catch { return null }
+}
+
+/**
+ * Preview readiness requires both: the port is listening AND the HTTP service
+ * identifies itself as a Chronicle build. A random service/port occupant must
+ * not light the Dashboard action or be opened as if it were a preview.
+ */
+async function probePreviewInstance(port) {
+  const listening = await isPortListening(port)
+  if (!listening) return { listening: false, valid: false, reason: 'not-listening' }
+  let pathname = '/'
+  for (let hop = 0; hop < 2; hop++) {
+    const response = await readPreviewHttp(port, pathname)
+    if (!response.reachable) return { listening: true, valid: false, reason: 'not-http' }
+    const header = String(response.headers['x-chronicle-preview'] || '')
+    if (response.statusCode >= 200 && response.statusCode < 400 && header.includes('chronicle')) {
+      return { listening: true, valid: true, reason: 'chronicle' }
+    }
+    if (response.statusCode === 200 && looksLikeChronicle(response.body)) {
+      return { listening: true, valid: true, reason: 'chronicle' }
+    }
+    const next = response.statusCode >= 300 && response.statusCode < 400
+      ? response.headers.location
+      : metaRefreshPath(response.body)
+    const localPath = localPreviewPath(next, port)
+    if (localPath && hop === 0) { pathname = localPath; continue }
+    return { listening: true, valid: false, reason: response.statusCode === 200 ? 'not-chronicle' : 'http-' + response.statusCode }
+  }
+  return { listening: true, valid: false, reason: 'not-chronicle' }
+}
+
+// Status polling is advisory. Share one in-flight probe and reuse its result
+// briefly so repeated requests never pile up sockets or hold the event loop.
+const previewProbeCache = new Map()
+const galleryProbeCache = new Map()
+function cachedProbe(cache, key, ttl, loader) {
+  const hit = cache.get(key)
+  if (hit?.pending) return hit.pending
+  if (hit && Date.now() - hit.at < ttl) return Promise.resolve(hit.value)
+  const entry = { at: hit?.at || 0, value: hit?.value || null, pending: null }
+  entry.pending = loader()
+    .then((value) => {
+      entry.at = Date.now()
+      entry.value = value
+      entry.pending = null
+      return value
+    })
+    .catch((error) => {
+      entry.pending = null
+      throw error
+    })
+  cache.set(key, entry)
+  return entry.pending
+}
+
+const GALLERY_DEV_PORT = Number(process.env.CHRONICLE_GALLERY_PORT) || 8322
+let galleryProcess = null
+let galleryStarting = false
+let galleryStartPromise = null
+let galleryLog = ''
+
+const galleryDelay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function probeGalleryInstance(port = GALLERY_DEV_PORT) {
+  // Astro dev may bind only IPv6 localhost (::1) on Windows, while explicit
+  // preview servers bind IPv4. Probe both loopback families.
+  let listening = false
+  for (const host of ['127.0.0.1', '::1']) {
+    if (!(await isPortListening(port, host))) continue
+    listening = true
+    const response = await readPreviewHttp(port, '/__gallery', host)
+    if (!response.reachable) continue
+    const valid = response.statusCode === 200
+      && typeof response.body === 'string'
+      && response.body.includes('gallery-page')
+      && response.body.includes('gallery-toolbar')
+    if (valid) return { listening: true, valid: true, reason: 'gallery' }
+    if (response.statusCode !== 200) return { listening: true, valid: false, reason: 'http-' + response.statusCode }
+  }
+  return { listening, valid: false, reason: listening ? 'not-gallery' : 'not-listening' }
+}
+
+async function stopGalleryProcess(child) {
+  if (!child || child.exitCode !== null) return
+  await new Promise((resolve) => {
+    let done = false
+    const finish = () => { if (done) return; done = true; resolve() }
+    child.once('exit', finish)
+    try {
+      if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000 })
+      } else {
+        try { process.kill(-child.pid, 'SIGTERM') } catch { try { child.kill('SIGTERM') } catch {} }
+      }
+    } catch {}
+    setTimeout(finish, 5000)
+  })
+}
+
+async function stopGalleryServer() {
+  const child = galleryProcess
+  if (child && child.exitCode === null) await stopGalleryProcess(child)
+  if (galleryProcess === child) galleryProcess = null
+  galleryStarting = false
+  for (let i = 0; i < 20; i++) {
+    const probe = await probeGalleryInstance()
+    if (!probe.listening) break
+    await galleryDelay(150)
+  }
+}
+
+async function startGalleryServer() {
+  if (galleryStartPromise) return galleryStartPromise
+  galleryStartPromise = (async () => {
+    const existing = await probeGalleryInstance()
+    if (existing.valid) return { url: `http://localhost:${GALLERY_DEV_PORT}/__gallery` }
+    if (existing.listening) throw new Error(`Port ${GALLERY_DEV_PORT} is in use by a non-Gallery service`)
+    galleryStarting = true
+    galleryLog = ''
+    let child = null
+    try {
+      child = spawn(process.execPath, [
+        join(repoRoot, 'scripts', 'gallery-dev.mjs'),
+        '--no-open',
+        '--port', String(GALLERY_DEV_PORT),
+      ], {
+        cwd: repoRoot,
+        env: {
+          ...process.env,
+          CHRONICLE_DATA_DIR: dataDir,
+          CHRONICLE_GALLERY: '1',
+          GALLERY_NO_OPEN: '1',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        detached: process.platform !== 'win32',
+      })
+      galleryProcess = child
+      const capture = (chunk) => { galleryLog = (galleryLog + String(chunk)).slice(-4000) }
+      child.stdout?.on('data', capture)
+      child.stderr?.on('data', capture)
+      let spawnError = null
+      child.on('error', (error) => { spawnError = error })
+      child.on('exit', (code) => {
+        if (galleryProcess === child) galleryProcess = null
+        galleryLog = (galleryLog + `\n[gallery] exited ${code}\n`).slice(-4000)
+      })
+      const deadline = Date.now() + 60000
+      while (Date.now() < deadline) {
+        if (spawnError) throw spawnError
+        if (child.exitCode !== null) throw new Error('Gallery server exited before it was ready: ' + galleryLog.slice(-500))
+        const probe = await probeGalleryInstance()
+        if (probe.valid) return { url: `http://localhost:${GALLERY_DEV_PORT}/__gallery` }
+        await galleryDelay(350)
+      }
+      throw new Error('Gallery server did not start within 60 seconds')
+    } catch (error) {
+      if (child && child.exitCode === null) await stopGalleryProcess(child)
+      if (galleryProcess === child) galleryProcess = null
+      throw error
+    } finally {
+      galleryStarting = false
+      galleryStartPromise = null
+    }
+  })()
+  return galleryStartPromise
+}
+
+async function startPreviewServer() {
+  // Wait for previous server to fully release the port
+  await stopPreviewServer()
+
+  const port = configuredPreviewPort()
 
   const { createServer } = await import('node:http')
   const mimes = {
@@ -211,6 +534,7 @@ async function startPreviewServer() {
       let fp = join(distDir, url)
       if (existsSync(fp) && statSync(fp).isDirectory()) fp = join(fp, 'index.html')
       if (!existsSync(fp) || !statSync(fp).isFile()) fp = join(distDir, 'index.html')
+      res.setHeader('X-Chronicle-Preview', 'chronicle')
       res.setHeader('Content-Type', mimes[extname(fp)] || 'application/octet-stream')
       try { res.end(readFileSync(fp)) } catch { res.statusCode = 404; res.end('Not found') }
     })
@@ -296,57 +620,106 @@ function readBody(req) { return new Promise(r => { const c = []; req.on('data', 
 const UPSTREAM_REPO_URL = 'https://github.com/vanvanhasnophi/chronicle.git'
 const STABLE_TAG_RE = /^v?(\d+)\.(\d+)\.(\d+)$/
 const latestTagCache = { at: 0, version: '', source: '', error: '' }
+let latestTagInFlight = null
 
-function readGitProxy() {
+/** Spawn a command without blocking the Vite event loop; stdout/stderr stay async. */
+function runProcess(command, args, { timeout = 20000, env = process.env } = {}) {
+  return new Promise((resolve) => {
+    let child
+    let timer
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      resolve(result)
+    }
+    try {
+      child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    } catch (error) {
+      resolve({ status: null, stdout: '', stderr: '', error: String(error?.message || error) })
+      return
+    }
+    child.stdout?.on('data', (chunk) => {
+      stdout = (stdout + String(chunk)).slice(-1024 * 1024)
+    })
+    child.stderr?.on('data', (chunk) => {
+      stderr = (stderr + String(chunk)).slice(-1024 * 1024)
+    })
+    child.on('error', (error) => {
+      finish({ status: null, stdout, stderr: stderr || String(error?.message || error), error: String(error?.message || error) })
+    })
+    child.on('close', (status) => finish({ status, stdout, stderr }))
+    timer = setTimeout(() => {
+      try { child.kill() } catch { /* already exited */ }
+      finish({ status: null, stdout, stderr: `${stderr}\ntimed out after ${timeout}ms`.trim(), error: 'timeout' })
+    }, timeout)
+  })
+}
+
+async function readGitProxy() {
   for (const key of ['http.proxy', 'https.proxy']) {
     try {
-      const value = execSync(`git config --get ${key}`, { encoding: 'utf8', timeout: 5000 }).trim()
+      const result = await runProcess('git', ['config', '--get', key], { timeout: 5000 })
+      const value = String(result.stdout || '').trim()
       if (value) return value
     } catch { /* unset */ }
   }
   return process.env.HTTPS_PROXY || process.env.HTTP_PROXY || ''
 }
 
-function lsRemoteTags(proxy) {
+async function lsRemoteTags(proxy) {
   const config = proxy
     ? ['-c', `http.proxy=${proxy}`, '-c', `https.proxy=${proxy}`]
     : ['-c', 'http.proxy=', '-c', 'https.proxy=']
-  return spawnSync('git', [...config, 'ls-remote', '--tags', '--refs', UPSTREAM_REPO_URL], {
-    encoding: 'utf8',
+  return runProcess('git', [...config, 'ls-remote', '--tags', '--refs', UPSTREAM_REPO_URL], {
     timeout: 20000,
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   })
 }
 
-function resolveLatestTag({ force = false } = {}) {
+async function resolveLatestTag({ force = false } = {}) {
   if (!force && latestTagCache.at && Date.now() - latestTagCache.at < 10 * 60 * 1000) return latestTagCache
-  const attempts = []
-  let out = lsRemoteTags('')
-  attempts.push(`direct: ${(out.stderr || '').trim() || `exit ${out.status}`}`)
-  if (out.status !== 0) {
-    const proxy = readGitProxy()
-    if (proxy) {
-      out = lsRemoteTags(proxy)
-      attempts.push(`proxy ${proxy}: ${(out.stderr || '').trim() || `exit ${out.status}`}`)
+  if (latestTagInFlight) return latestTagInFlight
+  latestTagInFlight = (async () => {
+    try {
+      const attempts = []
+      let out = await lsRemoteTags('')
+      attempts.push(`direct: ${(out.stderr || '').trim() || `exit ${out.status}`}`)
+      if (out.status !== 0) {
+        const proxy = await readGitProxy()
+        if (proxy) {
+          out = await lsRemoteTags(proxy)
+          attempts.push(`proxy ${proxy}: ${(out.stderr || '').trim() || `exit ${out.status}`}`)
+        }
+      }
+      const tags = String(out.stdout || '')
+        .split(/\r?\n/)
+        .map((line) => line.split('refs/tags/')[1]?.trim())
+        .filter((tag) => tag && STABLE_TAG_RE.test(tag))
+        .map((tag) => tag.replace(/^v/, ''))
+      if (out.status !== 0 || !tags.length) {
+        Object.assign(latestTagCache, { at: Date.now(), version: '', source: '', error: attempts.join(' | ') || 'no stable tag' })
+        return latestTagCache
+      }
+      tags.sort((a, b) => {
+        const pa = a.split('.').map(Number)
+        const pb = b.split('.').map(Number)
+        for (let i = 0; i < 3; i += 1) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+        return 0
+      })
+      Object.assign(latestTagCache, { at: Date.now(), version: tags[tags.length - 1], source: 'git ls-remote', error: '' })
+      return latestTagCache
+    } catch (error) {
+      Object.assign(latestTagCache, { at: Date.now(), version: '', source: '', error: String(error?.message || error) })
+      return latestTagCache
+    } finally {
+      latestTagInFlight = null
     }
-  }
-  const tags = String(out.stdout || '')
-    .split(/\r?\n/)
-    .map((line) => line.split('refs/tags/')[1]?.trim())
-    .filter((tag) => tag && STABLE_TAG_RE.test(tag))
-    .map((tag) => tag.replace(/^v/, ''))
-  if (out.status !== 0 || !tags.length) {
-    Object.assign(latestTagCache, { at: Date.now(), version: '', source: '', error: attempts.join(' | ') || 'no stable tag' })
-    return latestTagCache
-  }
-  tags.sort((a, b) => {
-    const pa = a.split('.').map(Number)
-    const pb = b.split('.').map(Number)
-    for (let i = 0; i < 3; i += 1) if (pa[i] !== pb[i]) return pa[i] - pb[i]
-    return 0
-  })
-  Object.assign(latestTagCache, { at: Date.now(), version: tags[tags.length - 1], source: 'git ls-remote', error: '' })
-  return latestTagCache
+  })()
+  return latestTagInFlight
 }
 
 export default function chronicleData() {
@@ -390,6 +763,41 @@ export default function chronicleData() {
           // branches were removed — they rebuilt site.yml from regex lines
           // (destroying nested YAML blocks) and leaked unknown workspace keys
           // into site.yml.
+          // Package downloads (language packs and plugins).
+          const templateCodeDir = join(repoRoot, 'packages', 'template-astro')
+          if (method === 'GET' && urlPath === '/api/language-packs') {
+            try {
+              return ok(res, listLanguagePacks(templateCodeDir))
+            } catch (e) {
+              return json(res, { error: e?.message || String(e) }, 500)
+            }
+          }
+          if (method === 'GET' && urlPath === '/api/installed-plugins') {
+            try {
+              return ok(res, listInstalledPlugins(templateCodeDir))
+            } catch (e) {
+              return json(res, { error: e?.message || String(e) }, 500)
+            }
+          }
+          if (method === 'POST' && urlPath === '/api/packages/install') {
+            const body = await readBody(req)
+            if (!body?.spec) {
+              return json(res, { ok: false, error: 'A package name is required.', errorCode: 'invalid-spec' }, 400)
+            }
+            try {
+              const result = await installPackage({
+                spec: String(body.spec),
+                kind: body.kind === 'plugin' || body.kind === 'language' ? body.kind : undefined,
+                registry: body.registry ? String(body.registry) : undefined,
+                codeDir: templateCodeDir,
+                allowLocal: false,
+              })
+              return ok(res, result)
+            } catch (e) {
+              return json(res, { ok: false, error: e?.message || String(e), errorCode: e?.code || 'install-failed' }, 400)
+            }
+          }
+
           if (method === 'POST' && urlPath === '/api/settings') {
             const body = await readBody(req)
             if (!body) return notFound(res)
@@ -670,17 +1078,21 @@ export default function chronicleData() {
           // Called by publish/save triggers (useAstroBuild.ts).
           if (method === 'POST' && urlPath === '/api/build') {
             try {
-              const dataSrc = dataDir
-              const idxCount = rebuildPostIndex(dataSrc)
-              console.log('[vite-data] Post index rebuilt:', idxCount, 'posts')
-              await runAstroBuild()
+              const idxCount = await withBuildLock('build', async () => {
+                const count = rebuildPostIndex(dataDir)
+                console.log('[vite-data] Post index rebuilt:', count, 'posts')
+                await runAstroBuild()
+                return count
+              })
               return ok(res, { success: true, indexed: idxCount })
             } catch (e) {
+              if (e?.code === 'BUILD_IN_PROGRESS') {
+                return json(res, { success: false, code: e.code, building: true, error: e.message }, 409)
+              }
               console.error('[vite-data] build failed:', e.message)
               return json(res, { success: false, error: e.message }, 500)
             }
           }
-
           // ── POST /api/preview/start ────────────────────
           // Start preview server (does NOT rebuild). Fails if port in use.
           // ── POST /api/app/update-dev ─────────────────────
@@ -708,7 +1120,7 @@ if (method === 'GET' && urlPath === '/api/app/update-status') {
 // Latest stable tag, resolved server-side (git ls-remote). The browser never
 // talks to api.github.com here, so a shared proxy IP cannot rate-limit the card.
 if (method === 'GET' && urlPath === '/api/app/latest-version') {
-  const info = resolveLatestTag({ force: url.searchParams.get('force') === '1' })
+  const info = await resolveLatestTag({ force: url.searchParams.get('force') === '1' })
   return info.version
     ? ok(res, { success: true, version: info.version, source: info.source })
     : json(res, { success: false, error: info.error || 'Could not read upstream tags' }, 502)
@@ -730,7 +1142,63 @@ if (method === 'POST' && urlPath === '/api/app/restart') {
   }, 400)
   return
 }
+// Gallery has its own manager-owned Astro dev process on 8322. Status probes
+// the listening port and validates the gallery HTML before exposing readiness.
+if (method === 'GET' && urlPath === '/api/gallery/status') {
+  const probe = await cachedProbe(galleryProbeCache, GALLERY_DEV_PORT, 1500, () => probeGalleryInstance())
+  const running = probe.listening && probe.valid
+  return ok(res, {
+    success: true,
+    port: GALLERY_DEV_PORT,
+    listening: probe.listening,
+    valid: probe.valid,
+    running,
+    starting: galleryStarting,
+    reason: probe.reason,
+    url: running ? `http://localhost:${GALLERY_DEV_PORT}/__gallery` : '',
+  })
+}
+
+if (method === 'POST' && urlPath === '/api/gallery/start') {
+  try {
+    const result = await startGalleryServer()
+    return ok(res, { success: true, url: result.url })
+  } catch (e) {
+    console.error('[vite-data] gallery start failed:', e.message)
+    return json(res, { success: false, error: e.message }, 500)
+  }
+}
+
+if (method === 'POST' && urlPath === '/api/gallery/stop') {
+  await stopGalleryServer()
+  return ok(res, { success: true })
+}
+
+// Preview readiness: the manager's server is listening, OR the configured
+// preview port is already serving from another UI/CLI build.
+if (method === 'GET' && urlPath === '/api/preview/status') {
+  const port = configuredPreviewPort()
+  const probe = await cachedProbe(previewProbeCache, port, 1000, () => probePreviewInstance(port))
+  const running = probe.listening && probe.valid
+  return ok(res, {
+    success: true,
+    port,
+    running,
+    listening: probe.listening,
+    valid: probe.valid,
+    reason: probe.reason,
+    previewUrl: running ? `http://localhost:${port}` : '',
+    building: buildState.running,
+    buildStartedAt: buildState.running ? buildState.startedAt : 0,
+    buildMode: buildState.running ? buildState.mode : '',
+    buildProgress: buildState.running ? buildState.progress : null,
+  })
+}
+
 if (method === 'POST' && urlPath === '/api/preview/start') {
+            if (buildState.running) {
+              return json(res, { success: false, code: 'BUILD_IN_PROGRESS', building: true, error: 'A build is already in progress' }, 409)
+            }
             try {
               const previewUrl = await startPreviewServer()
               return ok(res, { success: true, previewUrl })
@@ -750,18 +1218,22 @@ if (method === 'POST' && urlPath === '/api/preview/start') {
           // Build then start preview. Kept for backward compatibility.
           if (method === 'POST' && urlPath === '/api/build/preview') {
             try {
-              const dataSrc = dataDir
-              const idxCount = rebuildPostIndex(dataSrc)
-              console.log('[vite-data] Post index rebuilt:', idxCount, 'posts')
-              await runAstroBuild()
-              const previewUrl = await startPreviewServer()
-              return ok(res, { success: true, previewUrl, indexed: idxCount })
+              const result = await withBuildLock('preview', async () => {
+                const idxCount = rebuildPostIndex(dataDir)
+                console.log('[vite-data] Post index rebuilt:', idxCount, 'posts')
+                await runAstroBuild()
+                const previewUrl = await startPreviewServer()
+                return { previewUrl, idxCount }
+              })
+              return ok(res, { success: true, previewUrl: result.previewUrl, indexed: result.idxCount })
             } catch (e) {
+              if (e?.code === 'BUILD_IN_PROGRESS') {
+                return json(res, { success: false, code: e.code, building: true, error: e.message }, 409)
+              }
               console.error('[vite-data] build preview failed:', e.message)
               return json(res, { success: false, error: e.message }, 500)
             }
           }
-
           // ── POST /api/build/preview/stop (legacy) ───────
           if (method === 'POST' && urlPath === '/api/build/preview/stop') {
             await stopPreviewServer()
@@ -871,4 +1343,3 @@ if (method === 'POST' && urlPath === '/api/preview/start') {
     },
   }
 }
-

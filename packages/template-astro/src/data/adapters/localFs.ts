@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import crypto from 'node:crypto';
-import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase, setRenderPageRoute, setRenderProfiles } from '../../utils/chronicleMarkdown';
+import { renderChronicleMarkdown, setRenderPostId, setRelativeAssetBase, setRenderPageRoute, setRenderProfiles } from '../../utils/content/chronicleMarkdown';
 import { resolveDataDir } from '../dataDir';
 import { hasPostSource, pruneGhostNodes } from '../postSource';
 import { discoverPageSources, type PageSource } from '../loaders/pagesLoader';
@@ -28,9 +28,10 @@ import { parsePostFile } from '../loaders/postsLoader';
 import { normalizeAuthors } from '@chronicle/shared/src/utils';
 import { classifyPostEntry, hasFrontmatter } from '@chronicle/shared/src/posts';
 import { buildPageMeta } from '@chronicle/shared/src/pages';
-import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
+import { loadMergedSiteConfig } from '../../utils/site/pluginConfigs';
+import { normalizeColorTintStrength } from '../../utils/site/colorTint';
 import { localizedPostFields, normalizePostIndex } from '@chronicle/shared/src/postIndex';
-import type { FooterLinkConfig } from '../../utils/siteFooter';
+import type { FooterLinkConfig } from '../../utils/site/siteFooter';
 import {
   POST_LOCALES,
   hashTranslationSource,
@@ -277,43 +278,53 @@ const INDEX_FILE = path.join(POSTS_DIR, 'index.json');
 
 const PROFILE_FILE = path.join(DATA_DIR, 'profile.yml');
 
-// Markdown rendering centralized in src/utils/chronicleMarkdown.ts
+// Markdown rendering centralized in src/utils/content/chronicleMarkdown.ts
 // Uses markdown-it with custom rules for katex, code chunks, file cards, images.
 
 // ── Post page config (3.1.x) — flat top-level groups from site.yml ──
 // （类型定义见 src/data/types.ts；此处仅保留合并逻辑）
 
+const POST_TOC_DEFAULTS = { inlineToc: true, tocFloat: true, mobileTocControl: true };
 const POST_PAGE_DEFAULTS: Record<string, any> = {
   postMeta: { metaUpdated: true, metaStats: true, metaAiBadge: true, showTags: true },
-}
+  postToc: POST_TOC_DEFAULTS,
+  postRails: { leftAlwaysFloat: false, rightAlwaysFloat: false },
+  postCover: { list: true, detail: true, collapsed: false },
+  postTocEnabled: true,
+};
 
 /**
- * Merge raw site.yml values over defaults. Accepts both the flat 3.1.x keys
- * (postMeta / postToc / …) and the legacy nested `post:` block (pre-review).
+ * Merge raw site.yml values over defaults. Accepts the flat 3.1.x keys
+ * (postMeta / postToc / ...), the nested `post:` block, and the legacy
+ * `reading-experience` plugin group for TOC settings. TOC is now a core
+ * feature, so its settings are normalized here rather than by a plugin hook.
  */
 function normalizePostConfig(raw: unknown): PostPageConfig {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, any>) : {};
   const legacy = src.post && typeof src.post === 'object' ? (src.post as Record<string, any>) : {};
-  // site.yml 按插件分组：readingExperience 组提供 toc/endOfArticle、comments 组提供评论配置
-  // postCollectionNav 的插件配置由 data hook enrichSettings 注入。
+  const reading = src['reading-experience'] && typeof src['reading-experience'] === 'object'
+    ? (src['reading-experience'] as Record<string, any>)
+    : {};
   const out: Record<string, any> = {};
   for (const key of Object.keys(POST_PAGE_DEFAULTS)) {
     const def = (POST_PAGE_DEFAULTS as Record<string, any>)[key];
-    // Legacy/tree key mapping: post.meta → postMeta, post.toc → postToc,
-    // post.toc.enabled → postTocEnabled, …（树结构与旧扁平 site.yml 双兼容）
-    const legacyKey = { postMeta: 'meta', postToc: 'toc', postCollectionNav: 'collectionNav', postEndOfArticle: 'endOfArticle', postComments: 'comments', postTocEnabled: 'toc.enabled', postCollectionNavEnabled: 'collectionNav.enabled' }[key];
-    let legacyVal: unknown
+    const legacyKey = { postMeta: 'meta', postToc: 'toc', postRails: 'rails', postCover: 'cover', postCollectionNav: 'collectionNav', postEndOfArticle: 'endOfArticle', postComments: 'comments', postTocEnabled: 'toc.enabled', postCollectionNavEnabled: 'collectionNav.enabled' }[key];
+    let legacyVal: unknown;
     if (legacyKey) {
-      // 支持点路径（toc.enabled）
-      legacyVal = legacy
+      legacyVal = legacy;
       for (const p of String(legacyKey).split('.')) {
-        if (legacyVal == null || typeof legacyVal !== 'object') { legacyVal = undefined; break }
-        legacyVal = (legacyVal as Record<string, any>)[p]
+        if (legacyVal == null || typeof legacyVal !== 'object') { legacyVal = undefined; break; }
+        legacyVal = (legacyVal as Record<string, any>)[p];
       }
     }
-    // 组优先（插件分组）：toc/endOfArticle ← readingExperience、comments ← comments 组
-    const groupVal = undefined;
-    const val = groupVal ?? src[key] ?? legacyVal;
+    let groupVal: unknown;
+    if (key === 'postToc') groupVal = reading.toc;
+    else if (key === 'postTocEnabled') groupVal = reading.toc?.enabled;
+    // Core post/TOC settings win over the legacy plugin group; older sites
+    // that still store TOC in reading-experience/config.yml keep working.
+    const val = key === 'postToc' || key === 'postTocEnabled'
+      ? (src[key] ?? legacyVal ?? groupVal)
+      : (groupVal ?? src[key] ?? legacyVal);
     if (val && typeof val === 'object' && !Array.isArray(val) && def && typeof def === 'object') {
       out[key] = { ...def, ...val };
     } else {
@@ -406,6 +417,7 @@ function scanPostsFromDisk(): PostMeta[] {
             filename: ref.filename,
             summary: String(attrs.summary || ''),
             image: attrs.image ? String(attrs.image) : undefined,
+            cover: attrs.cover ? String(attrs.cover) : undefined,
             tags,
             featured,
             status: String(attrs.status || 'published'),
@@ -610,6 +622,7 @@ function translationOverrides(data: Record<string, unknown>): Partial<PostMeta> 
     if (data.summary) overrides.summary = String(data.summary);
     if (Array.isArray(data.tags)) overrides.tags = data.tags.map(String);
     if (data.image) overrides.image = String(data.image);
+    if (data.cover) overrides.cover = String(data.cover);
     if (data.updatedAt) overrides.updatedAt = normalizeDate(data.updatedAt);
     if (data.featured !== undefined) overrides.featured = data.featured === true;
     return overrides;
@@ -832,7 +845,7 @@ export function getPage(id: string, locale?: string): LocalPage | null {
             // No post context: relative assets resolve inside the page directory.
             setRenderPostId('');
             setRelativeAssetBase(entry.assetBase);
-            setRenderPageRoute('/' + loc + '/p/' + id + '/');
+            setRenderPageRoute('/p/' + id + '/');
             setRenderProfiles(getProfiles());
             compiledHtml = renderChronicleMarkdown(body, loc);
             setRenderPageRoute('');
@@ -858,7 +871,7 @@ export function getPage(id: string, locale?: string): LocalPage | null {
 // ── Settings ─────────────────────────────────────────────
 
 /** Get public-safe settings */
-const HOME_CARD_IDS = ['intro', 'recent', 'taxonomy', 'author', 'activity'] as const;
+const HOME_CARD_IDS = ['intro', 'recent', 'taxonomy', 'author', 'activity', 'carousel'] as const;
 
 /**
  * Normalize homepage `columns` from site.yml (3.2): max 3 columns, unknown card
@@ -900,31 +913,34 @@ interface HomeColumnCard {
   [key: string]: unknown;
 }
 
-function normalizeHomeColumns(value: unknown): Array<{ width?: number; maxWidth?: number; cards: HomeColumnCard[] }> | undefined {
+function normalizeHomeColumns(value: unknown): Array<{ width?: number; maxWidth?: number; fullWidth?: boolean; cards: HomeColumnCard[] }> | undefined {
   if (!Array.isArray(value)) return undefined;
-  const columns = value
-    .slice(0, 3)
-    .map((entry) => {
-      const source = (entry ?? {}) as { cards?: unknown; width?: unknown; maxWidth?: unknown };
-      // Cards are ordered child objects (`{ type: intro }`) so the same card
-      // may repeat.
-      const rawCards = source.cards;
-      const cards: HomeColumnCard[] = (Array.isArray(rawCards) ? rawCards : [])
-        .flatMap((card) => {
-          if (!card || typeof card !== 'object') return [];
-          const type = (card as Record<string, unknown>).type;
-          if (typeof type !== 'string' || !(HOME_CARD_IDS as readonly string[]).includes(type)) return [];
-          return [{ ...(card as Record<string, unknown>), type }];
-        });
-      const width = Number(source.width);
-      const maxWidth = Number(source.maxWidth);
-      return {
-        cards,
-        ...(Number.isFinite(width) && width > 0 ? { width } : {}),
-        ...(Number.isFinite(maxWidth) && maxWidth > 0 ? { maxWidth } : {}),
-      };
-    })
-    .filter((column) => column.cards.length > 0);
+  const mapped = value.map((entry) => {
+    const source = (entry ?? {}) as { cards?: unknown; width?: unknown; maxWidth?: unknown; fullWidth?: unknown };
+    // Cards are ordered child objects (`{ type: intro }`) so the same card
+    // may repeat.
+    const rawCards = source.cards;
+    const cards: HomeColumnCard[] = (Array.isArray(rawCards) ? rawCards : [])
+      .flatMap((card) => {
+        if (!card || typeof card !== 'object') return [];
+        const type = (card as Record<string, unknown>).type;
+        if (typeof type !== 'string' || !(HOME_CARD_IDS as readonly string[]).includes(type)) return [];
+        return [{ ...(card as Record<string, unknown>), type }];
+      });
+    const width = Number(source.width);
+    const maxWidth = Number(source.maxWidth);
+    return {
+      cards,
+      ...(source.fullWidth === true ? { fullWidth: true } : {}),
+      ...(Number.isFinite(width) && width > 0 ? { width } : {}),
+      ...(Number.isFinite(maxWidth) && maxWidth > 0 ? { maxWidth } : {}),
+    };
+  }).filter((column) => column.cards.length > 0);
+  // Full-width leading columns (normally one) are rendered before all regular
+  // columns; the regular-column cap remains three.
+  const leading = mapped.find((column) => column.fullWidth === true);
+  const regular = mapped.filter((column) => column.fullWidth !== true).slice(0, 3);
+  const columns = [...(leading ? [leading] : []), ...regular];
   return columns.length > 0 ? columns : undefined;
 }
 
@@ -942,8 +958,12 @@ export function getPublicSettings(): LocalSettings {
     const result: Record<string, any> = {
         siteName: raw.siteName || raw.sitename || raw.site_name,
         siteDescription: raw.siteDescription || '',
-        // 3.1.x 去 frontend 前缀（site 设置无 backend 对应物）；兼容旧键 frontendTheme 等
-        theme: raw.theme ?? raw.frontendTheme,
+        // 4.1.0: appearance.theme → colorScheme; 兼容 3.1.x frontend 前缀与旧 theme。
+        colorScheme: raw.colorScheme ?? raw.theme ?? raw.frontendTheme,
+        lockColorScheme: raw.lockColorScheme === true,
+        colorTint: raw.colorTint === 'theme' || raw.colorTint === 'custom' ? raw.colorTint : 'off',
+        colorTintColor: raw.colorTintColor,
+        colorTintStrength: normalizeColorTintStrength(raw.colorTintStrength),
         accent: raw.accent ?? raw.frontendAccent,
         background: readBackgroundUrl(),
         backgroundVideo: readBackgroundVideo(),
@@ -958,7 +978,6 @@ export function getPublicSettings(): LocalSettings {
           ?? parseBackgroundColor('baseColorDark') ?? parseBackgroundColor('backgroundColorDark') ?? '',
         font: raw.font ?? raw.frontendFont,
         fontSources: raw.fontSources || {},
-        locale: raw.locale ?? raw.frontendLocale,
         // ── 开关按插件分组读取（site.yml 每插件一段，组内开关键 = featureFlag 名）──
         // 单功能插件（friends/collections/slides）site.yml 只存 enabled——页面开关 = 总开关，
         // 顶层镜像键作为派生值回退到组内 enabled（兼容旧消费方）
@@ -987,9 +1006,15 @@ export function getPublicSettings(): LocalSettings {
             ...Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'boolean')),
         },
         homepageMode: raw.homepageMode,
+        coverDeck: typeof raw.coverDeck === 'string' && raw.coverDeck ? raw.coverDeck : 'auto',
+        carousel: raw.carousel && typeof raw.carousel === 'object' ? raw.carousel : {},
+        // Per-placement cover-deck carousel config. Legacy sites fall back to
+        // the plugin-level `carousel` section in DeckProvider.
+        coverCarousel: raw.coverCarousel && typeof raw.coverCarousel === 'object' && !Array.isArray(raw.coverCarousel)
+          ? raw.coverCarousel
+          : undefined,
         singleColumnHomepage: raw.singleColumnHomepage,
-        cardColumns: normalizeHomeColumns(raw.cardColumns) ?? deriveLegacyHomeColumns(raw),
-        cardFlowMaxWidth: Number.isFinite(Number(raw.cardFlowMaxWidth)) && Number(raw.cardFlowMaxWidth) > 0
+        cardColumns: normalizeHomeColumns(raw.cardColumns) ?? deriveLegacyHomeColumns(raw),        cardFlowMaxWidth: Number.isFinite(Number(raw.cardFlowMaxWidth)) && Number(raw.cardFlowMaxWidth) > 0
           ? Number(raw.cardFlowMaxWidth)
           : 1200,
         cardVisibility: raw.cardVisibility || {},

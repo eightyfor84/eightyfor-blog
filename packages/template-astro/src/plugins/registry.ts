@@ -15,6 +15,25 @@ export interface SlotGateCtx {
   dataSource?: DataSource;
 }
 
+/** 侧栏按页面实点收拢：附加该页内容上下文，供 sidebar.isAvailable 使用。 */
+export interface RailGateCtx extends SlotGateCtx {
+  post?: any;
+  postId?: string;
+  settings?: Record<string, any>;
+  toc?: any[];
+}
+
+function sidebarAvailable(meta: any, ctx?: RailGateCtx): boolean {
+  if (!meta || typeof meta.isAvailable !== 'function') return true;
+  return meta.isAvailable({
+    post: ctx?.post,
+    postId: ctx?.postId,
+    dataSource: ctx?.dataSource,
+    settings: ctx?.settings,
+    toc: ctx?.toc,
+  });
+}
+
 /** 评估单个槽位的 when 条件；无 when 恒通过 */
 /** 已注册插件声明提供的能力集合（禁用/删除 → 不注册 → 能力消失） */
 const providedCapabilities = new Set<string>();
@@ -197,6 +216,24 @@ export function getPluginSlot(slot: string, ctx?: SlotGateCtx, position: 'top' |
 }
 
 /**
+ * 取某槽位按插件 id 索引的组件。
+ * 适用于由配置显式选择某个贡献方的场景（首页封面来源、插件卡片类型）；
+ * 普通槽位继续用 getPluginSlots/getPluginSlot 自动枚举或取首个。
+ */
+export function getPluginSlotMap(slot: string, ctx?: SlotGateCtx): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [pluginId, plugin] of registry) {
+    for (const contribution of plugin.slots ?? []) {
+      if (contribution.slot === slot && passesWhen(contribution.when, ctx)) {
+        out[pluginId] = contribution.component;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * 文件变化解释：把 git 扫描到的 data/ 变化分发给各插件 changeInterpreter，
  * 汇总为 activity 条目（与原生 app/post/delete 并列，不单独成块）。
  * 插件禁用/删除 → 解释器不注册 → 其数据文件变化不再产生 activity 条目。
@@ -241,7 +278,7 @@ export function getPluginPostActions(ctx?: PluginPostContext): PluginPostAction[
   return out.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
-/** TOC provider from the first registered plugin that declares one. */
+/** Optional TOC provider from the first plugin that declares one; core provides the default. */
 export function getPluginTocProvider(): ((ctx: PluginTocContext) => any[]) | undefined {
   for (const plugin of registry.values()) {
     if (plugin.tocProvider) return plugin.tocProvider;
@@ -272,6 +309,25 @@ export function getPluginCritical(pageType: string, ctx?: SlotGateCtx): string {
     if (css && passesWhen(plugin.criticalWhen, ctx)) out += css + '\n';
   }
   return out;
+}
+
+/** Collect optional head resource hints from enabled plugins for one page. */
+export async function getPluginHeadPreloads(
+  pageType: string,
+  ctx: { settings?: Record<string, any>; locale?: string } = {},
+): Promise<import('./types').PluginHeadPreload[]> {
+  const out: import('./types').PluginHeadPreload[] = []
+  for (const plugin of registry.values()) {
+    if (!plugin.headPreloads) continue
+    if (!passesWhen(plugin.criticalWhen, { featureFlags: ctx.settings?.featureFlags as Record<string, boolean> | undefined })) continue
+    try {
+      const hints = await plugin.headPreloads({ page: pageType, ...ctx })
+      if (Array.isArray(hints)) out.push(...hints)
+    } catch {
+      // A hint is an optimization; a broken hint must never fail a page build.
+    }
+  }
+  return out
 }
 
 /** 文章类型索引：type → 贡献（构建期收集——插件禁用/删除 → 不在索引 → 类型无匹配） */
@@ -321,4 +377,55 @@ export function getPostTypeBadges(): Record<string, { label: string; icon?: stri
  *  无注册/未声明 → false = 参与导航） */
 export function isPostTypeQueueIgnored(type: string): boolean {
   return postTypeIndex.get(type)?.queueIgnored === true;
+}
+
+/** 全局布局管理器用：按侧汇总插件的栏位声明（宽度取最大，折叠/悬浮取并集）。 */
+export interface SidebarDeclaration {
+  side: 'left' | 'right';
+  width: number;
+  collapsible: boolean;
+  /** 视口窄于该值时折叠（取各贡献者的最大值）。 */
+  collapseBelow: number;
+}
+
+export function getSidebarDeclarations(ctx?: RailGateCtx): SidebarDeclaration[] {
+  const acc = new Map<'left' | 'right', SidebarDeclaration>();
+  for (const plugin of registry.values()) {
+    for (const s of plugin.slots ?? []) {
+      const meta = (s as any).sidebar;
+      if (!meta || (meta.side !== 'left' && meta.side !== 'right')) continue;
+      if (!passesWhen(s.when, ctx)) continue;
+      if (!sidebarAvailable(meta, ctx)) continue;
+      const cur = acc.get(meta.side);
+      if (!cur) {
+        acc.set(meta.side, {
+          side: meta.side,
+          width: Number(meta.width) || 0,
+          collapsible: meta.collapsible === true,
+          collapseBelow: Number(meta.collapseBelow) || 0,
+        });
+      } else {
+        cur.width = Math.max(cur.width, Number(meta.width) || 0);
+        cur.collapsible = cur.collapsible && meta.collapsible !== false;
+        cur.collapseBelow = Math.max(cur.collapseBelow, Number(meta.collapseBelow) || 0);
+      }
+    }
+  }
+  return [...acc.values()];
+}
+
+/** 侧栏槽位列表（全局布局管理器/页面渲染用）：按 order 排序，供栏容器逐个渲染。 */
+export function getRailSlots(side: 'left' | 'right', ctx?: RailGateCtx): { component: any; order: number; slot: string; mobile?: { show?: boolean; style?: 'card' | 'plain' } }[] {
+  const out: { component: any; order: number; slot: string; index: number; mobile?: { show?: boolean; style?: 'card' | 'plain' } }[] = [];
+  for (const plugin of registry.values()) {
+    for (const s of plugin.slots ?? []) {
+      const meta = (s as any).sidebar;
+      if (!meta || meta.side !== side) continue;
+      if (!passesWhen(s.when, ctx)) continue;
+      if (!sidebarAvailable(meta, ctx)) continue;
+      out.push({ component: s.component, order: s.order ?? 50, slot: s.slot, index: out.length, mobile: meta.mobile });
+    }
+  }
+  out.sort((a, b) => a.order - b.order || a.index - b.index);
+  return out.map(({ component, order, slot, mobile }) => ({ component, order, slot, mobile }));
 }

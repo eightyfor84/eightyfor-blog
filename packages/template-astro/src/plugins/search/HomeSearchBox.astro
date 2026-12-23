@@ -3,7 +3,7 @@
 // 主板首页卡槽（home-search-box）只渲染本组件；提交行为（跳转搜索页）
 // 归插件所有——插件禁用/删除时构建期不注册，主板零 searchbox 代码。
 import SearchBox from './SearchBox.astro';
-import { buildLocalizedPath } from '../../utils/routeLocale';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 
 interface Props {
   locale?: string;

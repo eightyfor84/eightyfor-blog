@@ -1,6 +1,6 @@
 {
   "name": "chronicle",
-  "version": "4.0.4",
+  "version": "4.1.0",
   "description": "Local-first, git-backed Astro blog template with a built-in CMS — Markdown + YAML, no database, no runtime.",
   "keywords": [
     "astro",
@@ -33,6 +33,7 @@
   ],
   "dependencies": {
     "@marp-team/marp-core": "^4.3.1",
+    "tar": "8.1.12",
     "yaml": "^2.9.0"
   },
   "scripts": {
@@ -61,6 +62,7 @@
     "demo:fetch": "node scripts/fetch-demo.mjs",
     "demo:commit": "node scripts/demo-commit.mjs",
     "dev:demo": "node scripts/demo-dev.mjs",
+    "gallery": "node scripts/gallery-dev.mjs",
     "build:demo": "node scripts/build-demo.mjs",
     "preview:demo": "node scripts/serve-dist.mjs --dir dist-demo",
     "verify:isolation": "node scripts/verify-plugin-isolation.mjs",
@@ -75,6 +77,9 @@
     "preview": "node scripts/serve-dist.mjs",
     "stop": "bash scripts/stop.sh",
     "check:astro": "npm run check --workspace=@chronicle/template-astro",
-    "check:critical": "node scripts/check-critical.mjs"
+    "check:critical": "node scripts/check-critical.mjs",
+    "test:unit": "node --test \"packages/gen/test/*.test.mjs\" \"packages/create-chronicle-blog/test/*.test.mjs\"",
+    "test:performance": "node scripts/test-performance.mjs",
+    "test:all": "node scripts/test-all.mjs"
   }
 }

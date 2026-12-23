@@ -6,7 +6,7 @@
 // 能力边界：接口方法均为必选（消费者无空值负担）；第三方适配器对不支持的能力
 // 返回空集/空对象即可——消费者按 featureFlags 门控渲染（如评论关闭时不渲染 CommentSection）。
 import type { TagMeta } from '@chronicle/shared/src/tags';
-import type { FooterLinkConfig } from '../utils/siteFooter';
+import type { FooterLinkConfig } from '../utils/site/siteFooter';
 
 export interface DataSource {
   // ── 标准内容能力（主题所需最小集）──
@@ -53,6 +53,8 @@ export interface PostMeta {
     summary: string;
     /** Social-preview image (frontmatter `image`): absolute URL or /root path. */
     image?: string;
+    /** Editorial cover image (frontmatter `cover`): absolute URL, /root path, asset://, or post-relative. */
+    cover?: string;
     tags: string[];
     status: string;
     font?: string;
@@ -144,7 +146,9 @@ export interface CommentConfig {
 export interface PostPageConfig {
   postMeta?: { metaUpdated?: boolean; metaStats?: boolean; metaAiBadge?: boolean; showTags?: boolean };
   postTocEnabled?: boolean;
-  postToc?: { inlineToc?: boolean; tocFloat?: boolean; tocFloatAlwaysExpanded?: boolean; mobileTocControl?: boolean };
+  postToc?: { inlineToc?: boolean; tocFloat?: boolean; mobileTocControl?: boolean };
+  postRails?: { leftAlwaysFloat?: boolean; rightAlwaysFloat?: boolean };
+  postCover?: { list?: boolean; detail?: boolean; collapsed?: boolean };
   postCollectionNavEnabled?: boolean;
   postCollectionNav?: { alwaysCollapsed?: boolean };
   postEndOfArticle?: { relatedPosts?: boolean; prevNext?: boolean; prevNextMode?: 'both' | 'next-only'; prevNextScope?: 'global' | 'collection'; prevNextOrder?: 'asc' | 'desc'; authorCard?: boolean; share?: boolean; shareChannels?: string[] };
@@ -154,7 +158,11 @@ export interface PostPageConfig {
 export interface LocalSettings {
     siteName?: string;
     siteDescription?: string;
-    theme?: string;
+    colorScheme?: string;
+    lockColorScheme?: boolean;
+    colorTint?: 'off' | 'theme' | 'custom';
+    colorTintColor?: string;
+    colorTintStrength?: number;
     accent?: string;
     background?: unknown;
     backgroundVideo?: string;
@@ -171,12 +179,15 @@ export interface LocalSettings {
     backgroundColorDark?: string;
     font?: string;
     fontSources?: Record<string, { family?: string; url?: string }>;
-    locale?: string;
     featureFlags?: Record<string, boolean>;
     friendsCards?: unknown;
     globalStyle?: unknown;
   friendsGlobalStyle?: unknown;
     homepageMode?: string;
+    /** Active homepage cover source: auto | theme | custom-html | plugin:<id>. */
+    coverDeck?: string;
+    /** Merged built-in carousel plugin config and slides. */
+    carousel?: Record<string, any>;
     /** @deprecated 3.1.0 — legacy homepage switch; use `cardColumns`. Removal planned for 4.0. */
     singleColumnHomepage?: boolean;
     /** @deprecated 3.1.0 — legacy card visibility; use `cardColumns`. Removal planned for 4.0. */
@@ -188,6 +199,7 @@ export interface LocalSettings {
      */
     cardColumns?: Array<{
       width?: number;
+      fullWidth?: boolean;
       maxWidth?: number;
       cards: Array<{ type: string; [key: string]: unknown }>;
     }>;

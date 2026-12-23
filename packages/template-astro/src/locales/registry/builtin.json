@@ -1,0 +1,14 @@
+﻿[
+  {
+    "code": "zh-CN",
+    "segment": "zh",
+    "label": "中文（简体）",
+    "builtin": true
+  },
+  {
+    "code": "en",
+    "segment": "en",
+    "label": "English",
+    "builtin": true
+  }
+]

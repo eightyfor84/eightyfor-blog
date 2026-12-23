@@ -1,7 +1,7 @@
 ---
 import stylesUrl from './styles/collection-nav.css?url';
 import { dataSource } from '../../data';
-import { getTranslation, getLocale } from '../../utils/i18n';
+import { getTranslation, getLocale } from '../../utils/site/i18n';
 // Collection navigation panel — dual-mode: desktop sidebar + mobile inline.
 // variant="sidebar" (default): fixed sidebar with collapse. variant="inline": plain panel for CornerButton.
 interface Props {
@@ -197,46 +197,10 @@ const rootId = isSidebar ? "collection-nav-root" : "collection-nav-inline";
         )
           document.body.appendChild(r);
         if (r.dataset.cnVariant === "sidebar") {
-          // 可折叠态（rail）由 @media (max-width:1199px) 定义；"始终折叠"开关
-          // 把 ≥1200px 也切进这个模式：默认收起成 rail、hover 探头、离开收回。
-          // 正文容器左间距只由可折叠态决定（CSS），hover 探头不动容器。
-          const alwaysCollapsed = r.dataset.alwaysCollapsed === "true";
-          function expand() {
-            r.classList.remove("collapsed");
-            r.classList.add("expanded");
-          }
-          function collapse() {
-            r.classList.add("collapsed");
-            r.classList.remove("expanded");
-          }
-          function P() {
-            const w = window.innerWidth;
-            // 非可折叠态（≥1200px 且未开始终折叠）常展开；其余为可折叠态默认收起
-            if (w >= 1200 && !alwaysCollapsed) expand();
-            else collapse();
-          }
-          let ct2: number | undefined;
-          r.addEventListener("pointerenter", () => {
-            if (ct2) { clearTimeout(ct2); ct2 = undefined; }
-            expand();
-          });
-          r.addEventListener("pointerleave", () => {
-            if (window.innerWidth < 1200 || alwaysCollapsed)
-              ct2 = window.setTimeout(() => {
-                collapse();
-              }, 700);
-          });
-          window.addEventListener("resize", P);
-          P();
-          document.addEventListener(
-            "astro:before-swap",
-            () => {
-              window.removeEventListener("resize", P);
-              if (ct2) clearTimeout(ct2);
-              if (r.parentElement) r.parentElement.removeChild(r);
-            },
-            { once: true },
-          );
+          // 侧栏容器接管了展开/折叠：面板恒为展开，不再响应 pointerenter /
+          // pointerleave / resize，也不自带折叠动画。
+          r.classList.remove("collapsed");
+          r.classList.add("expanded");
         }
         r.addEventListener("click", (e) => {
           const t = e.target as HTMLElement;
@@ -251,13 +215,10 @@ const rootId = isSidebar ? "collection-nav-root" : "collection-nav-inline";
           }
           const pc = t.closest(".ct-card.post") as HTMLElement | null;
           if (pc && pc.dataset.pid) {
-            const base = (document.documentElement.dataset.base || "/").replace(/\/+$/, "");
-            const bare = window.location.pathname.startsWith(base + "/")
-              ? window.location.pathname.slice(base.length)
-              : window.location.pathname;
-            const p = bare.startsWith("/en") ? "/en" : "/zh";
+            const base = (document.documentElement.dataset.siteBase || "/").replace(/\/+$/, "");
+            const localeSegment = document.documentElement.dataset.localeSegment || "";
             window.location.href =
-              base + p + "/post/" + encodeURIComponent(pc.dataset.pid);
+              base + (localeSegment ? "/" + localeSegment : "") + "/post/" + encodeURIComponent(pc.dataset.pid);
           }
         });
         r.addEventListener("keydown", (e) => {

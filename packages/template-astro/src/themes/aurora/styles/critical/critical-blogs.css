@@ -480,7 +480,7 @@ html.blogs-query-loading .blog-container #featured-section {
   padding: 16px;
   border-radius: 12px;
   cursor: pointer;
-  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
 
 .blog-container .compact-card {
@@ -603,13 +603,30 @@ html.blogs-query-loading .blog-container #featured-section {
   margin-left: 0;
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .blog-container .post-tags {
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-right: 16px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+.blog-container .post-tags::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.blog-container .post-tags .tag {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .blog-container .tag {
@@ -757,3 +774,51 @@ html.blogs-query-loading .blog-container #featured-section {
   }
 }
 
+
+/* First-paint blog-card cover thumbnail geometry (mirror of components/blog-post-card.css). */
+/* ── Component styles: BlogPostCard ── */
+  .type-badge { transform:translateY(3px); justify-content: center; opacity:.5; display: inline-flex; margin: 0 8px 0 0; flex-shrink: 0; }
+  .type-badge svg { width: 18px; height: 18px; }
+  /* The archive cards show only the day; the blogs title-sort view shows the full date. */
+  .post-card-full-date { display: none; }
+
+  /* Compact-card cover: a lightweight thumbnail anchored to the right edge,
+     fading inward toward the reading content. It is decorative, sits behind
+     the copy, and never changes the text flow. Featured cards never show one. */
+  .blog-container .post-card.has-cover {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .blog-container .post-card.has-cover .post-card-cover {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    opacity: 0.5;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to left, #000 0%, #000 38%, rgba(0, 0, 0, 0.72) 65%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 0%, #000 38%, rgba(0, 0, 0, 0.72) 65%, transparent 100%);
+  }
+  .blog-container .post-card.has-cover .post-card-cover__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+    object-position: center;
+  }
+  .blog-container .post-card.has-cover .compact-card-layout {
+    position: relative;
+    z-index: 1;
+  }
+  .blog-container .compact-card.has-cover .post-card-cover { width: clamp(120px, 32%, 270px); }
+  /* Mobile cards stay the same whether or not a cover exists: no cover and
+     no reserved space. */
+  @media (max-width: 768px) {
+    .blog-container .post-card.has-cover .post-card-cover { display: none; }
+  }

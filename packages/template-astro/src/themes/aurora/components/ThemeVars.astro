@@ -18,7 +18,7 @@ const fontStack = font === 'serif'
   .frontend-body {
     margin: 0;
     padding: 0;
-    background-color: var(--frontend-body-bg-color, var(--app-bg-pri));
+    background-color: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength, 0%), var(--frontend-body-bg-color, var(--app-bg-pri)));
     color: var(--app-text-pri);
     font-family: var(--fontStack);
   }

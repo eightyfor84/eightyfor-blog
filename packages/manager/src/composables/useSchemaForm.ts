@@ -166,6 +166,27 @@ async function load(schemaIdOverride?: string) {
         // Auto-discover background from directory (site.yml doesn't store these)——仅 appearance 模块
         if (id === 'chronicle:appearance') {
           fileData = fileData ?? {}
+          // 4.1.0: appearance.theme → colorScheme; appearance.locale moved to
+          // the CMS-managed language block. Keep old sites editable and clean
+          // the legacy keys when the form is saved.
+          if (fileData.appearance && typeof fileData.appearance === 'object') {
+            const appearance = fileData.appearance as Record<string, any>
+            if (appearance.colorScheme === undefined && appearance.theme !== undefined) {
+              appearance.colorScheme = appearance.theme
+            }
+            delete appearance.theme
+            delete appearance.locale
+          }
+          // 4.1.0 language migration: mode is derived from the enabled list now.
+          // A legacy singleLang: true only built the first enabled pack, so
+          // collapse to it and remove the old boolean on the next save.
+          if (fileData.language && typeof fileData.language === 'object' && !Array.isArray(fileData.language)) {
+            const language = fileData.language as Record<string, any>
+            if (language.singleLang === true && Array.isArray(language.enabled) && language.enabled.length > 1) {
+              language.enabled = [language.enabled[0]]
+            }
+            delete language.singleLang
+          }
           if (!fileData.background) {
             fileData.background = await resolveBackgroundUrlAsync('frontend')
           }
@@ -245,8 +266,7 @@ async function load(schemaIdOverride?: string) {
           if (home && typeof home === 'object') {
             if (!Array.isArray(home.cardColumns) || home.cardColumns.length === 0) {
               home.cardColumns = deriveLegacyHomeColumns(home)
-            }
-            if (!(Number(home.cardFlowMaxWidth) > 0)) home.cardFlowMaxWidth = 1200
+            }            if (!(Number(home.cardFlowMaxWidth) > 0)) home.cardFlowMaxWidth = 1200
           }
         }
 

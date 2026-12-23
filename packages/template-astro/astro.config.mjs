@@ -1,9 +1,10 @@
 import { defineConfig, envField } from 'astro/config';
 import { readFileSync, existsSync, readdirSync, copyFileSync, mkdirSync, statSync, writeFileSync, rmSync, createReadStream } from 'fs';
 import { createHash } from 'crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
-import { dirname, join, extname, parse, relative } from 'path';
+import { dirname, join, extname, parse, relative, resolve } from 'path';
 
 import icon from 'astro-icon';
 import { checkContentModel, formatContentModelIssue } from '../shared/src/contentModel.ts';
@@ -12,7 +13,10 @@ import { withBuildProfile, flushProfile } from '../gen/src/builder/profile.mjs';
 import { normalizePostIndex } from '../shared/src/postIndex.ts';
 import { assignCollectionSlugs } from '../shared/src/collections.ts';
 import { readFriendStoryTerms } from './src/plugins/friends/data.ts';
-import { loadMergedSiteConfig } from './src/utils/pluginConfigs.ts';
+import { loadMergedSiteConfig } from './src/utils/site/pluginConfigs.ts';
+import { resolveLanguageSettings } from './src/utils/site/languageSettings.ts';
+import { siteConfig as routeSiteConfig } from './src/site.config.ts';
+import { pruneColorModeCss } from './src/utils/css/pruneColorMode.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -22,8 +26,29 @@ const rootPkg = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.jso
 const VERSION = rootPkg.version || pkg.version;
 // Deploy base path: '/' for a domain root, '/repo/' for a GitHub Pages project
 // site. CI passes BASE_PATH; absolute links rendered by the template go through
-// src/utils/basePath.ts so they follow this value.
-const BASE_PATH = ('/' + (process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '') + '/').replace(/^\/\/$/, '/');
+// src/utils/routing/basePath.ts so they follow this value.
+//
+// Language routing is a source-level route layer. Multi-language builds inject
+// locale-prefixed routes and run once; the legacy per-locale path (and a
+// single-locale base override) still passes CHRONICLE_LOCALE_SEGMENT and uses
+// `<deploy-base>/<locale>/` as the Astro base.
+const deployBase = ('/' + (process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '') + '/').replace(/^\/\/$/, '/');
+const localeSegment = String(process.env.CHRONICLE_LOCALE_SEGMENT || '').replace(/^\/+|\/+$/g, '');
+const BASE_PATH = (() => {
+  const core = `${deployBase}${localeSegment}`.replace(/^\/+|\/+$/g, '');
+  return core ? `/${core}/` : '/';
+})();
+// Each language build writes to its own final output directory. The builder
+// passes this explicitly; bare Astro builds keep the conventional dist/ dir.
+const BUILD_OUT_DIR = process.env.CHRONICLE_OUT_DIR
+  ? resolve(process.env.CHRONICLE_OUT_DIR)
+  : join(__dirname, 'dist');
+const ROUTE_LAYER_AVAILABLE = existsSync(join(__dirname, 'src', 'routes', 'build-plan.ts'));
+const REQUESTED_LANGUAGE_MODE = process.env.CHRONICLE_LANGUAGE_MODE;
+const IS_ASTRO_BUILD = process.argv.includes('build');
+// gen's multi-language build used to spawn one Astro build per locale. With
+// this flag it builds once and injects the locale-prefixed page routes below.
+const MULTI_SINGLE_BUILD = process.env.CHRONICLE_MULTI_SINGLE_BUILD === '1';
 
 // ── Image formats to compress ─────────────────────────────
 const IMG_RE = /\.(jpg|jpeg|png|gif)$/i;
@@ -59,6 +84,15 @@ function loadSharp() {
 }
 
 const DATA_DIR = process.env.CHRONICLE_DATA_DIR || join(__dirname, '..', '..', 'data');
+// `npm run gallery` sets this internally. The gallery uses the active data
+// directory for real settings; the flag only opts this dev session into the
+// development-only gallery routes.
+const GALLERY_DEV = process.env.CHRONICLE_GALLERY === '1';
+
+// Dev-only request locale carrier. Middleware reads this same global key; a
+// plain header/query marker is lost when Vite rewrites the request URL.
+const DEV_LOCALE_ALS = new AsyncLocalStorage();
+globalThis.__chronicleDevLocaleALS = DEV_LOCALE_ALS;
 
 // ── Full-text search index (build-time only) ───────────
 // data/ 是唯一数据源；full_index.json 只在构建时写入 dist，不进 data/。
@@ -71,6 +105,31 @@ function readSiteConfig() {
 
 // Module-level site config (used by feature flags).
 const siteConfig = readSiteConfig();
+// Static color lock: when the CMS fixes a light/dark scheme, the opposite
+// color CSS is unreachable. Prune generated CSS and inline critical styles.
+const appearanceSettings = siteConfig?.appearance && typeof siteConfig.appearance === 'object'
+  ? siteConfig.appearance
+  : {};
+const configuredColorScheme = String(
+  appearanceSettings.colorScheme ?? appearanceSettings.theme ?? siteConfig?.colorScheme ?? 'follow',
+).toLowerCase();
+const lockColorScheme = appearanceSettings.lockColorScheme === true || siteConfig?.lockColorScheme === true;
+const cssColorPruneMode = lockColorScheme && (configuredColorScheme === 'light' || configuredColorScheme === 'dark')
+  ? configuredColorScheme
+  : null;
+
+// Language mode and active packs come from the CMS-managed `language` block in
+// data/site.yml. The generator passes the requested mode explicitly for each
+// locale; dev and bare Astro runs read the same data directly.
+const languageSettings = resolveLanguageSettings(siteConfig?.language);
+const EFFECTIVE_LANGUAGE_MODE = ROUTE_LAYER_AVAILABLE
+  ? (REQUESTED_LANGUAGE_MODE === 'single' || REQUESTED_LANGUAGE_MODE === 'multi'
+      ? REQUESTED_LANGUAGE_MODE
+      : (IS_ASTRO_BUILD ? 'single' : languageSettings.mode))
+  : 'single';
+const activeLanguagePacks = EFFECTIVE_LANGUAGE_MODE === 'single'
+  ? [languageSettings.defaultPack]
+  : languageSettings.enabledPacks;
 
 // ── Derived post index ────────────────────────────────────
 // data/posts/index.json is a derived artifact consumed by the client (search)
@@ -242,6 +301,7 @@ function markdownToPlainText(md) {
 // once per Rollup environment, and the early ones run before that copy, so the
 // sync is triggered explicitly from `astro:build:done` (chronicle-asset-sync).
 let assetPipeline = null;
+let buildFullIndexRef = null;
 
 // ── Shared HTML store for the post-processing hooks ──────────────────
 // Several integrations each walk dist and read/rewrite every page. Reading
@@ -274,9 +334,180 @@ function flushHtml() {
   }
 }
 
+// Dev-only language routes. One Astro dev server keeps the root route tree;
+// this middleware maps /<locale>/* onto it and passes the request locale to
+// Astro middleware through an AsyncLocalStorage value.
+function chronicleDevPostsIndexMiddleware(req, res, next) {
+  let pathname = '';
+  try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch { return next(); }
+  if (BASE_PATH !== '/' && pathname.startsWith(BASE_PATH)) {
+    pathname = `/${pathname.slice(BASE_PATH.length)}`;
+  }
+  if (EFFECTIVE_LANGUAGE_MODE === 'multi') {
+    const localeSegment = pathname.split('/').filter(Boolean)[0];
+    if (activeLanguagePacks.some((locale) => locale.segment === localeSegment)) {
+      pathname = `/${pathname.slice(localeSegment.length + 1)}`;
+    }
+  }
+  const fullMatch = /^\/posts\/full_index(?:\.([\w-]+))?\.json$/.exec(pathname);
+  if (pathname !== '/posts/index.json' && !fullMatch) return next();
+  try {
+    const indexSrc = join(DATA_DIR, 'posts', 'index.json');
+    if (!existsSync(indexSrc)) { res.statusCode = 404; res.end('Not found'); return; }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    if (pathname === '/posts/index.json') {
+      res.end(readFileSync(indexSrc, 'utf-8'));
+      return;
+    }
+    const rawIndex = JSON.parse(readFileSync(indexSrc, 'utf-8'));
+    const entries = normalizePostIndex(rawIndex);
+    if (typeof buildFullIndexRef !== 'function') {
+      res.end(JSON.stringify([]));
+      return;
+    }
+    res.end(JSON.stringify(buildFullIndexRef(entries, fullMatch?.[1] || 'en')));
+  } catch (e) {
+    res.statusCode = 500;
+    res.end('Failed to build search index');
+  }
+}
+
+function chronicleLanguageDevRoutes() {
+  return {
+    name: 'chronicle-language-dev-routes',
+    apply: 'serve',
+    configureServer(server) {
+      // Serve derived search indexes before Astro's root-level [module] route
+      // can claim /posts/index.json as a missing plugin page.
+      if (EFFECTIVE_LANGUAGE_MODE !== 'multi') {
+        server.middlewares.use(chronicleDevPostsIndexMiddleware);
+        return;
+      }
+      const basePrefix = BASE_PATH.replace(/\/+$/g, '');
+      server.middlewares.use((req, res, next) => {
+        if (!req.url) return next();
+        const url = new URL(req.url, 'http://chronicle.local');
+        let relative = url.pathname;
+        let hadBase = false;
+        if (basePrefix && (relative === basePrefix || relative.startsWith(`${basePrefix}/`))) {
+          relative = relative.slice(basePrefix.length) || '/';
+          hadBase = true;
+        }
+        const segments = relative.split('/').filter(Boolean);
+        const entry = activeLanguagePacks.find((locale) => locale.segment === segments[0]);
+        if (entry) {
+          const rest = relative.slice(entry.segment.length + 1) || '/';
+          const nextPath = (hadBase ? basePrefix : '') + rest;
+          req.url = nextPath + url.search;
+          return DEV_LOCALE_ALS.run(entry.code, () => next());
+        }
+        if (relative === '/') {
+          const defaultLocale = languageSettings.defaultPack;
+          res.writeHead(302, { Location: `${BASE_PATH}${defaultLocale.segment}/` });
+          res.end();
+          return;
+        }
+        const isInternal = relative.startsWith('/@')
+          || relative.startsWith('/__')
+          || relative.startsWith('/src/')
+          || relative.startsWith('/node_modules/')
+          || relative.startsWith('/_astro/');
+        const lastSegment = relative.split('/').pop() || '';
+        if (!isInternal && !lastSegment.includes('.')) {
+          const defaultLocale = languageSettings.defaultPack;
+          res.writeHead(302, { Location: `${BASE_PATH}${defaultLocale.segment}${relative}${url.search}` });
+          res.end();
+          return;
+        }
+        next();
+      });
+      server.middlewares.use(chronicleDevPostsIndexMiddleware);
+    },
+  };
+}
+
+/**
+ * The design gallery is a development-only entrypoint. It is injected only
+ * while `npm run gallery` is running `astro dev`; production builds never see
+ * the route or its source module.
+ */
+function chronicleGalleryDevRoute() {
+  return {
+    name: 'chronicle-gallery-dev-route',
+    hooks: {
+      'astro:config:setup': ({ command, injectRoute }) => {
+        if (command !== 'dev' || !GALLERY_DEV) return;
+        injectRoute({ pattern: '/__gallery', entrypoint: './src/dev/gallery.astro' });
+      },
+    },
+  };
+}
+
+/**
+ * In gallery mode the Astro "Local" URL and `/gallery` both land on the
+ * development gallery instead of the normal site home. Installed before the
+ * language dev middleware so multi-language data does not redirect `/` to its
+ * default locale first.
+ */
+function chronicleGalleryDevServer() {
+  return {
+    name: 'chronicle-gallery-dev-server',
+    apply: 'serve',
+    configureServer(server) {
+      if (!GALLERY_DEV) return;
+      const basePrefix = BASE_PATH.replace(/\/+$/, '');
+      const galleryAssetsDir = join(__dirname, 'src', 'dev', 'gallery-fixtures', 'assets');
+      const assetMime = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.svg': 'image/svg+xml',
+        '.txt': 'text/plain; charset=utf-8',
+        '.md': 'text/markdown; charset=utf-8',
+      };
+      server.middlewares.use((req, res, next) => {
+        if (!req.url) return next();
+        const url = new URL(req.url, 'http://chronicle.local');
+        let pathname = url.pathname;
+        if (basePrefix && (pathname === basePrefix || pathname.startsWith(`${basePrefix}/`))) {
+          pathname = pathname.slice(basePrefix.length) || '/';
+        }
+        // Fixture attachments for the Markdown showcase. `asset://meow.jpg`
+        // comes through the shared `/assets` namespace; relative showcase
+        // images use the explicit `/gallery-assets` base.
+        let assetName = pathname === '/assets/meow.jpg' ? 'meow.jpg' : '';
+        if (pathname.startsWith('/gallery-assets/')) {
+          try { assetName = decodeURIComponent(pathname.slice('/gallery-assets/'.length)); } catch { assetName = ''; }
+        }
+        if ((req.method === 'GET' || req.method === 'HEAD') && assetName && !assetName.includes('/') && !assetName.includes('\\') && !assetName.includes('..')) {
+          const assetFile = join(galleryAssetsDir, assetName);
+          if (existsSync(assetFile) && statSync(assetFile).isFile()) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', assetMime[extname(assetFile).toLowerCase()] || 'application/octet-stream');
+            res.setHeader('Cache-Control', 'no-store');
+            if (req.method === 'HEAD') res.end(); else res.end(readFileSync(assetFile));
+            return;
+          }
+        }
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        const normalized = pathname.replace(/\/+$/, '') || '/';
+        if (normalized === '/' || normalized === '/gallery') {
+          res.statusCode = 302;
+          res.setHeader('Location', `${basePrefix}/__gallery${url.search}`);
+          res.end();
+          return;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   site: SITE_URL,
   base: BASE_PATH,
+  outDir: BUILD_OUT_DIR,
   output: 'static',
   // ── Build-time deploy config (astro:env) ──────────────────
   // `site` / `base` above still read process.env: the env module is not
@@ -297,6 +528,7 @@ export default defineConfig({
   // idle (requestIdleCallback / 2s fallback), so the first paint is unaffected and
   // subsequent navigations still benefit from pre-warmed pages.
   integrations: withBuildProfile([
+    chronicleGalleryDevRoute(),
     chronicleContentModel(),
     chronicleDataIndex(),
     // ── 插件注册清单生成（构建期）：样式严格跟插件走 ──
@@ -318,6 +550,9 @@ export default defineConfig({
 
             const localeImports = [];
             const localeEntries = [];
+            // In single-language mode only the default pack enters the bundle;
+            // multi mode imports every enabled pack that the plugin provides.
+            const activeLocales = activeLanguagePacks;
             for (const entry of readdirSync(pluginsDir, { withFileTypes: true })) {
               if (!entry.isDirectory()) continue;
               const mf = join(pluginsDir, entry.name, 'manifest.ts');
@@ -330,13 +565,18 @@ export default defineConfig({
               lines.push(`import ${v} from './${entry.name}/manifest'; registerPlugin(${v});`);
 
               // Plugin translations live next to the plugin, not in src/locales.
-              // Only enabled plugins are imported, so a disabled plugin ships no copy.
-              const enLoc = join(pluginsDir, entry.name, 'locales', 'en.json');
-              const zhLoc = join(pluginsDir, entry.name, 'locales', 'zh-CN.json');
-              if (existsSync(enLoc) && existsSync(zhLoc)) {
-                localeImports.push(`import ${v}_en from './${entry.name}/locales/en.json';`);
-                localeImports.push(`import ${v}_zhCN from './${entry.name}/locales/zh-CN.json';`);
-                localeEntries.push(`  { en: ${v}_en, 'zh-CN': ${v}_zhCN },`);
+              // Only enabled plugins and active language packs are imported.
+              const localeProps = [];
+              for (const locale of activeLocales) {
+                const file = join(pluginsDir, entry.name, 'locales', `${locale.code}.json`);
+                if (!existsSync(file)) continue;
+                const suffix = locale.code.replace(/[^a-zA-Z0-9]/g, '_');
+                const identifier = `${v}_${suffix}`;
+                localeImports.push(`import ${identifier} from './${entry.name}/locales/${locale.code}.json';`);
+                localeProps.push(`${JSON.stringify(locale.code)}: ${identifier}`);
+              }
+              if (localeProps.length > 0) {
+                localeEntries.push(`  { ${localeProps.join(', ')} },`);
               }
             }
             lines.push('');
@@ -358,6 +598,54 @@ export default defineConfig({
       },
     },
     icon(),
+
+    // Single-pass localized routes (multi-language builds). The source tree
+    // stays language-neutral at the routes root; inject each page under every
+    // enabled locale segment and build everything once. Root routes remain for
+    // non-localized files; gen replaces localized root aliases with redirects.
+    (function chronicleLocalizedRoutes() {
+      return {
+        name: 'chronicle-localized-routes',
+        hooks: {
+          'astro:config:setup': ({ injectRoute }) => {
+            if (!MULTI_SINGLE_BUILD || EFFECTIVE_LANGUAGE_MODE !== 'multi') return;
+            const pagesDir = join(__dirname, 'src', 'pages');
+            const walk = (dir, prefix) => {
+              const pages = [];
+              for (const entry of readdirSync(dir, { withFileTypes: true })) {
+                if (entry.name.startsWith('_') || entry.name.startsWith('.')) continue;
+                const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+                const abs = join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  pages.push(...walk(abs, rel));
+                  continue;
+                }
+                if (!/\.(?:astro|ts)$/.test(entry.name)) continue;
+                const withoutExt = rel.replace(/\.(?:astro|ts)$/, '');
+                const segments = withoutExt.split('/');
+                if (segments[segments.length - 1] === 'index') segments.pop();
+                pages.push({ pattern: `/${segments.join('/')}`, entrypoint: `./src/pages/${rel}` });
+              }
+              return pages;
+            };
+            const nonLocalized = new Set(routeSiteConfig.nonLocalizedRoutes.map((route) => {
+              const value = `/${String(route).replace(/^\/+|\/+$/g, '')}`;
+              return value === '//' ? '/' : value;
+            }));
+            for (const route of walk(pagesDir, '')) {
+              if (nonLocalized.has(route.pattern)) continue;
+              for (const locale of languageSettings.enabledPacks) {
+                if (!locale.segment) continue;
+                injectRoute({
+                  pattern: route.pattern === '/' ? `/${locale.segment}/` : `/${locale.segment}${route.pattern}`,
+                  entrypoint: route.entrypoint,
+                });
+              }
+            }
+          },
+        },
+      };
+    })(),
 
     // ── Safe HTML trim: remove only framework-generated HTML comments ──
     // Author comments inside Markdown and Marp comments are intentionally
@@ -552,7 +840,7 @@ export default defineConfig({
             const makeBundle = (hrefs, prefix) => {
               const unique = [...new Set(hrefs)];
               if (!unique.length) return null;
-              const contents = unique.map(readAsset).join('\n');
+              const contents = pruneColorModeCss(unique.map(readAsset).join('\n'), cssColorPruneMode);
               const hash = createHash('sha1').update(contents).digest('hex').slice(0, 10);
               const key = `${prefix}.${hash}`;
               if (!bundleCache.has(key)) {
@@ -586,6 +874,7 @@ export default defineConfig({
                   const tag = match[0];
                   const href = tag.match(hrefRe)?.[1];
                   if (!href || !href.includes('/_astro/') || /media="print"/.test(tag)) continue;
+                  if (tag.includes('data-render-blocking')) continue;
                   baseHrefs.push(href);
                 }
                 for (const match of body.matchAll(linkRe)) {
@@ -593,6 +882,7 @@ export default defineConfig({
                   const tag = match[0];
                   const href = tag.match(hrefRe)?.[1];
                   if (!href || !href.includes('/_astro/') || /media="print"/.test(tag)) continue;
+                  if (tag.includes('data-render-blocking')) continue;
                   asyncHrefs.push(href);
                 }
                 const coreHrefs = baseHrefs.filter((href) => CORE_FILE_RE.test(href));
@@ -636,6 +926,51 @@ export default defineConfig({
     // rewrites them to use media="print" + onload, so the browser paints with
     // the inline skeleton CSS first, then applies the full bundle without
     // blocking. A <noscript> fallback preserves styling with JS disabled.
+    // ── Prune inline critical CSS for a locked color scheme ──
+    // Component/page bundles are pruned before hashing inside
+    // chronicle-bundle-page-css. Inline critical style blocks are materialized
+    // directly into HTML, so transform them before the minifier runs.
+    (function chroniclePruneColorModeInline() {
+      return {
+        name: 'chronicle-prune-color-mode-inline',
+        hooks: {
+          'astro:build:done': async ({ dir }) => {
+            if (!cssColorPruneMode) return;
+            const outDir = typeof dir === 'string' ? dir : fileURLToPath(dir);
+            let changed = 0;
+            const STYLE_RE = /<style([^>]*)>([\s\S]*?)<\/style>/g;
+            const walk = (current) => {
+              for (const entry of readdirSync(current, { withFileTypes: true })) {
+                const abs = join(current, entry.name);
+                if (entry.isDirectory()) {
+                  walk(abs);
+                  continue;
+                }
+                if (!entry.name.endsWith('.html')) continue;
+                let html = readHtml(abs);
+                let count = 0;
+                html = html.replace(STYLE_RE, (full, attrs, css) => {
+                  if (/\btype\s*=\s*["'][^"']+["']/i.test(attrs) && !/\btype\s*=\s*["']text\/css["']/i.test(attrs)) return full;
+                  const pruned = pruneColorModeCss(css, cssColorPruneMode);
+                  if (pruned === css) return full;
+                  count++;
+                  return `<style${attrs}>${pruned}</style>`;
+                });
+                if (count > 0) {
+                  writeHtml(abs, html);
+                  changed += count;
+                }
+              }
+            };
+            walk(outDir);
+            if (changed > 0) {
+              console.log(`[chronicle-prune-color-css] pruned ${changed} inline style block(s) for ${cssColorPruneMode} mode`);
+            }
+          },
+        },
+      };
+    })(),
+
     (function chronicleDeferAstroCSS() {
       // base/global consistency needs the same file and parse for every page.
       let baseCssCache = null;
@@ -1043,6 +1378,9 @@ export default defineConfig({
     },
     define: {
       __VERSION__: JSON.stringify(VERSION),
+      __CHRONICLE_LANGUAGE_MODE__: JSON.stringify(EFFECTIVE_LANGUAGE_MODE),
+      __CHRONICLE_DEFAULT_LOCALE__: JSON.stringify(languageSettings.defaultLocale),
+      __CHRONICLE_ACTIVE_LOCALES__: JSON.stringify(activeLanguagePacks),
     __BRAND_ICONS__: JSON.stringify(BRAND_ICONS),
       __YEAR__: new Date().getFullYear(),
       'process.env.DATA_SOURCE': JSON.stringify(process.env.DATA_SOURCE || 'local'),
@@ -1052,6 +1390,8 @@ export default defineConfig({
       exclude: ['astro-icon'],
     },
     plugins: withBuildProfile([
+      chronicleGalleryDevServer(),
+      chronicleLanguageDevRoutes(),
 
       // ── Dev-only data assets ──
       // Production copies data/assets → dist/assets in astro:build:done, but the
@@ -1146,14 +1486,13 @@ export default defineConfig({
               // stays the default. Opt in for iterative content-only builds:
               //   chronicle-gen build --keep-astro-cache
               const keepAstroCache = process.env.CHRONICLE_KEEP_ASTRO_CACHE === '1';
-              const dirs = keepAstroCache ? ['dist'] : ['dist', '.astro'];
-              for (const dir of dirs) {
-                const p = join(__dirname, dir);
+              const dirs = keepAstroCache ? [BUILD_OUT_DIR] : [BUILD_OUT_DIR, join(__dirname, '.astro')];
+              for (const p of dirs) {
                 if (existsSync(p)) rmSync(p, { recursive: true, force: true });
               }
               logger.info(keepAstroCache
-                ? 'fresh build: cleared dist (kept .astro content cache)'
-                : 'fresh build: cleared dist/.astro');
+                ? `fresh build: cleared ${BUILD_OUT_DIR} (kept .astro content cache)`
+                : `fresh build: cleared ${BUILD_OUT_DIR}/.astro`);
             },
           },
         };
@@ -1315,6 +1654,7 @@ export default defineConfig({
           }
           return fullIndex;
         }
+        buildFullIndexRef = buildFullIndex;
         const FULL_INDEX_FILES = [
           ['en', 'full_index.json'],
           ['zh-CN', 'full_index.zh-CN.json'],
@@ -1381,28 +1721,6 @@ export default defineConfig({
               }
             });
 
-            server.middlewares.use((req, res, next) => {
-              let pathname = '';
-              try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch { return next(); }
-              const fullMatch = /^\/posts\/full_index(?:\.([\w-]+))?\.json$/.exec(pathname);
-              if (pathname !== '/posts/index.json' && !fullMatch) return next();
-              try {
-                const indexSrc = join(DATA_DIR, 'posts', 'index.json');
-                if (!existsSync(indexSrc)) { res.statusCode = 404; res.end('Not found'); return; }
-                res.setHeader('Content-Type', 'application/json; charset=utf-8');
-                res.setHeader('Cache-Control', 'no-store');
-                if (pathname === '/posts/index.json') {
-                  res.end(readFileSync(indexSrc, 'utf-8'));
-                  return;
-                }
-                const rawIndex = JSON.parse(readFileSync(indexSrc, 'utf-8'));
-                const entries = normalizePostIndex(rawIndex);
-                res.end(JSON.stringify(buildFullIndex(entries, fullMatch?.[1] || 'en')));
-              } catch (e) {
-                res.statusCode = 500;
-                res.end('Failed to build search index');
-              }
-            });
           },
 
           // Called by Vite once per environment (no-op) and once from
@@ -1412,7 +1730,7 @@ export default defineConfig({
             if (!SYNC_EACH_ENV && assetSyncDone) return;
             assetSyncDone = true;
             const sharp = await loadSharp();
-            const distDir = join(__dirname, 'dist');
+            const distDir = BUILD_OUT_DIR;
             const cache = loadCache();
             let hits = 0, misses = 0;
 

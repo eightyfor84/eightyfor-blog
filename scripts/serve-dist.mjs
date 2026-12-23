@@ -81,7 +81,7 @@ function resolveFile(urlPath) {
 
 function send(res, status, filePath, body) {
   const type = filePath ? (MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream') : 'text/plain; charset=utf-8'
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' })
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Chronicle-Preview': 'chronicle' })
   res.end(body)
 }
 

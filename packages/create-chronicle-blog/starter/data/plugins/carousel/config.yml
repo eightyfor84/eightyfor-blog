@@ -1,0 +1,11 @@
+# Built-in carousel plugin-wide defaults. Slides belong to each homepage
+# instance (coverCarousel or a carousel card), not to this plugin.
+enabled: true
+source: slides
+autoplay: true
+interval: 5000
+loop: true
+pauseOnHover: true
+showArrows: true
+showDots: true
+imageFit: cover

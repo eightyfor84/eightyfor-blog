@@ -1,11 +1,11 @@
 ---
 import stylesUrl from './styles/collection.css?url';
-import Layout from '../../layouts/Layout.astro';
-import ChronicleImage from '../../components/ChronicleImage.astro';
-import { buildLocalizedPath } from '../../utils/routeLocale';
+import Layout from '../../components/layout/Layout.astro';
+import ChronicleImage from '../../components/content/ChronicleImage.astro';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 import collectionCritical from './styles/critical.css?raw';
-import { getTranslation, getLocale } from '../../utils/i18n';
-import { loadSiteSettings } from '../../utils/siteSettings';
+import { getTranslation, getLocale } from '../../utils/site/i18n';
+import { loadSiteSettings } from '../../utils/site/siteSettings';
 import { dataSource } from '../../data';
 import { assignCollectionSlugs } from '@chronicle/shared/src/collections';
 
@@ -86,6 +86,7 @@ const entries = collections.map(({ name, slug, collection }) => {
                   class:list={[
                     'post-card',
                     'mtl-surface',
+                    'mtl-surface--listing',
                     'interactive',
                     'interactive--hl',
                     'interactive--motion',

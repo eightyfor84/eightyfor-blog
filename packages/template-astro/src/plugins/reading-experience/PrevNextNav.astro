@@ -1,9 +1,9 @@
 ---
 import stylesUrl from './styles/prevnext-nav.css?url';
-import { withBase } from '../../utils/basePath';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 import { dataSource } from '../../data';
-import { getTranslation, type Locale } from '../../utils/i18n';
-import { hasCapability, isPostTypeQueueIgnored } from '../../plugins';
+import { getTranslation, type Locale } from '../../utils/site/i18n';
+import { hasCapability, isPostTypeQueueIgnored } from '..';
 import { primaryCollection } from '@chronicle/shared/src/postIndex';
 
 interface Props {
@@ -84,7 +84,7 @@ const renderNav = nextOnly ? true : (!!showPrev || !!showNext);
   <nav class:list={['prevnext-nav', nextOnly ? 'prevnext-nav--next-only' : '']}>
     {!nextOnly && (
       showPrev ? (
-        <a class="pn-card mtl-surface interactive interactive--hl pn-prev" href={`${withBase(`/${lang}`)}/post/${encodeURIComponent(showPrev.id)}`}>
+        <a class="pn-card mtl-surface mtl-surface--spotlight interactive interactive--hl pn-prev" href={buildLocalizedPath(lang, `/post/${encodeURIComponent(showPrev.id)}`)}>
           <span class="pn-label">{t('postPage.prevPost')}</span>
           <span class="pn-title">{showPrev.title}</span>
         </a>
@@ -96,7 +96,7 @@ const renderNav = nextOnly ? true : (!!showPrev || !!showNext);
       )
     )}
     {showNext ? (
-      <a class="pn-card mtl-surface interactive interactive--hl pn-next" href={`${withBase(`/${lang}`)}/post/${encodeURIComponent(showNext.id)}`}>
+      <a class="pn-card mtl-surface mtl-surface--spotlight interactive interactive--hl pn-next" href={buildLocalizedPath(lang, `/post/${encodeURIComponent(showNext.id)}`)}>
         <span class="pn-label">{t('postPage.nextPost')}</span>
         <span class="pn-title">{showNext.title}</span>
       </a>
@@ -108,5 +108,4 @@ const renderNav = nextOnly ? true : (!!showPrev || !!showNext);
     )}
   </nav>
 )}
-
 

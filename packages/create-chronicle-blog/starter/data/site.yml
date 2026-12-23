@@ -26,12 +26,17 @@ homepage:
   recentUpdates:
     aggregateDays: 7
     staleDays: 30
+language:
+  enabled:
+    - zh-CN
 appearance:
-  theme: follow
+  colorScheme: follow
+  lockColorScheme: false
   accent: '#10b981'
   font: sans
-  locale: follow
   defaultPerformanceMode: auto
+  colorTint: off
+  colorTintStrength: 20
 rss: true
 analytics:
   enabled: false
@@ -50,6 +55,9 @@ post:
     metaStats: true
     metaAiBadge: true
     showTags: true
+  rails:
+    leftAlwaysFloat: false
+    rightAlwaysFloat: false
 
 # ── 插件分组（每插件一段：开关 + 配置；开关键 = 该插件 featureFlag 名）──
 # 默认开启：search / comments / reading-experience / friends / collections / slides；ai-enhance 关闭
@@ -78,7 +86,6 @@ reading-experience:
     enabled: true
     inlineToc: true
     tocFloat: true
-    tocFloatAlwaysExpanded: false
     mobileTocControl: true
   endOfArticle:
     share: true

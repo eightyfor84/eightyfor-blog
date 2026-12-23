@@ -43,12 +43,12 @@
             <img :src="resolveUrl(sourceAvatar)" :alt="sourceName" />
           </div>
           <div class="card-modal__preview-text">
-            <strong v-if="titleKey">{{ sourceName || t('settings.friendCardUnnamed') }}</strong>
+        <strong v-if="titleKey">{{ sourceName || unnamedLabel }}</strong>
             <p v-if="subtitleKey">{{ sourceBio || '' }}</p>
           </div>
         </div>
 
-        <div v-if="!isCompactList" class="card-source">
+        <div v-if="!isCompactList && !noProfile" class="card-source">
           <div class="card-source__switch">            <button
               type="button"
               class="card-source__option"
@@ -121,11 +121,37 @@
             @update:model-value="(v: any) => { if (draftCard) draftCard[field.key] = v }"
           />
         </div>
+        <section v-if="translationConfig" class="card-i18n">
+          <div class="card-i18n__head">
+            <div>
+              <h4>{{ t('settings.slideTranslations') }}</h4>
+              <p>{{ t('settings.slideTranslationsHint') }}</p>
+            </div>
+            <div class="card-i18n__add">
+              <LanguageSelect v-model="translationToAdd" :options="translationLocaleOptions" variant="ghost" :placeholder="t('settings.slideChooseLanguage')" />
+              <button type="button" class="chr-fb-btn narrow" :disabled="!translationToAdd" :title="t('settings.slideAddTranslation')" @click="addTranslation"><span class="icon-svg" v-html="Icons.plus" /></button>
+            </div>
+          </div>
+          <p v-if="!translationLocales.length" class="card-i18n__empty">{{ t('settings.slideNoTranslations') }}</p>
+          <div v-for="locale in translationLocales" :key="locale" class="card-i18n__locale">
+            <div class="card-i18n__locale-head">
+              <strong>{{ localeLabel(locale) }}</strong>
+              <button type="button" class="chr-fb-btn narrow" :title="t('settings.slideRemoveTranslation')" @click="removeTranslation(locale)"><span class="icon-svg" v-html="Icons.trash" /></button>
+            </div>
+            <div class="card-i18n__fields">
+              <label v-for="field in translationFields" :key="field.key" class="card-i18n__field">
+                <span>{{ field.label }}</span>
+                <textarea v-if="field.multiline" v-model="draftCard[translationProperty][locale][field.key]" rows="3" :placeholder="field.placeholder"></textarea>
+                <input v-else v-model="draftCard[translationProperty][locale][field.key]" :placeholder="field.placeholder" />
+              </label>
+            </div>
+          </div>
+        </section>
       </div>
 
       <template #footer>
-        <button type="button" class="chr-fb-btn" @click="closeModal">Cancel</button>
-        <button type="button" class="chr-fb-btn primary" @click="saveDraft">Save</button>
+        <button type="button" class="chr-fb-btn" @click="closeModal">{{ t('settings.cancel') }}</button>
+        <button type="button" class="chr-fb-btn primary" @click="saveDraft">{{ t('settings.save') }}</button>
       </template>
     </ModalShell>
   </div>
@@ -137,8 +163,11 @@ import { useI18n } from 'vue-i18n'
 import CardListEditor from '../../ui/CardListEditor.vue'
 import SchemaField from '../SchemaField.vue'
 import ModalShell from '../../modals/ModalShell.vue'
+import LanguageSelect from '../../ui/LanguageSelect.vue'
 import { resolveLocale } from '../../../utils/resolveLocale'
 import { readYaml } from '../../../data/dataAccess'
+import { LANGUAGE_CATALOG, getLanguageLabel, normalizeLanguageCode } from '../../../data/languages'
+import { Icons } from '../../../utils/icons'
 
 const props = defineProps<{
   modelValue: any
@@ -168,6 +197,7 @@ const subtitleKey = computed(() => props.schema['x-card-subtitle-key'] || 'intro
 // Full CardListEditor functionality (drag/edit/remove/add) via the compact
 // layout; editing a string item = picking a value from the pool in the modal.
 const isCompactList = computed(() => cardItemSchema.value.type === 'string')
+const noProfile = computed(() => props.schema['x-card-no-profile'] === true)
 const compactItems = ref<string[]>([])
 const compactPool = computed<string[]>(() => {
   const pool = props.schema.items?.enum as string[] | undefined
@@ -250,6 +280,71 @@ const cardFields = computed(() => {
     .map(k => ({ key: k, schema: propsMap[k] }))
 })
 
+// Optional per-locale copy declared on the item schema. CardListField keeps
+// the storage shape generic; Carousel's slide schema opts in with x-translations.
+const translationConfig = computed(() => {
+  const config = props.schema['x-translations']
+  return config && Array.isArray(config.fields) && config.fields.length ? config : null
+})
+const translationProperty = computed(() => String(translationConfig.value?.property || 'i18n'))
+const translationFields = computed(() => (translationConfig.value?.fields || []).map((key: string) => {
+  const schema = cardPropSchemas.value[key] || {}
+  return {
+    key,
+    label: resolveLocale(schema.title, key),
+    multiline: schema['x-widget'] === 'textarea',
+    placeholder: String(draftCard.value?.[key] || resolveLocale(schema.title, key)),
+  }
+}))
+const translationToAdd = ref('')
+const translationLocales = computed(() => Object.keys(draftCard.value?.[translationProperty.value] || {})
+  .sort((a, b) => localeLabel(a).localeCompare(localeLabel(b))))
+const translationLocaleOptions = computed(() => LANGUAGE_CATALOG.filter(item => {
+  const map = draftCard.value?.[translationProperty.value]
+  return !map || !Object.prototype.hasOwnProperty.call(map, item.code)
+}))
+function localeLabel(locale: string): string {
+  return getLanguageLabel(locale)
+}
+function cloneTranslationMap(value: any): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out
+  for (const [locale, entry] of Object.entries(value)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const strings: Record<string, string> = {}
+    for (const [key, text] of Object.entries(entry)) if (typeof text === 'string') strings[key] = text
+    out[locale] = strings
+  }
+  return out
+}
+function cleanTranslationMap(value: any): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {}
+  for (const [locale, entry] of Object.entries(cloneTranslationMap(value))) {
+    const translated: Record<string, string> = {}
+    for (const field of translationFields.value) {
+      const text = String(entry[field.key] || '').trim()
+      if (text) translated[field.key] = text
+    }
+    if (Object.keys(translated).length) out[locale] = translated
+  }
+  return out
+}
+function addTranslation() {
+  if (!draftCard.value) return
+  const locale = normalizeLanguageCode(translationToAdd.value)
+  const property = translationProperty.value
+  if (!locale || draftCard.value[property]?.[locale]) return
+  draftCard.value[property] = { ...(draftCard.value[property] || {}), [locale]: {} }
+  translationToAdd.value = ''
+}
+function removeTranslation(locale: string) {
+  if (!draftCard.value) return
+  const property = translationProperty.value
+  const next = { ...(draftCard.value[property] || {}) }
+  delete next[locale]
+  draftCard.value[property] = next
+}
+
 // ── Internal state ──
 const cards = ref<Record<string, any>[]>([])
 const isModalOpen = ref(false)
@@ -257,8 +352,11 @@ const editingIndex = ref<number | null>(null)
 const draftCard = ref<Record<string, any> | null>(null)
 
 const modalTitle = ref(t('settings.friendCardAdd'))
-const sourceMode = ref<'profile' | 'custom'>('profile')
+const sourceMode = ref<'profile' | 'custom'>(noProfile.value ? 'custom' : 'profile')
 const modalError = ref('')
+const newModalTitle = computed(() => resolveLocale(props.schema['x-card-add-title'], t('settings.friendCardDialogTitleNew')))
+const editModalTitle = computed(() => resolveLocale(props.schema['x-card-edit-title'], t('settings.friendCardDialogTitleEdit')))
+const unnamedLabel = computed(() => resolveLocale(props.schema['x-card-unnamed-label'], t('settings.friendCardUnnamed')))
 
 const identityKeys = new Set(['profile', 'name', 'avatar', 'link'])
 const commonFields = computed(() => cardFields.value
@@ -289,9 +387,9 @@ const selectedProfile = computed(() => {
   return id ? profiles.value[id] || null : null
 })
 
-const sourceName = computed(() => selectedProfile.value?.name || draftCard.value?.name || '')
-const sourceAvatar = computed(() => selectedProfile.value?.avatar || draftCard.value?.avatar || '')
-const sourceBio = computed(() => selectedProfile.value?.bio || draftCard.value?.intro || '')
+const sourceName = computed(() => selectedProfile.value?.name || draftCard.value?.[titleKey.value] || draftCard.value?.name || '')
+const sourceAvatar = computed(() => selectedProfile.value?.avatar || draftCard.value?.[imageKey.value] || draftCard.value?.avatar || '')
+const sourceBio = computed(() => selectedProfile.value?.bio || draftCard.value?.[subtitleKey.value] || draftCard.value?.intro || '')
 
 function setSourceMode(mode: 'profile' | 'custom') {
   sourceMode.value = mode
@@ -347,6 +445,7 @@ watch(() => props.modelValue, (v) => {
     for (const key of Object.keys(cardPropSchemas.value)) {
       card[key] = item[key] ?? cardPropSchemas.value[key]?.default ?? ''
     }
+    if (translationConfig.value) card[translationProperty.value] = cloneTranslationMap(card[translationProperty.value])
     return card
   })
 }, { immediate: true, deep: true })
@@ -360,7 +459,12 @@ function emitUpdate() {
   const stripped = cards.value.map(c => {
     const out: Record<string, any> = { _localId: c._localId }
     for (const key of Object.keys(cardPropSchemas.value)) {
-      out[key] = c[key]
+      if (translationConfig.value && key === translationProperty.value) {
+        const translated = cleanTranslationMap(c[key])
+        if (Object.keys(translated).length) out[key] = translated
+      } else {
+        out[key] = c[key]
+      }
     }
     // Profile references own identity; do not persist empty legacy copies.
     if (out.profile) {
@@ -387,6 +491,7 @@ function makeCard(): Record<string, any> {
   for (const key of Object.keys(cardPropSchemas.value)) {
     card[key] = cardPropSchemas.value[key]?.default ?? ''
   }
+  if (translationConfig.value) card[translationProperty.value] = {}
   return card
 }
 
@@ -411,13 +516,14 @@ function onAdd(typeValue?: string) {
 
 function openCreate(typeValue?: string) {
   editingIndex.value = null
+  translationToAdd.value = ''
   draftCard.value = isCompactList.value ? { value: '' } : makeCard()
   if (typeValue && !isCompactList.value) draftCard.value[typeField.value] = typeValue
   if (!isCompactList.value) {
-    sourceMode.value = profileOptions.value.length ? 'profile' : 'custom'
+    sourceMode.value = noProfile.value ? 'custom' : (profileOptions.value.length ? 'profile' : 'custom')
     if (sourceMode.value === 'profile') draftCard.value.profile = ''
   }
-  modalTitle.value = t('settings.friendCardDialogTitleNew')
+    modalTitle.value = newModalTitle.value
   modalError.value = ''
   isModalOpen.value = true
 }
@@ -428,21 +534,24 @@ function openEdit(index: number) {
     if (target === undefined) return
     editingIndex.value = index
     draftCard.value = { value: target }
-    modalTitle.value = t('settings.friendCardDialogTitleEdit')
+    modalTitle.value = editModalTitle.value
     isModalOpen.value = true
     return
   }
   const target = cards.value[index]
   if (!target) return
   editingIndex.value = index
-  draftCard.value = { ...target }
-  sourceMode.value = target.profile ? 'profile' : 'custom'
-  modalTitle.value = t('settings.friendCardDialogTitleEdit')
+  translationToAdd.value = ''
+  draftCard.value = translationConfig.value
+    ? { ...target, [translationProperty.value]: cloneTranslationMap(target[translationProperty.value]) }
+    : { ...target }
+  sourceMode.value = noProfile.value ? 'custom' : (target.profile ? 'profile' : 'custom')
+  modalTitle.value = editModalTitle.value
   modalError.value = ''
   isModalOpen.value = true
 }
 
-function closeModal() { isModalOpen.value = false; draftCard.value = null; modalError.value = '' }
+function closeModal() { isModalOpen.value = false; draftCard.value = null; translationToAdd.value = ''; modalError.value = '' }
 
 function saveDraft() {
   if (!draftCard.value) return
@@ -470,7 +579,7 @@ function saveDraft() {
     draftCard.value.avatar = ''
     draftCard.value.link = ''
   } else {
-    if (!String(draftCard.value.name || '').trim()) {
+    if (!noProfile.value && !String(draftCard.value.name || '').trim()) {
       modalError.value = t('settings.friendCardNameRequired')
       return
     }
@@ -550,5 +659,19 @@ function moveCard(from: number, to: number) {
 .card-modal__actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .close-btn { background: none; border: none; color: var(--comp-text-sec); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
 .close-btn :deep(svg) { width: 24px; height: 24px; }
+.card-i18n { display: grid; gap: .6rem; padding-top: .85rem; border-top: 1px solid var(--border-color); }
+.card-i18n__head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.card-i18n__head h4 { margin: 0; font-size: .92rem; }
+.card-i18n__head p { margin: .25rem 0 0; max-width: 390px; color: var(--comp-text-sec); font-size: .78rem; }
+.card-i18n__add { display: flex; align-items: center; gap: .35rem; flex: 0 1 250px; }
+.card-i18n__add :deep(.language-select) { flex: 1; min-width: 0; }
+.card-i18n__empty { margin: 0; color: var(--comp-text-sec); font-size: .82rem; }
+.card-i18n__locale { display: grid; gap: .5rem; padding: .65rem; border: 1px solid var(--border-color); border-radius: 12px; background: color-mix(in srgb, var(--comp-bg-glass) 28%, transparent); }
+.card-i18n__locale-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.card-i18n__locale-head strong { font-size: .86rem; color: var(--comp-text-pri); }
+.card-i18n__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .65rem; }
+.card-i18n__field { display: grid; gap: .3rem; }
+.card-i18n__field > span { color: var(--comp-text-sec); font-size: .78rem; }
+.card-i18n__field input, .card-i18n__field textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 9px; background: var(--app-bg-pri); color: var(--comp-text-pri); padding: .42rem .55rem; font: inherit; font-size: .86rem; }
+.card-i18n__field textarea { resize: vertical; min-height: 2.8rem; }
 </style>
-

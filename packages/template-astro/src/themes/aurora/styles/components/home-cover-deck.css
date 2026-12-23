@@ -1,5 +1,6 @@
 /* ── 组件样式：HomeCoverDeck ──
    自 src/components/HomeCoverDeck.astro <style> 迁出（与 critical 同值+附加细化）。
+   仅 data/homepage-cover.html 片段豁免 critical/seed；本组件层与 critical-home 仍同步。
    包在 @layer chr-component：封面自带 <style>（data/homepage-cover.html 或
    default-cover.html，set:html 注入 body，未分层）永远赢组件默认——站点
    自定义封面样式（如 .hero 偏移）不再被组件默认（.home-cover-deck 前缀、

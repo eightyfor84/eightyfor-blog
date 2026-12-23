@@ -2,8 +2,8 @@
 
 declare namespace App {
   interface Locals {
-    locale: 'en' | 'zh-CN';
-    routeLocale?: 'en' | 'zh';
+    locale: string;
+    routeLocale?: string;
   }
 }
 

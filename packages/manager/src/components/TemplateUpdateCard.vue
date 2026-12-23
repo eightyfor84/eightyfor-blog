@@ -1,5 +1,17 @@
 <template>
-  <div class="settings-card template-update">
+  <div class="settings-card template-update" :class="{ 'is-home': home }">
+    <template v-if="home">
+      <p class="template-update__home-label">{{ $t('settings.templateUpdate.currentLabel') || 'Current version' }}</p>
+      <strong class="template-update__home-version">v{{ currentVersion }}</strong>
+      <RouterLink v-if="hasNewVersion" to="/settings/system-git" class="template-update__home-link">
+        {{ $t('settings.templateUpdate.available', { version: latestVersion }) }}
+        <span aria-hidden="true">→</span>
+      </RouterLink>
+      <span v-else-if="state === 'current'" class="template-update__home-status">{{ $t('settings.templateUpdate.upToDate') || 'You are up to date' }}</span>
+      <span v-else-if="state === 'error'" class="template-update__home-status is-error">{{ $t('settings.templateUpdate.error') || 'Could not fetch the latest version' }}</span>
+      <span v-else-if="state === 'checking'" class="template-update__home-status">{{ $t('settings.templateUpdate.checking') || 'Checking…' }}</span>
+    </template>
+    <template v-else>
     <h3>{{ $t('settings.templateUpdate.title') || 'App update' }}</h3>
     <p class="template-update__current">
       {{ $t('settings.templateUpdate.currentLabel') || 'Current version' }}
@@ -40,6 +52,7 @@
       <span v-else-if="state === 'error'">{{ $t('settings.templateUpdate.error') || 'Could not fetch the latest version' }}</span>
       <span v-else>{{ $t('settings.templateUpdate.checking') || 'Checking…' }}</span>
     </div>
+    </template>
   </div>
 </template>
 
@@ -51,10 +64,12 @@
  * demand. "Don't remind me" stores the dismissed version in localStorage, so
  * nothing is written into the repository; "Remind me again" clears it.
  */
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNotificationCenter } from '../composables/useNotificationCenter'
 import { APP_VERSION } from '../version'
+
+const { home = false } = withDefaults(defineProps<{ home?: boolean }>(), { home: false })
 
 const UPSTREAM_REPO = 'https://github.com/vanvanhasnophi/chronicle'
 const UPSTREAM_API = 'https://api.github.com/repos/vanvanhasnophi/chronicle'
@@ -75,6 +90,8 @@ const currentVersion = APP_VERSION
 const latestVersion = ref('')
 const releaseUrl = ref(`${UPSTREAM_REPO}/releases`)
 const state = ref<State>('idle')
+const hasNewVersion = computed(() =>
+  (state.value === 'available' || state.value === 'snoozed') && !!latestVersion.value)
 
 function parseVersion(value: string): number[] {
   return String(value || '')
@@ -316,9 +333,15 @@ async function runUpdate(mode: 'stable' | 'latest') {
 }
 onMounted(() => {
   if (!navigator.onLine) return
-  const lastChecked = Number(readStorage(CHECKED_KEY) || 0)
-  if (Date.now() - lastChecked < CHECK_INTERVAL_MS) return
-  check(false)
+  if (!home) {
+    const lastChecked = Number(readStorage(CHECKED_KEY) || 0)
+    if (Date.now() - lastChecked < CHECK_INTERVAL_MS) return
+  }
+  // Remote release checks are optional background work. Let the CMS shell,
+  // page and local data paint/load first; never start it during initial render.
+  const run = () => { if (navigator.onLine) void check(false) }
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 2500 })
+  else window.setTimeout(run, 350)
 })
 </script>
 
@@ -372,4 +395,22 @@ onMounted(() => {
 .template-update__status.is-available { color: var(--accent); }
 .template-update__status.is-error { color: var(--danger, #c0392b); }
 .template-update__status a { color: inherit; text-decoration: underline; }
+
+.template-update.is-home {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: .3rem;
+}
+.template-update__home-label { margin: 0; color: var(--comp-text-sec); font-size: .76rem; letter-spacing: .02em; }
+.template-update__home-version { color: var(--app-text-pri); font-size: clamp(2rem, 3vw, 2.6rem); font-weight: 700; line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.template-update__home-status { margin-top: .35rem; color: var(--comp-text-sec); font-size: .8rem; }
+.template-update__home-status.is-error { color: var(--danger, #c0392b); }
+.template-update__home-link { display: inline-flex; align-items: center; gap: .3rem; margin-top: .35rem; color: var(--accent); font-size: .82rem; font-weight: 600; text-decoration: none; }
+.template-update__home-link:hover { text-decoration: underline; }
 </style>

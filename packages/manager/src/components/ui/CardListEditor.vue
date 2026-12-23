@@ -1,12 +1,14 @@
 <template>
-  <section ref="rootEl" class="card-list-editor card" :class="{ 'card-list-editor--compact': props.compact }">
-    <div class="card-list-editor__toolbar">
+  <section ref="rootEl" class="card-list-editor card" :class="{ 'card-list-editor--compact': props.compact }"
+    :data-card-list-group="props.dragGroup || undefined"
+    :data-card-list-id="props.listId || undefined">
+    <div v-if="props.showToolbar" class="card-list-editor__toolbar">
       <div class="card-list-editor__text">
         <strong>{{ toolbarTitle }}</strong>
         <p>{{ toolbarHint }}</p>
       </div>
 
-      <div class="card-list-editor__add" ref="addWrapEl">
+      <div v-if="props.showAdd" class="card-list-editor__add" ref="addWrapEl">
         <!-- Ghost icon-only add button (plus) — no text, no border, non-primary. -->
         <button type="button" class="icon-btn add-ghost" :title="addButtonLabel" :aria-label="addButtonLabel"
           @click="onAddClick">
@@ -45,7 +47,7 @@
         :class="{ dragging: isDragging && dragKey === row.key }"
         :data-card-key="row.key"
       >
-        <button type="button" class="drag-handle" :title="dragButtonTitle"
+        <button v-if="props.dragHandle" type="button" class="drag-handle" :title="dragButtonTitle"
           :aria-label="dragButtonTitle" @pointerdown.stop.prevent="onPointerDown(row.index, row.key, $event)">
           <svg class="handle-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
             fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -81,10 +83,11 @@
               :title="editButtonTitle" :aria-label="editButtonTitle" v-html="Icons.edit">
 
             </button>
-            <button type="button" class="icon-btn delete-btn" @click="emit('remove', row.index)"
+            <button v-if="props.removable" type="button" class="icon-btn delete-btn" @click="emit('remove', row.index)"
               :title="removeButtonTitle" :aria-label="removeButtonTitle" v-html="Icons.trash">
 
             </button>
+            <slot name="actions" :card="row.card" :index="row.index" />
           </div>
         </div>
       </li>
@@ -135,9 +138,28 @@ const props = withDefaults(defineProps<{
   allowRepeatedTypes?: boolean
   /** Whether rows can be edited (edit button). Share-link lists have no edit. */
   editable?: boolean
+  /** Hide the title/empty toolbar for embedded/transfer layouts. */
+  showToolbar?: boolean
+  /** Hide the + add button. */
+  showAdd?: boolean
+  /** Show the built-in remove button. */
+  removable?: boolean
+  /** Enable drag sorting inside this list. */
+  sortable?: boolean
+  /** Show the drag handle (also used for cross-list transfers). */
+  dragHandle?: boolean
+  /** Shared group id for dragging cards between list editors. */
+  dragGroup?: string
+  /** Unique list id within the drag group. */
+  listId?: string
 }>(), {
   showImage: true,
   compact: false,
+  showToolbar: true,
+  showAdd: true,
+  removable: true,
+  sortable: true,
+  dragHandle: true,
   primaryRequired: false,
   secondaryOptional: true,
   title: undefined,
@@ -158,6 +180,7 @@ const emit = defineEmits<{
   (e: 'edit', index: number): void
   (e: 'remove', index: number): void
   (e: 'move', from: number, to: number): void
+  (e: 'transfer', payload: { fromIndex: number; toListId: string; toIndex: number }): void
 }>()
 
 const { t } = useI18n()
@@ -231,7 +254,7 @@ function resolveUrl(url: string): string {
 type RenderRow = { key: string; index: number; card: CardListItem }
 
 const renderRows = computed<RenderRow[]>(() => {
-  const sourceIndex = dragIndex.value
+  const sourceIndex = props.sortable ? dragIndex.value : null
   const insertIndex = overIndex.value
   if (!isDragging.value || sourceIndex === null || insertIndex === null) {
     return props.cards.map((card, index) => ({
@@ -286,6 +309,7 @@ function onPointerDown(index: number, key: string, event: PointerEvent) {
   overIndex.value = index
   pointerId.value = event.pointerId
   activeHandleEl.value = handleEl
+  latestPointer.value = { x: event.clientX, y: event.clientY }
 
   try {
     handleEl?.setPointerCapture(event.pointerId)
@@ -312,10 +336,41 @@ function flushPointerFrame() {
   const point = latestPointer.value
   if (!point || !isDragging.value) return
   updateOverIndex(point.y)
+  setDropTarget(findTransferTarget(point.x, point.y)?.root ?? null)
+}
+
+let dropTargetEl: HTMLElement | null = null
+
+function setDropTarget(target: HTMLElement | null) {
+  if (dropTargetEl && dropTargetEl !== target) dropTargetEl.removeAttribute('data-card-list-drop-target')
+  if (target) target.setAttribute('data-card-list-drop-target', 'true')
+  dropTargetEl = target
+}
+
+function findTransferTarget(x: number, y: number): { root: HTMLElement; listId: string } | null {
+  if (!props.dragGroup || !props.listId) return null
+  const element = document.elementFromPoint(x, y)
+  const root = element?.closest<HTMLElement>('[data-card-list-group]') || null
+  if (!root || root === rootEl.value) return null
+  if (root.dataset.cardListGroup !== props.dragGroup) return null
+  const listId = root.dataset.cardListId
+  if (!listId || listId === props.listId) return null
+  return { root, listId }
+}
+
+function computeTransferIndex(root: HTMLElement, clientY: number): number {
+  const items = Array.from(root.querySelectorAll<HTMLElement>('.card-list__item'))
+  if (items.length === 0) return 0
+  for (let index = 0; index < items.length; index += 1) {
+    const rect = items[index].getBoundingClientRect()
+    if (clientY < rect.top + rect.height / 2) return index
+  }
+  return items.length
 }
 
 function onGlobalPointerUp(event: PointerEvent) {
   if (pointerId.value !== event.pointerId) return
+  latestPointer.value = { x: event.clientX, y: event.clientY }
   finishDrag()
 }
 
@@ -354,6 +409,8 @@ function finishDrag() {
 
   const from = dragIndex.value
   const to = overIndex.value
+  const point = latestPointer.value
+  const transferTarget = point ? findTransferTarget(point.x, point.y) : null
 
   try {
     if (activeHandleEl.value?.hasPointerCapture?.(pointerId.value || -1)) {
@@ -361,9 +418,16 @@ function finishDrag() {
     }
   } catch (error) { }
 
-  if (from !== null && to !== null && from !== to) {
+  if (from !== null && transferTarget && point) {
+    emit('transfer', {
+      fromIndex: from,
+      toListId: transferTarget.listId,
+      toIndex: computeTransferIndex(transferTarget.root, point.y),
+    })
+  } else if (props.sortable && from !== null && to !== null && from !== to) {
     emit('move', from, to)
   }
+  setDropTarget(null)
 
   dragIndex.value = null
   dragKey.value = null
@@ -387,6 +451,11 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   background: var(--comp-bg-blur);
   border: 1px solid var(--border-color);
+}
+
+:global(.card-list-editor[data-card-list-drop-target]) {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
 }
 
 .card-list-editor__toolbar {
@@ -651,6 +720,38 @@ onBeforeUnmount(() => {
   background: var(--hover);
 }
 
+:slotted(.icon-btn) {
+  padding: 0.4rem;
+  font-size: 1rem;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 4px;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:slotted(.icon-btn svg) {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+:slotted(.icon-btn:hover) {
+  background: var(--hover);
+}
+
+:slotted(.icon-btn:disabled) {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.card-list-editor--compact :slotted(.icon-btn) {
+  width: 24px;
+  height: 24px;
+  padding: 0.2rem;
+}
+
 .delete-btn {
   color: var(--status-error);
 }
@@ -724,7 +825,7 @@ onBeforeUnmount(() => {
 /* 文字两行变一行：heading + intro 单行、各自省略 */
 .card-list-editor--compact .card-list__content { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .card-list-editor--compact .card-list__heading { min-width: 0; flex-shrink: 1; }
-.card-list-editor--compact .card-list__heading strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-list-editor--compact .card-list__heading strong { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-list-editor--compact .card-list__intro { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; }
 .card-list-editor--compact .card-list__actions .icon-btn { width: 24px; height: 24px; }
 </style>

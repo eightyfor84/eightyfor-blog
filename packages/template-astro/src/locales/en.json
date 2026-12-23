@@ -8,7 +8,10 @@
     "settings": "Settings",
     "about": "About",
     "legal": "Legal",
-    "menu": "Menu"
+    "menu": "Menu",
+    "navigation": "Navigation",
+    "controls": "Controls",
+    "toc": "TOC"
   },
   "inblog": {
     "toc-title": "Table of Contents",
@@ -23,7 +26,17 @@
     "words": "Words",
     "readingTime": "Read",
     "aiGeneratedTip": "The post contains AI Generated Content",
-    "aiTranslatedTip": "AI translation"
+    "aiTranslatedTip": "AI translation",
+    "copyMarkdown": "Copy Markdown",
+    "viewMarkdown": "View source",
+    "markdownSource": "Markdown source",
+    "copyDone": "Copied",
+    "copyFailed": "Copy failed",
+    "close": "Close",
+    "back": "Back",
+    "breadcrumb": "Breadcrumb",
+    "coverExpand": "Show cover image",
+    "coverCollapse": "Hide cover image"
   },
   "misc": {
     "backToTop": "Back to Top"
@@ -98,7 +111,8 @@
     "topicSearchDescription": "Follow topics through tags.",
     "aboutEntry": "About",
     "aboutEntryDescription": "Learn about the author and the site.",
-    "recentPublished": "Recently Published"
+    "recentPublished": "Recently Published",
+    "viewPosts": "View Posts"
   },
   "file": {
     "type": {

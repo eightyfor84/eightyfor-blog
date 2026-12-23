@@ -31,7 +31,7 @@
  *
  * Keep in sync with:
  *   packages/manager/src/utils/markdownPreview.ts
- *   packages/template-astro/src/utils/chronicleMarkdown.ts
+ *   packages/template-astro/src/utils/content/chronicleMarkdown.ts
  */
 
 /* ═══════════════════════════════════════════════════════════
@@ -221,6 +221,13 @@
   letter-spacing: 0.01em;
   color: var(--alert-color, var(--accent));
 }
+.chr-md .md-alert-icon {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.4em;
+  vertical-align: -0.18em;
+}
 
 .chr-md hr {
   border: none;
@@ -228,7 +235,9 @@
   margin: 1.5em 0;
 }
 
-/* Collapsible sections — mirror .toc-inline exactly: same glass surface,
+/* Collapsible sections use the static spotlight material (no interactive
+   hover/scale/glow) identically in the published page and manager preview.
+   Mirror .toc-inline: same glass surface,
    10px radius, 10/14 padding, 1em/600 title, 16px secondary chevron on the
    right, 0.25s open animation.  The chevron is the TOC's SVG path turned
    into a mask so it can inherit --app-text-sec. */
@@ -518,9 +527,9 @@
   transition: opacity 0.3s ease, filter 0.3s ease-out;
 }
 
-/* Height-only hint with no known aspect ratio (external URL, CMS preview): the
-   wrapper is column-wide with a fixed height, so filling it would stretch the
-   image. Letterbox instead. */
+/* Height-only hints (external URL, CMS preview, percent height): keep the
+   image undistorted. Numeric height hints also size the image itself in both
+   renderers; this is the shared fallback for remaining cases. */
 .chr-md .md-image-contain {
   object-fit: contain;
 }
@@ -559,37 +568,49 @@
    8. File Card (renderFileCard)
    ═══════════════════════════════════════════════════════════ */
 
+/* File cards are the shared, class-light equivalent of
+   .mtl-surface.interactive.interactive--hl.interactive--motion: spotlight
+   glass at rest; hover and keyboard focus add glow, glass elevation and scale.
+   Keeping these rules in the shared markdown sheet makes the published article
+   and the manager preview identical. */
 .chr-md .file-card {
   display: inline-flex;
   align-items: center;
-  background-color: var(--comp-bg-glass);
-  border: 1px solid var(--border-color);
+  background: var(--comp-bg-glass);
+  border: 1px solid var(--border-color-blur);
   border-radius: 8px;
+  box-shadow: var(--glass-shadow-elev-1);
   padding: 8px 12px;
   margin: 4px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
   user-select: none;
   max-width: 240px;
 }
 
-.chr-md .file-card:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-  border-color: var(--accent);
-  transform: translateY(-1px);
-}
-
-.chr-md .file-card:active {
-  transform: translateY(0);
-}
-
-.chr-md .file-card:hover {
-  background-color: var(--comp-bg-glass-hl);
-  border-color: var(--accent);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-elev-1);
+html:not(.is-mobile) .chr-md .file-card:hover,
+.chr-md .file-card:focus-visible {
+  background: var(--comp-bg-glass-hvr);
+  border-color: var(--comp-text-sec-hl);
+  box-shadow: var(--card-glow), var(--glass-shadow-elev-2);
+  transform: scale(var(--hover-scale, 1.02));
   text-decoration: none;
+}
+
+html.is-mobile .chr-md .file-card:active {
+  background: var(--comp-bg-glass-active);
+  border-color: var(--comp-text-sec-hl);
+  box-shadow: var(--card-glow), var(--glass-shadow-elev-3);
+  transform: scale(var(--hover-scale-mobile, 1.04));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chr-md .file-card,
+  .chr-md .file-card:hover,
+  .chr-md .file-card:active,
+  .chr-md .file-card:focus-visible {
+    transform: none;
+  }
 }
 
 .chr-md .file-card-icon {
@@ -647,12 +668,6 @@
   max-width: 100%;
 }
 
-.chr-md .file-card-mini:hover,
-.chr-md .file-card-mini:active,
-.chr-md .file-card-mini:focus {
-  transform: none;
-}
-
 .chr-md .file-card-mini .file-card-icon {
   width: 1em;
   height: 1em;
@@ -676,12 +691,14 @@
 .chr-md .code-chunk-container {
   display: flex;
   flex-direction: column;
+  --code-fold-lines: 10;
+  --code-line-height: 19.575px;
   /* inset 材质：暗色更黑、亮色更白；边框 + 内阴影暗示“压在纸面里”。 */
   background: var(--comp-bg-inset);
   border: 1px solid var(--border-color);
   color: var(--app-text-pri);
   font-family: var(--app-font-stack-mono);
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
   margin: 8px 0;
   box-shadow: var(--comp-inset-shadow);
@@ -704,8 +721,8 @@
 .chr-md .toolbar {
   display: flex;
   flex-direction: row;
-  gap: 0.2rem;
-  min-height: 22px;
+  gap: 2px;
+  min-height: 0;
   align-items: center;
   justify-content: flex-end;
 }
@@ -728,7 +745,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  padding: 0.7rem 1.5rem 1.2rem 1.5rem;
+  padding: 0.9rem 1rem 1rem;
   background: transparent;
   color: transparent;
   caret-color: var(--app-text-pri);
@@ -736,7 +753,7 @@
   outline: none;
   resize: none;
   font-size: 13.5px;
-  line-height: 1.3em;
+  line-height: 1.45em;
   font-family: inherit;
   box-sizing: border-box;
 }
@@ -758,7 +775,7 @@
   color: var(--comp-text-pri);
   font-family: inherit;
   font-size: 13.5px;
-  line-height: 1.3em;
+  line-height: 1.45em;
   overflow: auto;
   tab-size: 2;
   vertical-align: top;
@@ -777,17 +794,20 @@
   background: transparent;
   color: var(--comp-text-sec);
   border: none;
-  padding: .2rem 0.3rem;
-  border-radius: 4px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
   cursor: pointer;
   font-size: 1rem;
-  height: 100%;
   display: flex;
   align-items: center;
+  justify-content: center;
   transition: background 0.2s, color 0.2s;
 }
 
 .chr-md .icon-btn:hover {
+  background: var(--hover);
   color: var(--app-text-pri);
 }
 
@@ -995,8 +1015,11 @@
   margin: 0 0.25em 0 0;
   vertical-align: middle;
   transform: translateY(-1px);
-  pointer-events: none;  /* readonly — matches GFM disabled behavior */
+  pointer-events: none;  /* non-interactive without graying out */
+  cursor: default;
 }
+/* Task list items: the checkbox takes the place of the bullet marker. */
+.chr-md li:has(.md-task-checkbox) { list-style: none; }
 
 /* ── Footnotes (markdown-it-footnote) ───────────────── */
 .chr-md a.footnote-ref {
@@ -1120,7 +1143,7 @@
 
    /*
    19. File Preview Framework
-   Mirrors template-astro/src/components/FilePreviewModal.vue.
+   Mirrors template-astro/src/components/ui/FilePreviewModal.astro.
    Glassmorphism design: transparent container, blur overlay,
    circular action buttons, dark semi-transparent accents.
    ═══════════════════════════════════════════════════════════ */
@@ -1391,6 +1414,17 @@
   cursor: grabbing;
 }
 
+/* 图片预览不受容器/卡片边界限制：图像可以超出 80%×80% 的预览框，
+   只受视口约束（模态框、编辑器预览共用同一份样式）。 */
+.file-preview-container:has(.fp-image),
+.file-preview-body:has(.fp-image) { overflow: visible; }
+/* flex item stays sized by the card (overflow:visible would otherwise let it grow) */
+.file-preview-body:has(.fp-image) { min-height: 0; }
+.file-preview-container:has(.fp-image) .file-preview-header { position: relative; z-index: 2; }
+.fp-image { overflow: visible; }
+.file-preview-body .fp-image img { max-width: 100%; max-height: 100%; }
+.fp-image, .fp-image img { touch-action: none; }
+
 @media (max-width: 768px) {
   .file-preview-header { height: 70px; zoom: 0.9;}
   .file-preview-overlay { backdrop-filter: blur(2px); }
@@ -1535,3 +1569,42 @@
     border-radius: 12px;
   }
 }
+
+/* ── Code chunk (static): floating toolbar, no header/footer ── */
+.chr-md .code-chunk-container.static { position: relative; }
+.chr-md .code-chunk-container.static .code-toolbar {
+  position: absolute; top: 6px; right: 6px; z-index: 3;
+  display: flex; align-items: center; gap: 2px;
+  padding: 1px; border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--comp-bg-inset) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; transition: opacity .16s ease;
+}
+.chr-md .code-chunk-container.static:hover .code-toolbar,
+.chr-md .code-chunk-container.static:focus-within .code-toolbar,
+.chr-md .code-chunk-container.static[data-touch="1"] .code-toolbar { opacity: 1; pointer-events: auto; }
+.chr-md .code-chunk-container.static .code-toolbar .language-label {
+  font-family: var(--app-font-stack-mono); font-size: 11px; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--comp-text-sec); padding: 0 6px; white-space: nowrap;
+}
+.chr-md .code-chunk-container.static .code-toolbar .icon-btn { width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 6px; }
+.chr-md .code-chunk-container.static .code-toolbar .icon-btn:not(.active):hover  { background: var(--hover); color: var(--app-text-pri); }
+.chr-md .code-chunk-container.static .code-toolbar .icon-btn.active {  background: var(--accent); color: var(--text-on-accent); }
+.chr-md .code-chunk-container.static .editor-wrapper { display: block; width: 100%; overflow-x: auto; overflow-y: visible; }
+.chr-md .code-chunk-container.static .editor-wrapper[hidden] { display: none; }
+.chr-md .code-chunk-container.static .editor-content { position: static; overflow: visible; }
+.chr-md .code-chunk-container.static .syntax-hl { position: static; width: auto; height: auto; padding: .9rem 1rem 1rem; overflow: visible; }
+.chr-md .code-chunk-container.static .syntax-hl code { display: block; white-space: pre; }
+.chr-md .code-chunk-container.static.is-long:not(.is-open) .editor-wrapper { max-height: calc(var(--code-fold-lines, 10) * var(--code-line-height, 19.575px) + 1rem); overflow: hidden; }
+.chr-md .code-chunk-container.static .code-fold { display: flex; justify-content: center; }
+.chr-md .code-chunk-container.static .code-fold-btn {
+  width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 10px; background: transparent; border: 0;
+  font-family: var(--app-font-stack); font-size: 12.5px; color: var(--comp-text-sec); cursor: pointer; transition: background .16s, color .16s;
+}
+.chr-md .code-chunk-container.static .code-fold-icon { width: 14px; height: 14px; flex: none; }
+.chr-md .code-chunk-container.static .code-fold-btn:hover { color: var(--app-text-pri); background: var(--hover); }
+.chr-md .code-chunk-container.static.mermaid:not(.show-code) .editor-wrapper,
+.chr-md .code-chunk-container.static.mermaid:not(.show-code) .code-fold { display: none; }
+.chr-md .code-chunk-container.static .mermaid-preview { padding: .5rem 1rem; }

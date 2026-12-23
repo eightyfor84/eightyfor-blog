@@ -79,7 +79,7 @@
   .cb__btn.is-capsule .cb__icons { flex-direction:row }
   .cb__btn.cb--open .cb__icons { opacity:0;pointer-events:none }
   /* Layer 0 — content face: relative, fades in slow on open, fades out fast on close */
-  .cb__content { position:relative;opacity:0;pointer-events:none;transition:opacity calc(120ms * var(--transition-duration)) ease;padding:8px;z-index:0 }
+  .cb__content { position:relative;opacity:0;pointer-events:none;transition:opacity calc(120ms * var(--transition-duration)) ease;padding:8px;z-index:0;width:min(calc(100vw - 60px),var(--max-open-width));box-sizing:border-box }
   .cb__content [hidden] { display:none !important }
   .cb__btn.cb--open .cb__content { opacity:1;pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;max-height:calc(60vh - 16px);transition:opacity calc(600ms * var(--transition-duration)) ease }
 

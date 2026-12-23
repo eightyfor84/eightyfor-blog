@@ -11,11 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
 import { pruneGhostNodes } from '../../data/postSource';
-import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
+import { loadMergedSiteConfig } from '../../utils/site/pluginConfigs';
 import type { PostMeta } from '../../data/types';
 import type { CollectionMembership } from '@chronicle/shared/src/postIndex';
 import { normalizePostLocale } from '@chronicle/shared/src/translations';
-import { withBase } from '../../utils/basePath';
+import { withBase } from '../../utils/routing/basePath';
 
 interface CollectionLocalization {
   name?: string;

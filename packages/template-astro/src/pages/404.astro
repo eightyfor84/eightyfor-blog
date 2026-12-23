@@ -1,9 +1,9 @@
 ---
 import '../themes/aurora/styles/pages/404.css';
-import Layout from '../layouts/Layout.astro';
-import { getLocale, getTranslation } from '../utils/i18n';
-import { buildLocalizedPath } from '../utils/routeLocale';
-import { loadSiteSettings } from '../utils/siteSettings';
+import Layout from '../components/layout/Layout.astro';
+import { getLocale, getTranslation } from '../utils/site/i18n';
+import { buildLocalizedPath } from '../utils/routing/routeLocale';
+import { loadSiteSettings } from '../utils/site/siteSettings';
 import { getPluginPage } from '../plugins';
 
 export const prerender = true;

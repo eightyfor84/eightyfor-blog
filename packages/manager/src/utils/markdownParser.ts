@@ -4,6 +4,7 @@ import { Icons } from './icons'
 import MarkdownIt from 'markdown-it'
 import { highlightCode as hljsHighlight } from './hljsSetup'
 import { stripMarkdown, extractExcerpt } from '@chronicle/shared/src/utils'
+import { CODE_BLOCK } from '@chronicle/shared/src/codeBlock'
 
 // ── markdown-it instance for block-level parsing only ─────
 // Inline rendering (file cards, images, katex) still handled by processEmphasis/convertToHtml.
@@ -822,25 +823,29 @@ export function convertToHtml(text: any, options?: { wrapBlocks?: boolean, local
       const locale = options && options.locale ? (options.locale === 'en' ? 'en' : 'zh-CN') : undefined
       const displayLabel = locale ? (langLabelMaps[locale]?.[lang] ?? lang) : lang
 
+      const foldAt = CODE_BLOCK.foldAt
+      const previewAt = CODE_BLOCK.previewAt
+      const isLong = lines > foldAt
+      const previewMode = lines > previewAt
+      const foldBar = isLong ? `
+        <div class="code-fold" data-fold-mode="${previewMode ? 'preview' : 'expand'}">
+          <button type="button" class="code-fold-btn" data-code-lines="${lines}"><span class="code-fold-label">${previewMode ? '查看全部' : '展开'}</span>${previewMode ? '<svg class="code-fold-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>' : '<svg class="code-fold-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'}</button>
+        </div>` : ''
       const chunkHtml = `
-        <div class="code-chunk-container">
-          <div class="editor-header">
-            <div class="header-left">
-              <span class="language-label" title="${safeLang}">${escapeAttr(displayLabel)}</span>
-            </div>
-            <div class="toolbar">
-              <button class="icon-btn copy-btn" title="Copy" data-code="${escapeAttr(codeRaw)}">
-                <svg class="copy-icon" width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="7" y="7" width="9" height="9" rx="2" stroke="currentColor" stroke-width="1.5"></rect><rect x="4" y="4" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"></rect></svg>
-                <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              </button>
-            </div>
+        <div class="code-chunk-container static${isLong ? ' is-long' : ''}" data-code-lines="${lines}">
+          <div class="code-toolbar" role="toolbar">
+            <span class="language-label" title="${safeLang}">${escapeAttr(displayLabel)}</span>
+            <button class="icon-btn copy-btn" title="Copy">
+              <svg class="copy-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
           </div>
-          <div class="editor-wrapper" style="height: ${height}px;">
+          <div class="editor-wrapper">
             <div class="editor-content">
-              <pre class="syntax-hl" style="padding: 0.7rem 1.5rem 1.2rem 1.5rem; font-size: 13.5px; line-height: 1.3em; font-family: inherit; box-sizing: border-box;"><code>${highlightedCodeHtml}</code></pre>
+              <pre class="syntax-hl"><code>${highlightedCodeHtml}</code></pre>
             </div>
           </div>
-          <div class="editor-footer" data-chars="${escapeAttr(String(codeRaw.length))}" data-lines="${lines}"><span><span class="code-stat-chars"></span> &nbsp;|&nbsp; <span class="code-stat-lines"></span></span></div>
+          ${foldBar}
         </div>
       `
 

@@ -1,0 +1,19 @@
+---
+/**
+ * Renders the right-rail widgets inside the mobile CornerActions "Controls"
+ * panel. Each widget keeps its registration's mobile style/visibility:
+ * show=false widgets are filtered out by CornerActions, style maps to
+ * data-mobile-style for the panel wrapper.
+ */
+interface Props {
+  slots?: { component: any; slot: string; index: number; mobile?: { style?: string } }[]
+}
+const { slots = [] } = Astro.props as Props
+---
+<div class="ca-widgets">
+  {slots.map(({ component: Widget, slot, index, mobile }) => (
+    <div class="ca-widget" data-mobile-style={mobile?.style || 'card'} data-slot={slot}>
+      <Widget index={index} />
+    </div>
+  ))}
+</div>

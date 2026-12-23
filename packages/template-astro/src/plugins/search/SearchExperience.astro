@@ -1,7 +1,8 @@
 ---
 import './styles/search-experience.css';
 import SearchBox from "./SearchBox.astro";
-import { withBase } from "../../utils/basePath";
+import { withBase } from "../../utils/routing/basePath";
+import { buildLocalizedPath } from "../../utils/routing/routeLocale";
 import { dataSource } from '../../data';
 import { getPostTypeBadges } from '../registry';
 import { localizedTagName } from '@chronicle/shared/src/tags';
@@ -23,7 +24,7 @@ interface Props {
 const {
   mode = 'page',
   locale = 'zh-CN',
-  routePrefix = withBase('/zh'),
+  routePrefix = buildLocalizedPath(locale, '/').replace(/\/$/, ''),
   t = (key: string) => key,
   searchSuggestionsEnabled = false,
   fullTextSearchEnabled = false,

@@ -47,7 +47,7 @@ export const ALLOWED_ATTR: string[] = [
   'type', 'start', 'reversed',
   'colspan', 'rowspan', 'scope',
   'open',                          // <details>
-  'checked', 'disabled',           // <input>
+  'checked', 'disabled', 'readonly', 'tabindex',   // <input>
   'datetime', 'cite',              // <time>, <blockquote>/<q>
   'data-*',                        // data-url, data-name, data-type, etc.
   'style',                         // image sizing (width/height via =WxH) — DOMPurify validates

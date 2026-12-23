@@ -168,7 +168,7 @@
                             <span class="chr-fb-name" :title="f.name">{{ f.name }}</span>
                             <div class="card-actions">
                                 <button class="chr-fb-preview-btn" :title="$t('file.copyLink')"
-                                    @click.stop="copyLink(f)" v-html="Icons.link"></button>
+                                    @click.stop="copyLink(f)" v-html="Icons.copy"></button>
                                 <button class="chr-fb-preview-btn delete-action" :title="$t('file.delete')"
                                     @click.stop="deleteItem(f.path)" v-html="Icons.trash"></button>
                             </div>
@@ -215,7 +215,7 @@
                             </td>
                             <td class="chr-fb-actions-col">
                                 <button class="chr-fb-preview-btn" :title="$t('file.copyLink')"
-                                    @click.stop="copyLink(f)" v-html="Icons.link"></button>
+                                    @click.stop="copyLink(f)" v-html="Icons.copy"></button>
                                 <button class="chr-fb-preview-btn delete-action" :title="$t('file.delete')"
                                     @click.stop="deleteItem(f.path)" v-html="Icons.trash"></button>
                             </td>

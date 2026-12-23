@@ -5,15 +5,17 @@
  * as template-astro's chronicleMarkdown.ts to guarantee CMS preview output
  * matches the published page exactly.
  *
- * Keep in sync with: packages/template-astro/src/utils/chronicleMarkdown.ts
+ * Keep in sync with: packages/template-astro/src/utils/content/chronicleMarkdown.ts
  */
 
 import MarkdownIt from 'markdown-it';
 import markdownItFootnote from 'markdown-it-footnote';
+import { CODE_BLOCK } from '@chronicle/shared/src/codeBlock';
 import { Icons } from './icons';
 import DOMPurify from 'dompurify';
 import YAML from 'yaml';
 import { SANITIZE_CONFIG, isSafeIframeSrc, injectDetailsChevrons, openAllDetails } from '@chronicle/shared/src/utils';
+import { alertLabel, alertIcon } from '@chronicle/shared/src/alerts';
 import { installProfileCard } from '@chronicle/shared/src/profileCard';
 
 // iframe 视频嵌入（网易云/哔哩哔哩/YouTube）——非白名单 src 的 iframe 直接移除
@@ -109,12 +111,8 @@ installProfileCard(md, {
  * quote (text after the marker wins over the default label) and the quote is
  * tagged with `data-alert`, which the stylesheet colours per type.
  *
- * Mirrored in packages/template-astro/src/utils/chronicleMarkdown.ts — change both.
+ * Mirrored in packages/template-astro/src/utils/content/chronicleMarkdown.ts — change both.
  */
-const ALERT_LABELS: Record<string, string> = {
-  note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution',
-};
-
 function chronicleAlerts(state: any) {
   const tokens = state.tokens;
   for (let i = 0; i < tokens.length; i++) {
@@ -130,7 +128,7 @@ function chronicleAlerts(state: any) {
     if (!match) continue;
 
     const type = match[1].toLowerCase();
-    const title = (match[2] || '').trim() || ALERT_LABELS[type];
+    const title = (match[2] || '').trim() || alertLabel(type as any, (typeof document !== 'undefined' ? document.documentElement.lang : ''));
     const rest = lineEnd === -1 ? '' : inline.content.slice(lineEnd + 1);
 
     open.attrSet('class', `md-alert md-alert--${type}`);
@@ -141,9 +139,11 @@ function chronicleAlerts(state: any) {
     titleOpen.block = true;
     const titleInline = new state.Token('inline', '', 0);
     titleInline.content = title;
+    const iconToken = new state.Token('html_inline', '', 0);
+    iconToken.content = alertIcon(type as any);
     const titleText = new state.Token('text', '', 0);
     titleText.content = title;
-    titleInline.children = [titleText];
+    titleInline.children = [iconToken, titleText];
     const titleClose = new state.Token('paragraph_close', 'p', -1);
 
     if (!rest.trim()) {
@@ -530,7 +530,7 @@ md.inline.ruler.before('link', 'task_list_checkbox', (state, silent) => {
 
 md.renderer.rules.checkbox_input = (tokens, idx) => {
   const checked = tokens[idx].attrGet('checked') === 'true'
-  return `<input type="checkbox" class="md-task-checkbox" disabled${checked ? ' checked' : ''}>`
+  return `<input type="checkbox" class="md-task-checkbox" readonly tabindex="-1"${checked ? ' checked' : ''}>`
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -616,28 +616,29 @@ function renderCodeChunkHtml(code: string, lang: string): string {
   const safeCode = escapeAttr(code);
   const safeLang = escapeAttr(lang || 'plain');
   const lines = code.split('\n').length || 1;
-  const lineHeight = 20;
-  const height = Math.max(80, Math.min(360, lines * lineHeight + 24));
+  const foldAt = CODE_BLOCK.foldAt;
+  const previewAt = CODE_BLOCK.previewAt;
+  const isLong = lines > foldAt;
+  const previewMode = lines > previewAt;
+  const foldBar = isLong ? `
+  <div class="code-fold" data-fold-mode="${previewMode ? 'preview' : 'expand'}">
+    <button type="button" class="code-fold-btn" data-code-lines="${lines}"><span class="code-fold-label">${previewMode ? '查看全部' : '展开'}</span>${previewMode ? '<svg class="code-fold-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>' : '<svg class="code-fold-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'}</button>
+  </div>` : '';
 
   return `
-<div class="code-chunk-container">
-  <div class="editor-header">
-    <div class="header-left">
-      <span class="language-label" title="${safeLang}">${safeLang}</span>
-    </div>
-    <div class="toolbar">
-      <button class="icon-btn copy-btn" title="Copy" data-code="${safeCode}">
-        <svg class="copy-icon" width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="7" y="7" width="9" height="9" rx="2" stroke="currentColor" stroke-width="1.5"></rect><rect x="4" y="4" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"></rect></svg>
-        <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-      </button>
-    </div>
+<div class="code-chunk-container static${isLong ? ' is-long' : ''}" data-code-lines="${lines}">
+  <div class="code-toolbar" role="toolbar">
+    <span class="language-label" title="${safeLang}">${safeLang}</span>
+    <button class="icon-btn copy-btn" title="Copy">
+      <svg class="copy-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+      <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
   </div>
-  <div class="editor-wrapper" style="height: ${height}px;">
+  <div class="editor-wrapper">
     <div class="editor-content">
-      <pre class="syntax-hl" style="padding: 0.7rem 1.5rem 1.2rem 1.5rem; font-size: 13.5px; line-height: 1.3em; font-family: inherit; box-sizing: border-box;"><code>${safeCode}</code></pre>
+      <pre class="syntax-hl"><code>${safeCode}</code></pre>
     </div>
-  </div>
-  <div class="editor-footer" data-chars="${code.length}" data-lines="${lines}"><span><span>${code.length} chars &nbsp;|&nbsp; ${lines} lines</span></span></div>
+  </div>${foldBar}
 </div>`;
 }
 
@@ -654,15 +655,20 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
   // Apply size to wrapper, not <img> — wrapper is the "viewport", img fills it.
   // Supports absolute (400, 300px) and relative (70%, 50%) units.
   const cssDim = (v: string) => v ? v.includes('%') ? v : v + 'px' : '';
-  const wrapperStyle = (width || height)
-    ? ` style="${width ? 'width:' + cssDim(width) + ';' : ''}${height ? 'height:' + cssDim(height) + ';' : ''}max-width:100%"`
-    : '';
-  // The editor preview has no file dimensions, so a height-only hint (`=x300`)
-  // leaves the wrapper column-wide: letterbox instead of stretching the image.
+  // The editor preview has no file dimensions, so a height-only numeric hint
+  // (`=x300`) must size the <img> itself: width:auto preserves the aspect
+  // ratio, while a fixed-height wrapper with width:100% would crop the image.
+  const heightOnlyPx = !width && !!height && !height.includes('%');
+  const imgStyle = heightOnlyPx ? ` style="height:${cssDim(height)};width:auto;max-width:100%"` : '';
+  const wrapperStyle = heightOnlyPx
+    ? ' style="max-width:100%"'
+    : (width || height)
+      ? ` style="${width ? 'width:' + cssDim(width) + ';' : ''}${height ? 'height:' + cssDim(height) + ';' : ''}max-width:100%"`
+      : '';
   const imgClass = (!width && height && !height.includes('%')) ? 'md-image md-image-contain' : 'md-image';
   return `<div class="md-image-container">
     <div class="md-image-wrapper" data-placeholder-text="Loading..."${wrapperStyle}>
-      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
+      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${imgStyle} loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
       <span class="md-placeholder-text" aria-hidden="true">Loading...</span>
     </div>
     ${captionHtml}
@@ -1218,7 +1224,8 @@ export function getBlockRanges(markdown: string): BlockRange[] {
       while (j < tokens.length && depth > 0) {
         if (tokens[j].type === 'html_block') {
           depth += detailsDelta(tokens[j].content)
-          if (tokens[j].map) endLine = tokens[j].map[1]
+          const map = tokens[j].map
+          if (map) endLine = map[1]
         }
         j++
       }

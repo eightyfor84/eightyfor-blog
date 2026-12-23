@@ -25,7 +25,9 @@
         <main class="file-preview-body">
           <!-- Image -->
           <div v-if="state.mode === 'image'" class="fp-image"
-            @wheel.prevent="onImgWheel" @mousedown="onImgMouseDown">
+            @wheel.prevent="onImgWheel" @mousedown="onImgMouseDown"
+            @touchstart.prevent="onImgTouchStart" @touchmove.prevent="onImgTouchMove"
+            @touchend="onImgTouchEnd" @touchcancel="onImgTouchEnd">
             <img :src="state.imageSrc" :alt="title" draggable="false"
               :class="{ 'is-dragging': imgState.isDragging }"
               :style="{ transform: `translate(${imgState.x}px, ${imgState.y}px) scale(${imgState.scale})` }"
@@ -93,6 +95,7 @@ const textError = ref('')
 const TEXT_EXTENSIONS = /\.(txt|json|js|ts|jsx|tsx|css|scss|less|html|xml|svg|log|csv|yml|yaml|py|java|c|cpp|h|hpp|sh|bat|ps1|toml|ini|cfg|env|nginx|conf)$/i
 
 const isTextFile = computed(() => {
+  if (state.directText) return true
   const name = state.file?.name || ''
   return state.file?.type === 'Code/Text' || TEXT_EXTENSIONS.test(name)
 })
@@ -108,6 +111,7 @@ const showEncoding = computed(() => state.mode === 'file' && isTextFile.value)
 /** Header title: file name in file mode, file name from the URL in image mode. */
 const title = computed(() => {
   if (state.mode === 'image') {
+    if (state.imageTitle) return state.imageTitle
     const raw = state.imageSrc || ''
     const name = raw.split('?')[0].split('#')[0].split('/').pop() || ''
     try { return decodeURIComponent(name) } catch { return name }
@@ -123,6 +127,21 @@ function escapeHtml(str: string) {
 
 const MAX_LINES = 200, MAX_LINE_LEN = 300
 
+function renderTextLines(decoded: string): string {
+  const lines = decoded.split(/\r?\n/)
+  const out: string[] = []
+  for (let i = 0; i < Math.min(lines.length, MAX_LINES); i++) {
+    const line = lines[i] || ''
+    if (line.length > MAX_LINE_LEN) {
+      out.push(escapeHtml(line.slice(0, MAX_LINE_LEN)) + '<span class="fp-truncated">…</span>')
+    } else {
+      out.push(escapeHtml(line))
+    }
+  }
+  if (lines.length > MAX_LINES) out.push('<span class="fp-truncated">…</span>')
+  return DOMPurify.sanitize(out.join('\n'), { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] })
+}
+
 async function loadText() {
   if (!state.file?.path) { textError.value = 'No file URL'; return }
   loading.value = true; textError.value = ''; textHtml.value = ''
@@ -134,18 +153,7 @@ async function loadText() {
     // readText 已返回解码后的字符串（Electron IPC / browser 均 UTF-8）
     const decoded = text
 
-    const lines = decoded.split(/\r?\n/)
-    const out: string[] = []
-    for (let i = 0; i < Math.min(lines.length, MAX_LINES); i++) {
-      const line = lines[i] || ''
-      if (line.length > MAX_LINE_LEN) {
-        out.push(escapeHtml(line.slice(0, MAX_LINE_LEN)) + '<span class="fp-truncated">…</span>')
-      } else {
-        out.push(escapeHtml(line))
-      }
-    }
-    if (lines.length > MAX_LINES) out.push('<span class="fp-truncated">…</span>')
-    textHtml.value = DOMPurify.sanitize(out.join('\n'), { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] })
+    textHtml.value = renderTextLines(decoded)
   } catch (e: any) {
     const msg = e?.message || ''
     textError.value = msg.includes('ERR_FILE_NOT_FOUND') || msg.includes('blob:')
@@ -155,7 +163,16 @@ async function loadText() {
 }
 
 watch([() => state.file, encoding], ([newFile, _enc]) => {
-  if (!newFile || !state.visible || state.mode !== 'file') return
+  if (!state.visible || state.mode !== 'file') return
+  if (state.directText) {
+    loading.value = false
+    textError.value = ''
+    textHtml.value = state.directHtml
+      ? DOMPurify.sanitize(state.directHtml, { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] })
+      : renderTextLines(state.directText)
+    return
+  }
+  if (!newFile) return
   if (isTextFile.value) loadText()
   else { textHtml.value = ''; loading.value = false }
 }, { immediate: true })
@@ -167,6 +184,54 @@ function onImgWheel(e: WheelEvent) { imgState.scale = Math.min(Math.max(0.5, img
 function onImgMouseDown(e: MouseEvent) { imgState.isDragging = true; imgState.startX = e.clientX - imgState.x; imgState.startY = e.clientY - imgState.y }
 function onImgMouseMove(e: MouseEvent) { if (!imgState.isDragging) return; imgState.x = e.clientX - imgState.startX; imgState.y = e.clientY - imgState.startY }
 function onImgMouseUp() { imgState.isDragging = false }
+
+// Touch: one finger pans, two fingers pinch-zoom.
+let touchPanning = false
+let pinchStartDist = 0
+let pinchStartScale = 1
+let pinchAnchorX = 0
+let pinchAnchorY = 0
+function onImgTouchStart(e: TouchEvent) {
+  if (e.touches.length === 1) {
+    touchPanning = true
+    pinchStartDist = 0
+    imgState.isDragging = true
+    imgState.startX = e.touches[0].clientX - imgState.x
+    imgState.startY = e.touches[0].clientY - imgState.y
+  } else if (e.touches.length >= 2) {
+    touchPanning = false
+    const a = e.touches[0], b = e.touches[1]
+    pinchStartDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1
+    pinchStartScale = imgState.scale
+    pinchAnchorX = (a.clientX + b.clientX) / 2 - imgState.x
+    pinchAnchorY = (a.clientY + b.clientY) / 2 - imgState.y
+    imgState.isDragging = true
+  }
+}
+function onImgTouchMove(e: TouchEvent) {
+  if (e.touches.length === 1 && touchPanning) {
+    imgState.x = e.touches[0].clientX - imgState.startX
+    imgState.y = e.touches[0].clientY - imgState.startY
+  } else if (e.touches.length >= 2 && pinchStartDist > 0) {
+    const a = e.touches[0], b = e.touches[1]
+    const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+    imgState.scale = Math.min(Math.max(0.5, pinchStartScale * (dist / pinchStartDist)), 5)
+    imgState.x = (a.clientX + b.clientX) / 2 - pinchAnchorX
+    imgState.y = (a.clientY + b.clientY) / 2 - pinchAnchorY
+  }
+}
+function onImgTouchEnd(e: TouchEvent) {
+  if (e.touches.length === 1) {
+    touchPanning = true
+    pinchStartDist = 0
+    imgState.startX = e.touches[0].clientX - imgState.x
+    imgState.startY = e.touches[0].clientY - imgState.y
+  } else if (e.touches.length === 0) {
+    touchPanning = false
+    pinchStartDist = 0
+    imgState.isDragging = false
+  }
+}
 
 // ── Keyboard / body scroll lock ─────────────────────────
 function onKey(e: KeyboardEvent) { if (e.key === 'Escape') closePreview() }

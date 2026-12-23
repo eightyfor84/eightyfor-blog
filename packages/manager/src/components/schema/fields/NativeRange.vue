@@ -11,7 +11,7 @@
         :disabled="disabled"
         @input="onInput"
       />
-      <span class="range-value">{{ modelValue }}</span>
+      <span class="range-value">{{ modelValue }}{{ schema['x-unit'] || '' }}</span>
     </div>
     <p v-if="hint" class="small muted">{{ hint }}</p>
   </div>

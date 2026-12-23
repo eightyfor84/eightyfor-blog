@@ -9,16 +9,40 @@
 import './layout-init'
 import { applyTheme } from './theme-utils'
 
+function readLocalColorScheme(): string | undefined {
+  try {
+    const settings = JSON.parse(localStorage.getItem('chronicle.settings') || '{}');
+    return settings.colorScheme || settings.theme || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readColorMode(): string {
+  return document.documentElement.dataset.colorMode || 'multi';
+}
+
+function readServerColorScheme(): string {
+  return document.documentElement.dataset.colorScheme || 'follow';
+}
+
+function preferredColorScheme(): string {
+  const serverScheme = readServerColorScheme();
+  if (readColorMode() !== 'multi') return serverScheme;
+  return readLocalColorScheme() || serverScheme;
+}
+
 // ── 主题监听（follow/system 模式跟随系统变化）───────────
 function initThemeListener() {
   try {
-    const settings = JSON.parse(localStorage.getItem('chronicle.settings') || '{}');
-    const theme = settings.theme || 'follow';
+    const theme = preferredColorScheme();
 
     if (theme === 'follow' || theme === 'system') {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
       const handleThemeChange = (e: { matches: boolean }) => {
+        const current = preferredColorScheme();
+        if (current !== 'follow' && current !== 'system') return;
         document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
       };
 
@@ -41,17 +65,9 @@ function applySettings() {
   const settings = { ...(window as any).__CHRONICLE_SETTINGS__ };
   if (!settings) return;
 
-  // 本地保存的主题覆盖 SSR 设置
+  // 本地保存的颜色方案仅在 multi 模式下覆盖 SSR 设置。
   try {
-    const localSettings = JSON.parse(localStorage.getItem('chronicle.settings') || '{}');
-    if (localSettings.theme) {
-      settings.theme = localSettings.theme;
-    }
-  } catch (e) {}
-
-  try {
-    // 主题：设置 <html data-theme>，背景/遮罩/底色均由 CSS 变量按主题解析
-    applyTheme(settings.theme);
+    applyTheme(preferredColorScheme());
 
     // 应用 accent 颜色：软路由时沿用当前页面的 accent，避免预取旧页面把它重置。
     const accent = initialized && activeAccent ? activeAccent : (settings.accent || activeAccent);
@@ -149,20 +165,10 @@ if (typeof document !== 'undefined' && 'startViewTransition' in document
   });
 }
 
-// 监听页面 DOM 替换后，立即恢复主题，防止浅色模式和独立主题配置在 SPA 切换时丢失
+// 监听页面 DOM 替换后，立即恢复服务端颜色方案（single 模式忽略本地偏好）。
 document.addEventListener('astro:after-swap', () => {
   try {
-    const settings = JSON.parse(localStorage.getItem('chronicle.settings') || '{}');
-    const theme = settings.theme || 'follow';
-
-    if (theme === 'follow' || theme === 'system') {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-    } else if (theme === 'light') {
-      document.documentElement.setAttribute('data-theme', 'light');
-    } else if (theme === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    }
+    applyTheme(preferredColorScheme());
   } catch (e) {
     document.documentElement.setAttribute('data-theme', 'dark');
   }

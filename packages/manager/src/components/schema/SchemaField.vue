@@ -19,6 +19,7 @@
     :allow-video="fieldSchema['x-allow-video'] === true"
     @update:model-value="(v: any) => emit('update:modelValue', v)"
     @update:meta="(v: any) => emit('update:meta', v)"
+    @update:data="(v: any) => emit('update:data', v)"
   >
     <template v-for="(_, name) in $slots" :key="name" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps || {}" />
@@ -48,7 +49,9 @@ import LinkListField from './fields/LinkListField.vue'
 import BackgroundStudioField from './fields/BackgroundStudioField.vue'
 import BrandingEditorField from './fields/BrandingEditorField.vue'
 import FontSourcesField from './fields/FontSourcesField.vue'
+import LanguageManagerField from './fields/LanguageManagerField.vue'
 import CardListField from './fields/CardListField.vue'
+import CoverDeckField from './fields/CoverDeckField.vue'
 import { getSchemaField } from '../../data/schemaFields'
 import FooterSettings from '../../pages/FooterSettings.vue'
 import WalineAdminLink from './fields/WalineAdminLink.vue'
@@ -71,7 +74,9 @@ const COMPONENT_MAP: Record<string, any> = {
   'background-editor':   BackgroundStudioField,
   'branding-editor':     BrandingEditorField,
   'font-sources':        FontSourcesField,
+  'language-manager':    LanguageManagerField,
   'card-list':           CardListField,
+  'cover-deck':          CoverDeckField,
   'footer-links':        FooterSettings,
   'waline-admin-link':   WalineAdminLink,
 }
@@ -97,6 +102,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: any]
   'update:meta': [value: any]
+  /** Fields that own a nested config (cover deck modal) can replace the form data. */
+  'update:data': [value: Record<string, any>]
 }>()
 
 // ── Resolve which component to render ──
@@ -132,7 +139,9 @@ const resolvedComponent = computed(() => {
     'background-editor':BackgroundStudioField,
     'branding-editor':  BrandingEditorField,
     'font-sources':     FontSourcesField,
+    'language-manager': LanguageManagerField,
     'card-list':        CardListField,
+    'cover-deck':       CoverDeckField,
   }
   return fallbackMap[widget] || NativeInput
 })

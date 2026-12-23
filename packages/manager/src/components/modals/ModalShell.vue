@@ -1,20 +1,24 @@
 <template>
-  <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal-content" :class="sizeClass">
-      <div class="modal-header">
-        <h3>{{ title }}</h3>
-        <button class="close-btn" type="button" :title="closeLabel" @click="$emit('close')">
-          <span class="icon-svg" v-html="closeIcon"></span>
-        </button>
-      </div>
-      <div class="modal-body">
-        <slot />
-      </div>
-      <div v-if="$slots.footer" class="modal-footer">
-        <slot name="footer" />
+  <!-- Teleport nested editors to body: fixed overlays otherwise use an ancestor
+       modal's backdrop-filter as containing block and get clipped/narrowed. -->
+  <Teleport to="body">
+    <div class="modal-overlay" @click.self="$emit('close')">
+      <div class="modal-content" :class="sizeClass">
+        <div class="modal-header">
+          <h3>{{ title }}</h3>
+          <button class="close-btn" type="button" :title="closeLabel" @click="$emit('close')">
+            <span class="icon-svg" v-html="closeIcon"></span>
+          </button>
+        </div>
+        <div class="modal-body">
+          <slot />
+        </div>
+        <div v-if="$slots.footer" class="modal-footer">
+          <slot name="footer" />
+        </div>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">

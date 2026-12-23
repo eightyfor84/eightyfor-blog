@@ -126,7 +126,7 @@ jobs:
           fi
 
           # 3) Project site: Pages serves this repo under a sub-path. The template
-          #    prefixes absolute links with BASE_PATH (see src/utils/basePath.ts).
+          #    prefixes absolute links with BASE_PATH (see src/utils/routing/basePath.ts).
           if [ -n "$PAGES_ORIGIN" ] && [ -n "$PAGES_BASE" ]; then
             echo "SITE_URL=$PAGES_ORIGIN" >> "$GITHUB_ENV"
             echo "BASE_PATH=$PAGES_BASE/" >> "$GITHUB_ENV"

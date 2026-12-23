@@ -1,0 +1,138 @@
+---
+/**
+ * Copy / view the raw Markdown behind a post.
+ *
+ * The pair sits at the right end of the tag row (labels visible on desktop,
+ * icons only on mobile). "View source" is a plain link to the raw file, opened
+ * in a new tab — the same native behaviour as "View page source" — while
+ * "Copy" fetches the file on demand and turns its icon into a spinner, then a
+ * checkmark. Nothing is prefetched.
+ */
+interface Props {
+  /** Path to the raw markdown file, e.g. `/en/post/<id>/source.md`. */
+  sourceUrl: string
+  copyLabel: string
+  viewLabel: string
+  copiedLabel: string
+  failedLabel: string
+}
+
+const { sourceUrl, copyLabel, viewLabel, copiedLabel, failedLabel } = Astro.props
+---
+
+<span class="post-actions">
+  <button
+    type="button"
+    class="post-action"
+    data-md-copy
+    data-md-source-url={sourceUrl}
+    data-md-copied={copiedLabel}
+    data-md-failed={failedLabel}
+    title={copyLabel}
+  >
+    <svg class="md-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+    </svg>
+    <svg class="md-spinner" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9" stroke-dasharray="42 15"></circle>
+    </svg>
+    <svg class="md-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span class="post-action__label" data-md-copy-label>{copyLabel}</span>
+  </button>
+  <a
+    class="post-action"
+    href={sourceUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    title={viewLabel}
+  >
+    <svg class="md-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="16 18 22 12 16 6"></polyline>
+      <polyline points="8 6 2 12 8 18"></polyline>
+    </svg>
+    <span class="post-action__label">{viewLabel}</span>
+  </a>
+</span>
+
+<script is:inline>
+  (function () {
+    if (window.__chronicleMdSourceBound) return;
+    window.__chronicleMdSourceBound = true;
+
+    var HOLD_MS = 1600;
+    var cache = {};
+
+    function flash(button, text) {
+      var label = button.querySelector('[data-md-copy-label]');
+      if (!label) return;
+      var prev = label.textContent;
+      label.textContent = text;
+      clearTimeout(button.__flashTimer);
+      button.__flashTimer = setTimeout(function () { label.textContent = prev; }, HOLD_MS);
+    }
+
+    function loadSource(url) {
+      if (cache[url]) return cache[url];
+      cache[url] = fetch(url, { credentials: 'same-origin' })
+        .then(function (res) { return res.ok ? res.text() : ''; })
+        .catch(function () { return ''; })
+        .then(function (text) {
+          if (!text) delete cache[url];
+          return text;
+        });
+      return cache[url];
+    }
+
+    function fallbackCopy(text) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+
+    function writeClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+      }
+      return Promise.resolve(fallbackCopy(text));
+    }
+
+    function copy(button) {
+      if (button.dataset.loading) return;
+      button.dataset.loading = '1';
+      var url = button.getAttribute('data-md-source-url') || '';
+      var okText = button.getAttribute('data-md-copied') || 'Copied';
+      var failText = button.getAttribute('data-md-failed') || 'Copy failed';
+      var done = function () { delete button.dataset.loading; };
+      loadSource(url).then(function (text) {
+        if (!text) { flash(button, failText); return; }
+        return writeClipboard(text).then(function (ok) {
+          flash(button, ok ? okText : failText);
+          if (ok) {
+            button.dataset.copied = '1';
+            clearTimeout(button.__copiedTimer);
+            button.__copiedTimer = setTimeout(function () { delete button.dataset.copied; }, HOLD_MS);
+          }
+        });
+      }).then(done, done);
+    }
+
+    document.addEventListener('click', function (event) {
+      var target = event.target instanceof Element ? event.target.closest('[data-md-copy]') : null;
+      if (!target) return;
+      event.preventDefault();
+      copy(target);
+    });
+  })();
+</script>

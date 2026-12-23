@@ -1,0 +1,96 @@
+---
+import { loadSiteSettings } from '../../utils/site/siteSettings';
+import { loadSiteProfile } from '../../utils/site/siteProfile';
+import { dataSource } from '../../data';
+import { getLocale, getTranslation, type Locale } from '../../utils/site/i18n';
+import { buildSiteFooterLinks } from '../../utils/site/siteFooter';
+
+interface Props {
+  locale?: Locale;
+  settings?: any;
+  featureFlags?: Record<string, boolean>;
+  t?: (key: string) => string;
+}
+
+const props = Astro.props;
+const locale = props.locale || getLocale(Astro.locals);
+const t = props.t || ((key: string) => getTranslation(locale, key));
+const settings = props.settings || await loadSiteSettings();
+const featureFlags = props.featureFlags || {};
+const profile = await loadSiteProfile();
+
+const footerConfig = dataSource.getFooterLinks();
+const footerPages = dataSource.getPages(locale).filter((page) => page.visibility === 'visible');
+const footerPosts = dataSource.getPublishedPosts(locale);
+
+const footerLinks = buildSiteFooterLinks({
+  footerLinks: footerConfig ?? undefined,
+  profile,
+  pages: footerPages,
+  posts: footerPosts,
+  featureFlags,
+  locale,
+  t,
+});
+const siteTitle = settings?.siteName || 'Chronicle';
+const icpNumber = String(settings?.icpNumber || '').trim();
+const year = typeof __YEAR__ !== 'undefined' ? __YEAR__ : new Date().getFullYear();
+const version = typeof __VERSION__ !== 'undefined' ? __VERSION__ : '';
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <nav class="site-footer__links" aria-label={t('home.siteLinksAria')}>
+      {footerLinks.map((link, i) => (
+        <>
+          {i > 0 ? <span class="site-footer__sep" aria-hidden="true">·</span> : null}
+          <a href={link.href} {...link.attrs}>{link.label}</a>
+        </>
+      ))}
+    </nav>
+    <div class="site-footer__meta">
+      <span>© {year} {siteTitle} · {t('home.allRightsReserved')}{version ? ` · Powered by Chronicle v${version}` : ''}</span>
+      {icpNumber ? (
+        <span class="site-footer__icp">
+          {t('home.icpLabel')}<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{icpNumber}</a>
+        </span>
+      ) : null}
+    </div>
+  </div>
+</footer>
+
+
+
+<script>
+  // Left-align the copyright block once the links and meta wrap onto separate
+  // rows; until then the meta stays right-aligned. A ResizeObserver catches
+  // the wrap at any viewport width (not just the mobile breakpoint).
+  let footerResizeObserver: ResizeObserver | null = null;
+
+  function syncFooterWrap() {
+    const footer = document.querySelector('.site-footer');
+    if (!footer) return;
+    const links = footer.querySelector('.site-footer__links');
+    const meta = footer.querySelector('.site-footer__meta');
+    if (!links || !meta) return;
+    const linksRect = links.getBoundingClientRect();
+    const metaRect = meta.getBoundingClientRect();
+    footer.classList.toggle('is-stacked', metaRect.top >= linksRect.bottom - 1);
+  }
+
+  function initFooterWrap() {
+    footerResizeObserver?.disconnect();
+    const footer = document.querySelector<HTMLElement>('.site-footer');
+    if (!footer) return;
+    const inner = footer.querySelector('.site-footer__inner');
+    syncFooterWrap();
+    if (inner) {
+      footerResizeObserver = new ResizeObserver(syncFooterWrap);
+      footerResizeObserver.observe(inner);
+    }
+  }
+
+  initFooterWrap();
+  document.addEventListener('astro:page-load', initFooterWrap);
+
+</script>

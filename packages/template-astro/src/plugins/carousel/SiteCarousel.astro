@@ -1,0 +1,265 @@
+---
+import './styles.css';
+import ChronicleImage from '../../components/content/ChronicleImage.astro';
+import { resolveCarouselImage, type CarouselOptions } from './data';
+import { getTranslation } from '../../utils/site/i18n';
+import { withBase } from '../../utils/routing/basePath';
+
+interface Props {
+  slides: CarouselOptions['slides'];
+  options: CarouselOptions;
+  locale: string;
+  variant?: 'deck' | 'card';
+  mode?: 'cover' | 'split' | 'cards';
+  t?: (key: string) => string;
+  label?: string;
+}
+
+const props = Astro.props as Props;
+const { slides, options, locale, variant = 'deck', mode = 'cover' } = props;
+const t = props.t || ((key: string) => getTranslation(locale, key));
+const label = props.label || String(t('carousel.label'));
+const isCard = variant === 'card';
+const total = slides.length;
+const hasMultiple = total > 1;
+const slideLabel = (index: number) => String(t('carousel.slide'))
+  .replace('{current}', String(index + 1))
+  .replace('{total}', String(total));
+const dotLabel = (index: number) => String(t('carousel.goToSlide'))
+  .replace('{current}', String(index + 1))
+  .replace('{total}', String(total));
+const fallbackCta = String(t('carousel.learnMore'));
+const carouselRole = String(t('carousel.role'));
+const slideRole = String(t('carousel.roleSlide'));
+const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
+---
+
+{total > 0 && (
+  <>
+  <section
+    class:list={['site-carousel', `site-carousel--${variant}`, mode === 'split' ? 'site-carousel--split' : '']}
+    data-site-carousel
+    data-autoplay={options.autoplay ? 'true' : 'false'}
+    data-interval={options.interval}
+    data-loop={options.loop ? 'true' : 'false'}
+    data-pause-on-hover={options.pauseOnHover ? 'true' : 'false'}
+    style={`--carousel-fit:${options.imageFit}`}
+    role="region"
+    aria-roledescription={carouselRole}
+    aria-label={label}
+  >
+    <div class="site-carousel__viewport" aria-live={options.autoplay ? 'off' : 'polite'}>
+      {slides.map((slide, index) => (
+        <article
+          class:list={[
+            'site-carousel__slide',
+            index === 0 ? 'is-active' : '',
+            !slide.image ? 'site-carousel__slide--text-only' : '',
+            slide.placeholder ? 'site-carousel__slide--placeholder' : '',
+          ]}
+          data-carousel-slide
+          aria-roledescription={slideRole}
+          aria-label={slideLabel(index)}
+          aria-hidden={index !== 0 ? 'true' : 'false'}
+          inert={index !== 0 ? true : undefined}
+        >
+          {slide.image && (index === 0 ? (
+            <ChronicleImage
+              src={resolveCarouselImage(slide.image)}
+              alt={slide.alt || slide.title}
+              class="site-carousel__image"
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+              sizes={isCard ? '(max-width: 720px) 100vw, 360px' : deckImageSizes}
+            />
+          ) : (
+            /* Inert image markup: browsers still prefetch lazy images that are
+               stacked in the viewport. Keeping the other slides in a template
+               lets the first slide paint before any secondary image is fetched. */
+            <template data-carousel-image-template>
+              <ChronicleImage
+                src={resolveCarouselImage(slide.image)}
+                alt={slide.alt || slide.title}
+                class="site-carousel__image"
+                loading="lazy"
+                fetchpriority="low"
+                decoding="async"
+                sizes={isCard ? '(max-width: 720px) 100vw, 360px' : deckImageSizes}
+              />
+            </template>
+          ))}
+          <div class="site-carousel__shade" aria-hidden="true"></div>
+          <div class="site-carousel__content">
+            {!isCard && hasMultiple && options.showDots && (
+              <div class="site-carousel__dots site-carousel__dots--deck" role="tablist" aria-label={String(t('carousel.pagination'))}>
+                {slides.map((_, dotIndex) => (
+                  <button
+                    type="button"
+                    class:list={['site-carousel__dot', dotIndex === 0 ? 'is-active' : '']}
+                    data-carousel-dot
+                    data-carousel-index={dotIndex}
+                    role="tab"
+                    aria-selected={dotIndex === 0 ? 'true' : 'false'}
+                    aria-label={dotLabel(dotIndex)}
+                  ></button>
+                ))}
+              </div>
+            )}
+            {slide.title && (isCard ? <h3>{slide.title}</h3> : <h2>{slide.title}</h2>)}
+            {slide.description && <p>{slide.description}</p>}
+            {slide.link && (
+              <a
+                class="site-carousel__cta"
+                href={withBase(slide.link)}
+                target={slide.openInNewTab ? '_blank' : undefined}
+                rel={slide.openInNewTab ? 'noopener noreferrer' : undefined}
+                tabindex={index === 0 ? 0 : -1}
+              >
+                {slide.cta || fallbackCta}
+                <span aria-hidden="true">→</span>
+              </a>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+
+    {hasMultiple && options.showArrows && (
+      <div class="site-carousel__arrows">
+        <button type="button" class="site-carousel__arrow" data-carousel-prev aria-label={String(t('carousel.prev'))}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <button type="button" class="site-carousel__arrow" data-carousel-next aria-label={String(t('carousel.next'))}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    )}
+
+    {isCard && hasMultiple && options.showDots && (
+      <div class="site-carousel__dots" role="tablist" aria-label={String(t('carousel.pagination'))}>
+        {slides.map((_, index) => (
+          <button
+            type="button"
+            class:list={['site-carousel__dot', index === 0 ? 'is-active' : '']}
+            data-carousel-dot
+            data-carousel-index={index}
+            role="tab"
+            aria-selected={index === 0 ? 'true' : 'false'}
+            aria-label={dotLabel(index)}
+          ></button>
+        ))}
+      </div>
+    )}
+  </section>
+  </>
+)}
+
+<script>
+  (() => {
+    const initSiteCarousel = (root: ParentNode = document) => {
+      root.querySelectorAll<HTMLElement>('[data-site-carousel]').forEach((carousel) => {
+        if (carousel.dataset.carouselReady === '1') return
+        carousel.dataset.carouselReady = '1'
+        const slides = Array.from(carousel.querySelectorAll<HTMLElement>('[data-carousel-slide]'))
+        if (slides.length < 2) return
+        const dots = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-dot]'))
+        const prevButtons = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-prev]'))
+        const nextButtons = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-next]'))
+        const loop = carousel.dataset.loop !== 'false'
+        const autoplay = carousel.dataset.autoplay !== 'false'
+        const interval = Math.max(2000, Number(carousel.dataset.interval) || 5000)
+        const pauseOnHover = carousel.dataset.pauseOnHover !== 'false'
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        let index = 0
+        let timer = 0
+        let hoverPaused = false
+        let focusPaused = false
+        let warming = false
+
+        const hydrateSlide = (targetIndex: number) => {
+          const slide = slides[targetIndex]
+          const template = slide?.querySelector<HTMLTemplateElement>(':scope > template[data-carousel-image-template]')
+          if (!template) return
+          slide.replaceChild(template.content.cloneNode(true), template)
+        }
+
+        const warmNextSlide = () => {
+          if (warming) return
+          warming = true
+          const idle = () => {
+            const run = () => {
+              warming = false
+              hydrateSlide((index + 1) % slides.length)
+            }
+            if (typeof window.requestIdleCallback === 'function') {
+              window.requestIdleCallback(run, { timeout: 2500 })
+            } else {
+              window.setTimeout(run, 200)
+            }
+          }
+          const activeImage = slides[index]?.querySelector<HTMLImageElement>('.site-carousel__image')
+          if (activeImage && !activeImage.complete) activeImage.addEventListener('load', idle, { once: true })
+          else idle()
+        }
+
+        const setCurrent = (target: number) => {
+          const nextIndex = (target + slides.length) % slides.length
+          index = nextIndex
+          hydrateSlide(index)
+          slides.forEach((slide, i) => {
+            const active = i === index
+            slide.classList.toggle('is-active', active)
+            slide.setAttribute('aria-hidden', active ? 'false' : 'true')
+            slide.toggleAttribute('inert', !active)
+            slide.querySelectorAll<HTMLElement>('a, button').forEach((link) => {
+              if (active) link.removeAttribute('tabindex')
+              else link.setAttribute('tabindex', '-1')
+            })
+          })
+          dots.forEach((dot) => {
+            const active = Number(dot.dataset.carouselIndex) === index
+            dot.classList.toggle('is-active', active)
+            dot.setAttribute('aria-selected', active ? 'true' : 'false')
+          })
+          prevButtons.forEach((button) => { button.disabled = !loop && index === 0 })
+          nextButtons.forEach((button) => { button.disabled = !loop && index === slides.length - 1 })
+          warmNextSlide()
+        }
+
+        const stop = () => { if (timer) { window.clearInterval(timer); timer = 0 } }
+        const start = () => {
+          stop()
+          if (!autoplay || reduced || hoverPaused || focusPaused) return
+          timer = window.setInterval(() => {
+            if (document.hidden) return
+            if (!loop && index === slides.length - 1) { stop(); return }
+            setCurrent(index + 1)
+          }, interval)
+        }
+        const go = (delta: number) => {
+          const target = index + delta
+          if (!loop && (target < 0 || target >= slides.length)) return
+          setCurrent(target)
+          start()
+        }
+        prevButtons.forEach((button) => button.addEventListener('click', () => go(-1)))
+        nextButtons.forEach((button) => button.addEventListener('click', () => go(1)))
+        dots.forEach((dot) => dot.addEventListener('click', () => {
+          setCurrent(Number(dot.dataset.carouselIndex) || 0)
+          start()
+        }))
+        carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; stop() } })
+        carousel.addEventListener('mouseleave', () => { hoverPaused = false; start() })
+        carousel.addEventListener('focusin', () => { focusPaused = true; stop() })
+        carousel.addEventListener('focusout', (event) => {
+          if (!carousel.contains(event.relatedTarget as Node | null)) { focusPaused = false; start() }
+        })
+        setCurrent(0)
+        start()
+      })
+    }
+    initSiteCarousel()
+    document.addEventListener('astro:page-load', () => initSiteCarousel())
+  })()
+</script>
