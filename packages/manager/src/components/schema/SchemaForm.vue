@@ -27,7 +27,8 @@
             :field-meta="fieldMetaMap?.[group.toggleField.key]"
             :form-data="data"
             @update:model-value="(v: any) => setToggleValue(group, v)"
-            @update:meta="(v: any) => onToggleMeta(group, v)" />
+            @update:meta="(v: any) => onToggleMeta(group, v)"
+            @update:data="(v: any) => emit('update:data', v)" />
         </div>
 
         <div class="group-fields" :class="{ 'is-disabled': isGroupDisabled(group) }">
@@ -36,7 +37,8 @@
             :disabled-text="disabledText(field)" :field-meta="fieldMetaMap?.[field.key]"
             :form-data="data"
             @update:model-value="(v: any) => setValue(field.key, v)"
-            @update:meta="(v: any) => onFieldMeta(field.key, v)" />
+            @update:meta="(v: any) => onFieldMeta(field.key, v)"
+            @update:data="(v: any) => emit('update:data', v)" />
         </div>
       </section>
     </div>
@@ -193,6 +195,9 @@ function buildGroups(fieldKeys: string[], propsMap: Record<string, any>, xGroups
 
   for (const key of fieldKeys) {
     const schema = propsMap[key]
+    // Hidden persistence fields (for example an instance config edited by its
+    // own modal) must not create an empty titled/_default group card.
+    if (schema?.['x-widget'] === 'hidden' || schema?.['x-chronicle-class'] === 'native-hidden') continue
     // Skip fields whose x-visible-when condition is not met
     if (!isFieldVisible(schema)) continue
     const groupKey = schema['x-group'] || '_default'

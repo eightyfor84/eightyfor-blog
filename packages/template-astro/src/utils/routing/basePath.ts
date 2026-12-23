@@ -18,6 +18,9 @@ export function withBase(path: string): string {
   if (!path.startsWith('/') || path.startsWith('//')) return path
   const base = BASE_PATH.replace(/\/+$/, '')
   if (!base) return path
+  // Callers may pass a route already produced by buildLocalizedPath(), which
+  // includes the base in localized builds. Keep prefixing idempotent.
+  if (path === base || path.startsWith(`${base}/`)) return path
   return `${base}${path}`
 }
 

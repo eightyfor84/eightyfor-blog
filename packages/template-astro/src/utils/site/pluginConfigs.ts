@@ -32,7 +32,9 @@ export const PLUGIN_STORAGE: Record<string, PluginStorageDef> = {
   'ai-enhance': { siteKey: 'ai-enhance' },
   friends: { siteKey: 'friends', contentKey: 'cards' },
   collections: { siteKey: 'collections', contentKey: 'collections' },
-  carousel: { siteKey: 'carousel', contentKey: 'slides' },
+  // Carousel is a data model, not a reusable library: slides live in each
+  // host instance (homepage.coverCarousel / card.carousel), never in content.yml.
+  carousel: { siteKey: 'carousel' },
 }
 
 export const PLUGIN_KEYS = Object.keys(PLUGIN_STORAGE)

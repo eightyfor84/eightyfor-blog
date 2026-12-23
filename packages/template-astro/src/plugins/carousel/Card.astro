@@ -4,10 +4,19 @@ import { dataSource } from '../../data';
 import SiteCarousel from './SiteCarousel.astro';
 import { resolveCarouselOptions } from './runtime';
 
+interface Props {
+  card?: { type?: string; config?: Record<string, any> };
+  locale?: string;
+  t?: (key: string) => string;
+}
+
 const locale = Astro.props.locale || getLocale(Astro.locals);
+const card = Astro.props.card;
 const settings = dataSource.getPublicSettings() as Record<string, any>;
-const t = (key: string) => getTranslation(locale, key);
-const options = await resolveCarouselOptions(settings, locale, t);
+const t = Astro.props.t || ((key: string) => getTranslation(locale, key));
+// Slides and overrides belong to this card only. Plugin config contributes
+// global defaults inside resolveCarouselOptions, never another instance's data.
+const options = await resolveCarouselOptions(settings, locale, t, card?.config);
 ---
 
 {options.slides.length > 0 && (

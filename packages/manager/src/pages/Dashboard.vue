@@ -527,10 +527,7 @@ onBeforeUnmount(() => {
 
         <article class="home-panel home-quick">
           <div class="home-panel__head">
-            <div>
               <h3>{{ t('dashboard.quickActions') }}</h3>
-            </div>
-            <span class="home-panel__spark" aria-hidden="true">✦</span>
           </div>
           <div class="home-quick__grid">
             <div v-for="action in quickActions" :key="action.id" class="home-quick__cell"
@@ -652,7 +649,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else class="home-empty">
             <p>{{ t('dashboard.noRecentPosts') }}</p>
-            <button type="button" class="home-empty__btn" @click="router.push('/editor')">{{ t('dashboard.newArticle') }} →</button>
+            <button type="button" class="primary" @click="router.push('/editor')">{{ t('dashboard.newArticle') }} →</button>
           </div>
         </article>
 
@@ -711,7 +708,6 @@ onBeforeUnmount(() => {
 .home-panel { padding: 1.15rem; min-width: 0; }
 .home-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; margin-bottom: .8rem; }
 .home-panel__head h3 { margin: .18rem 0 0; font-size: 1.05rem; line-height: 1.25; }
-.home-panel__spark { color: var(--accent); font-size: 1.2rem; opacity: .8; }
 .home-text-link { border: 0; padding: 0; background: transparent; color: var(--comp-text-sec); font: inherit; font-size: .78rem; cursor: pointer; white-space: nowrap; }
 .home-text-link:hover { color: var(--accent); }
 
@@ -731,9 +727,14 @@ onBeforeUnmount(() => {
 .home-carousel__arrow svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .home-carousel__arrow--prev { left: .85rem; }
 .home-carousel__arrow--next { right: .85rem; }
-.home-carousel__dots { position: absolute; z-index: 3; right: 1.25rem; bottom: 1.1rem; display: flex; align-items: center; gap: .3rem; }
-.home-carousel__dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.38); cursor: pointer; transition: width .2s ease, background .2s ease; }
-.home-carousel__dot.is-active { width: 19px; background: #b6ffe8; }
+.home-carousel__dots { position: absolute; z-index: 3; right: 1.25rem; bottom: 1.1rem; display: flex; align-items: center; gap: 0; }
+/* The dashboard carousel is a card, so its transparent padded boxes use the
+   compact 6px set: a 6px dot in an 18px box, or a 24×6px pill in a 36px box. */
+.home-carousel__dot { box-sizing: border-box; display: grid; place-items: center; width: 18px; height: 18px; padding: 6px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; transition: width .2s ease; }
+.home-carousel__dot::before { content: ''; display: block; width: 6px; height: 6px; border-radius: 999px; background-color: rgba(255,255,255,.38); transition: width .2s ease, background-color .2s ease; }
+.home-carousel__dot.is-active { width: 36px; height: 18px; background: transparent; }
+.home-carousel__dot.is-active::before { width: 24px; height: 6px; background-color: #b6ffe8; }
+.home-carousel__dot:focus-visible { outline: 2px solid #b6ffe8; outline-offset: 3px; }
 .home-slide-fade-enter-active, .home-slide-fade-leave-active { transition: opacity .28s ease, transform .28s ease; }
 .home-slide-fade-enter-from { opacity: 0; transform: scale(1.012); }
 .home-slide-fade-leave-to { opacity: 0; }
@@ -795,7 +796,6 @@ onBeforeUnmount(() => {
 .home-post-card__arrow { color: var(--comp-text-sec); font-size: .8rem; flex: 0 0 auto; }
 .home-empty { display: grid; justify-items: start; gap: .6rem; padding: .8rem 0; color: var(--comp-text-sec); font-size: .82rem; }
 .home-empty p { margin: 0; }
-.home-empty__btn { border: 1px solid var(--accent); border-radius: 8px; padding: .35rem .65rem; background: var(--accent-bg); color: var(--accent); font: inherit; cursor: pointer; }
 
 .home-tags__count { color: var(--comp-text-sec); font: .72rem var(--app-font-stack-mono, monospace); border: 1px solid var(--border-color); border-radius: 99px; padding: .18rem .55rem; }
 .home-tag-cloud { min-height: 210px; display: grid; place-items: center; overflow: hidden; }
@@ -843,7 +843,7 @@ onBeforeUnmount(() => {
   .home-slide__title { font-size: 1.35rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-slide-fade-enter-active, .home-slide-fade-leave-active, .home-slide__img, .home-quick__item, .home-post-card, .home-carousel__dot { transition: none; }
+.home-slide-fade-enter-active, .home-slide-fade-leave-active, .home-slide__img, .home-quick__item, .home-post-card, .home-carousel__dot, .home-carousel__dot::before { transition: none; }
   .home-quick__item:hover, .home-post-card:hover { transform: none; }
   .home-quick__item.is-busy .home-quick__icon { animation: none; }
 }

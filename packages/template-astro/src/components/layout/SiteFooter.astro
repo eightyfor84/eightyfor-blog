@@ -6,7 +6,7 @@ import { getLocale, getTranslation, type Locale } from '../../utils/site/i18n';
 import { buildSiteFooterLinks } from '../../utils/site/siteFooter';
 
 interface Props {
-  locale?: 'en' | 'zh-CN';
+  locale?: Locale;
   settings?: any;
   featureFlags?: Record<string, boolean>;
   t?: (key: string) => string;

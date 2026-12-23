@@ -1,6 +1,6 @@
 # Chronicle
 
-[![Version](https://img.shields.io/badge/version-4.0.3-2f855a)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.1.0-2f855a)](CHANGELOG.md)
 [![Codename](https://img.shields.io/badge/codename-Next%20Tale-2f855a)](#)
 
 [中文](README.zh.md) English
@@ -116,6 +116,29 @@ npm run dev:demo     # dev server rendering the demo site → http://localhost:4
 npm run preview:demo # after `npm run build:demo`
 ```
 
+`npm run gallery` starts an Astro dev server with a small static gallery
+showcase fixture (no demo content is required) and reads the active site data
+for actual appearance and background settings. It serves the development-only
+gallery at http://localhost:8322/__gallery and puts
+the full `markdown-showcase` render, abstract components, live color swatches
+and the real Layout background layer on one page. The top-right controls can
+hide the content to show only the background layer, hide the background layer,
+or switch light/dark for review. The gallery route is injected only by this
+command and is never included in a production build. `?bgOnly=1` and `?noBg=1`
+link directly to the two preview modes. The command opens the browser for you;
+while gallery mode is active, both `/` and `/gallery` redirect to
+`/__gallery`. Pass `--no-open` to keep the server headless. The page is
+English-only and its Surface modifier lab toggles `interactive`,
+`interactive--hl` and `interactive--motion` on the Spotlight and Listing
+samples; the Overlay sample remains static with no glow. Color swatches use
+the full row and show every token twice: as a background fill and as a
+foreground text sample. Its CSS stats report reads the emitted stylesheets in
+the production `dist/` directory: count, total size, Gzip/Brotli totals,
+average and largest size, plus raw/Gzip/Brotli sizes for every CSS artifact.
+Rebuild to refresh it. While Gallery is running, open it from CMS **Version &
+preview → Development Gallery**, or from the **Development Gallery** quick action
+on the CMS Home.
+
 Then write your own site:
 
 ```bash
@@ -136,11 +159,11 @@ The reset commands stay useful once you have been editing (all accept `--dry-run
 
 Then make it yours:
 
-1. **`data/site.yml`** — site name, description, accent colour, home page mode, RSS, analytics and post-page metadata. Plugin behaviour and content live under `data/plugins/<id>/config.yml` and `content.yml`.
+1. **`data/site.yml`** — site name, description, accent colour, home page mode, RSS, analytics and post-page metadata. Plugin behaviour and reusable library content live under `data/plugins/<id>/config.yml` and `content.yml`. The carousel is not a library: its plugin file holds global defaults only, and each cover-deck or card instance stores its own slides in the homepage settings.
 2. **`data/profile.yml`** — author name, bio, links. Avatars go in `data/avatar/` (auto-discovered).
 3. **`SITE_URL`** — one repository variable (Settings → Variables) or a root Pages repo; it feeds RSS, `sitemap.xml` and `robots.txt`. See [Deployment](#deployment).
 4. **Brand assets** — `npm run assets` regenerates the default social card (`public/branding/og-default.png`), the favicon set and `site.webmanifest` from the site name, description and accent colour in `data/site.yml`. To use your own icons, drop `favicon.svg` / `favicon-32.png` / `favicon.ico` / `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` into `data/branding/` (directory as setting, like avatars), or enable **Use Avatar as Icon** in the appearance settings to use `data/avatar/site.*` (falling back to the first image in `data/avatar/`). Explicit files win over the avatar.
-5. **Write posts** — `data/posts/<slug>/index.md` with YAML frontmatter, or use the CMS (`npm run dev:cms`). Add `image: /assets/cover.jpg` (or an absolute URL) for the post's social-preview card; it also upgrades `twitter:card` to `summary_large_image`.
+5. **Write posts** — `data/posts/<slug>/index.md` with YAML frontmatter, or use the CMS (`npm run dev:cms`). Add `image: /assets/social.jpg` (or an absolute URL) for the post's social-preview card; it also upgrades `twitter:card` to `summary_large_image`. Add `cover: /assets/hero.jpg` (`asset://file`, `/path`, `https://…`, or a path relative to the post folder) for the editorial cover on the article, blog cards and home stream; the editor's **Properties** panel includes a cover picker.
 6. **Commit and push** — CI builds and deploys.
 
 ## Markdown
@@ -207,7 +230,11 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 | `npm run dev` | Alias of `dev:astro` — the blog template with live reload |
 | `npm run dev:cms` | CMS in the browser → http://localhost:5173 |
 | `npm run dev:astro` | Blog template with live reload → http://localhost:4321 |
-| `npm run stop` | Free the dev ports (5173 / 4321) |
+| `npm run gallery` | Astro dev + actual site settings → http://localhost:8322/__gallery (Markdown, components, swatches, background layer) |
+| `npm run test:unit` | Fast unit suite only: generator, package and starter tests — no build, runtime benchmark or browser |
+| `npm run test:all` | Full suite: unit + build/runtime Web Vitals + encoding (`--json` / `--html` for reports) |
+| `npm run test:performance` | Production build timing and desktop/mobile CLS/LCP/TBT; `--baseline <ref>` compares a Git baseline |
+| `npm run stop` | Free the dev ports (5173 / 4321 / 8322) |
 | `npm run typecheck` | Type-check manager / gen / shared |
 
 **Build, preview and demo content**
@@ -251,7 +278,7 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 | `npm run test:cms` | Browser-mode CMS end-to-end (needs Chrome) |
 | `npm run check:base -- --dir dist --base /repo/` | Every absolute link carries the base path |
 | `npm run check:encoding` | Detect mojibake / broken encoding in sources and content |
-| `npm run check:markdown` | SSG vs CMS markdown renderer parity (43-case corpus) |
+| `npm run check:markdown` | SSG vs CMS markdown renderer parity (45-case corpus) |
 | `npm run check:export` | Export packaging (ZIP layout, renaming, CRC) + print sanitisation |
 | `npm run check:critical` | Verifies the inlined critical CSS covers every above-the-fold box; needed before enabling deferred component CSS |
 | `npm run check:commands` | Fail when a `package.json` script is missing from this table |
@@ -265,6 +292,19 @@ Every script in the root `package.json`, in one place — `npm run` lists the na
 | `npm run ai:summaries` | Generate AI summaries for posts (needs `ai-enhance` enabled) |
 | `npm run shots` | Regenerate `demo-desktop.png` / `demo-mobile.png` |
 
+**Language packs and plugins**
+
+| Command | What it does |
+|:--|:--|
+| `npx chronicle-gen language add <package>` | Install a language pack from npm (optional `--registry <url>` / `--force`) |
+| `npx chronicle-gen language list` | List built-in and installed language packs |
+| `npx chronicle-gen plugin add <package>` | Install a plugin package from npm (optional `--registry <url>` / `--force`) |
+| `npx chronicle-gen plugin list` | List installed external plugins |
+
+The Plugins page installs both plugins and language packs; Appearance → Language
+links to it. Package metadata, install paths and the local-tarball CLI form are
+documented in [docs/packages.md](docs/packages.md).
+
 ## Checks
 
 ```bash
@@ -273,7 +313,7 @@ npm test                      # post indexer unit tests
 npm run verify:isolation      # collections disabled → no page/layout/index/CSS residue
 npm run verify:isolation:all  # every optional plugin disabled
 npm run check:base -- --dir dist --base /repo/   # every absolute link carries the base path
-npm run check:markdown        # SSG vs CMS markdown renderer parity (43-case corpus)
+npm run check:markdown        # SSG vs CMS markdown renderer parity (45-case corpus)
 npm run check:export          # export ZIP layout + print sanitisation
 npm run check:commands        # every package.json script documented
 npm run test:cms              # browser-mode CMS: icon setting + avatar upload, end to end (needs Chrome)
@@ -285,7 +325,7 @@ npm run test:cms              # browser-mode CMS: icon setting + avatar upload, 
 
 `npm run build:astro` is the supported **deploy** path: it renders the template and syncs everything into `dist/`. **`dist/` is the deployable site.** (`packages/template-astro/dist/` is the generator's intermediate directory — don't deploy it.)
 
-`astro build` is also a supported entry point on its own: the post index (`data/posts/index.json`) is rebuilt by the build itself (the `chronicle-data-index` step in `astro.config.mjs`), so `npm run build --workspace=@chronicle/template-astro` — or a bare `npx astro build` inside `packages/template-astro/` — renders the same site into `packages/template-astro/dist/`. That directory is for inspecting output; deploy the synced `dist/`.
+Language selection is CMS-managed. `data/site.yml` owns the ordered `language.enabled` list; the first enabled pack is the default language. One enabled pack builds a single-language site at the deployment root without language routes or a language menu; two or more enabled packs build every locale under its segment and write no-language aliases at the dist root. Legacy `language.singleLang` is still understood when reading old data: `true` keeps only the first enabled pack as the single-language default. Available packs are merged from `src/locales/registry/builtin.json` and installed packs in `registry/installed.json`; each pack has a `src/locales/<code>.json` dictionary. The Appearance page edits the enabled list and links to the Plugins page for installing packs from npm; see [docs/packages.md](docs/packages.md). The generator builds all enabled locales in one Astro pass by injecting locale-prefixed routes; the pages under `src/pages/` stay language-neutral and `src/routes/` carries the route build plan. Delete `src/routes/` (or run `astro build` directly) and the template falls back to plain single-language Astro directory routing; the post index is still rebuilt by the `chronicle-data-index` step in `astro.config.mjs`. Color locking is also a CMS setting: `appearance.lockColorScheme: true` fixes readers to `appearance.colorScheme`, hides the reader switch and ignores stored preferences; when that scheme is light or dark, the build strips the opposite color-mode CSS. `follow` keeps both schemes because the system chooses. **Color Wash** (`appearance.colorTint`: `off` / `theme` / `custom`, default `off`, with `appearance.colorTintColor` for the custom source) mixes one source color into the page background and `.mtl-container` in both modes; surface, inset and overlay materials stay unchanged. `appearance.colorTintStrength` (1–100, default 20) scales the relative wash strength; at 100% the mix is 12% light / 20% dark, and the default 20% gives 2.4% light / 4% dark. It is implemented only in Aurora. Aurora's material system now carries both `mtl-surface--spotlight` (persistent glass, direct hover glow) and `mtl-surface--listing` (the former Aurora Lite faint idle / glass hover / active-focus material); Aurora Lite has been folded into Aurora and Aurora is the active default theme. A direct Astro build writes to `packages/template-astro/dist/` for inspection only; deploy the generator's `dist/`.
 
 **`SITE_URL` is build-time config, resolved automatically.** RSS, `sitemap.xml` and the `Sitemap:` line in `robots.txt` use it for absolute links. The build reads the `SITE_URL` environment variable and falls back to `http://localhost:4321` for local dev. Both `SITE_URL` and `BASE_PATH` are declared in the Astro env schema (`env.schema` in `astro.config.mjs`): app code can read them typed via `astro:env/server`, and a malformed origin fails the build instead of shipping broken canonical links.
 

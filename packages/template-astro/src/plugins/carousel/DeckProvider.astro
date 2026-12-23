@@ -14,7 +14,8 @@ const locale = Astro.props.locale || getLocale(Astro.locals);
 const settings = Astro.props.settings || (dataSource.getPublicSettings() as Record<string, any>);
 const mode = Astro.props.mode || 'cover';
 const t = (key: string) => getTranslation(locale, key);
-const options = await resolveCarouselOptions(settings, locale, t);
+// The deck is its own carousel instance; plugin config supplies defaults only.
+const options = await resolveCarouselOptions(settings, locale, t, settings?.coverCarousel);
 ---
 
 {options.slides.length > 0 && (
