@@ -1,11 +1,12 @@
 ---
 title: Chronicle 的 2026
 date: 2026-12-23T16:13:50.709Z
-updatedAt: 2026-12-23T17:15:56.657Z
+updatedAt: 2026-12-23T17:25:30.637Z
 tags: Notes, 2026, summary
 author: $site$
 aiGenerated: false
 status: published
+featured: true
 cover: asset://2026-12-24_001223.png
 font: sans
 lang: zh-CN

@@ -18,9 +18,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "AuthorDNA",
-            "path": "AuthorDNA",
-            "slug": "authordna"
+            "name": "小玩具和杂谈",
+            "path": "小玩具和杂谈"
           }
         ]
       }
@@ -32,7 +31,7 @@
       "updatedAt": "2026-08-11T21:56:54.528Z",
       "tags": [
         "Notes",
-        "theme",
+        "Theme",
         "SBTI"
       ],
       "featured": false,
@@ -48,8 +47,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "Stories to tell",
-            "path": "Stories to tell / content theme",
+            "name": "故事、故人",
+            "path": "故事、故人 / content theme",
             "slug": "stories-to-tell"
           }
         ]
@@ -61,7 +60,7 @@
       "date": "2026-12-23T15:26:10.000Z",
       "tags": [
         "Notes",
-        "theme"
+        "Theme"
       ],
       "featured": false,
       "status": "published",
@@ -76,8 +75,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "Stories to tell",
-            "path": "Stories to tell / content theme",
+            "name": "故事、故人",
+            "path": "故事、故人 / content theme",
             "slug": "stories-to-tell"
           }
         ]
@@ -89,7 +88,7 @@
       "date": "2026-12-23T15:26:10.000Z",
       "tags": [
         "Notes",
-        "theme"
+        "Theme"
       ],
       "featured": false,
       "status": "published",
@@ -104,8 +103,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "Stories to tell",
-            "path": "Stories to tell / content theme",
+            "name": "故事、故人",
+            "path": "故事、故人 / content theme",
             "slug": "stories-to-tell"
           }
         ]
@@ -137,8 +136,8 @@
       "updatedAt": "2026-12-04T07:13:59.907Z",
       "tags": [
         "Notes",
-        "story",
-        "theme"
+        "Story",
+        "Theme"
       ],
       "featured": true,
       "status": "published",
@@ -153,8 +152,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "Stories to tell",
-            "path": "Stories to tell",
+            "name": "故事、故人",
+            "path": "故事、故人",
             "slug": "stories-to-tell"
           }
         ]
@@ -185,7 +184,7 @@
       "updatedAt": "2026-08-11T22:23:54.544Z",
       "tags": [
         "Notes",
-        "theme"
+        "Theme"
       ],
       "featured": false,
       "status": "published",
@@ -197,8 +196,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "Stories to tell",
-            "path": "Stories to tell / content theme",
+            "name": "故事、故人",
+            "path": "故事、故人 / content theme",
             "slug": "stories-to-tell"
           }
         ]
@@ -211,7 +210,7 @@
       "updatedAt": "2026-08-11T21:53:33.211Z",
       "tags": [
         "Notes",
-        "theme"
+        "Theme"
       ],
       "featured": false,
       "status": "published",
@@ -223,8 +222,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "Stories to tell",
-            "path": "Stories to tell / content theme",
+            "name": "故事、故人",
+            "path": "故事、故人 / content theme",
             "slug": "stories-to-tell"
           }
         ]
@@ -251,6 +250,38 @@
       "type": "article"
     },
     {
+      "id": "chronicle-2026-summary",
+      "title": "Chronicle 的 2026",
+      "date": "2026-12-23T16:13:50.709Z",
+      "updatedAt": "2026-12-23T17:25:30.637Z",
+      "tags": [
+        "Notes",
+        "2026",
+        "Summary"
+      ],
+      "featured": true,
+      "lang": "zh-CN",
+      "status": "published",
+      "summary": "时间：2026-02 至 2026-07",
+      "cover": "asset://2026-12-24_001223.png",
+      "font": "sans",
+      "author": "$site$",
+      "authors": [
+        "$site$"
+      ],
+      "aiGenerated": false,
+      "type": "article",
+      "extensions": {
+        "collections": [
+          {
+            "name": "故事、故人",
+            "path": "故事、故人",
+            "slug": "stories-to-tell"
+          }
+        ]
+      }
+    },
+    {
       "id": "chronicle-aurora",
       "title": "推出 Chronicle Aurora",
       "date": "2026-08-06T18:04:05.379Z",
@@ -273,8 +304,8 @@
       "extensions": {
         "collections": [
           {
-            "name": "Chronicle Docs",
-            "path": "Chronicle Docs / Changelog",
+            "name": "Chronicle 文档",
+            "path": "Chronicle 文档 / Changelog",
             "slug": "chronicle-docs"
           }
         ]
@@ -286,7 +317,7 @@
       "date": "2026-08-11T14:48:25.932Z",
       "updatedAt": "2026-12-04T07:48:10.065Z",
       "tags": [
-        "design",
+        "Design",
         "chronicle",
         "Blogs"
       ],
@@ -303,25 +334,12 @@
       "extensions": {
         "collections": [
           {
-            "name": "Chronicle Docs",
-            "path": "Chronicle Docs",
+            "name": "Chronicle 文档",
+            "path": "Chronicle 文档",
             "slug": "chronicle-docs"
           }
         ]
       }
-    },
-    {
-      "title": "Chronicle 的 2026",
-      "date": "2026-12-23T16:13:50.709Z",
-      "tags": [
-        "Notes",
-        "2026",
-        "summary"
-      ],
-      "status": "published",
-      "summary": "",
-      "featured": false,
-      "id": "chronicle-2026-summary"
     }
   ]
 }

@@ -1,6 +1,6 @@
 collections:
-  - name: Stories to tell
-    description: Stories of Chronicle, abd stories around Chronicle.
+  - name: 故事、故人
+    description: Chronicle的故事，和Chronicle身边的故事。
     cover: asset://1774947821473_vly1_177494760300-737.webp
     slug: stories-to-tell
     nodes:
@@ -20,8 +20,16 @@ collections:
             type: post
           - id: 27s1-2
             type: post
-  - name: Chronicle Docs
-    description: Offical Documents of Chronicle Project
+      - id: chronicle-2026-summary
+        type: post
+    i18n:
+      zh-CN:
+        name: ""
+        description: ""
+    primary: false
+    appendMode: start
+  - name: Chronicle 文档
+    description: Chronicle 项目的官方文档
     cover: asset://1770891564693_cktp_.png
     slug: chronicle-docs
     nodes:
@@ -37,19 +45,21 @@ collections:
           - id: ""
             type: group
             title: changelog
-            children:
-              - id: b792d6ca-5efb-405e-84d2-609f056d4be9
-                type: post
-              - id: 9fad38a2-cf83-476b-bbab-5c097a1180fc
-                type: post
-          - id: 88394cb9-6f3b-4c20-a950-e6d74ea912a0
-            type: post
+            children: []
       - id: chronicle-aurora-css
         type: post
-  - name: AuthorDNA
-    description: the offical docs of AuthorDNA, an AI-powered writing assistant.
-    cover: asset://1780412391392_8rqy_2026-06-02225940.png
-    slug: authordna
+    primary: false
+    i18n:
+      zh-CN:
+        name: ""
+        description: ""
+  - name: 小玩具和杂谈
+    description: 可能是一些想法，也可能是一段demo，甚至也可能是一场梦境。
     nodes:
       - id: 249931ea-c899-45a5-9daa-9b6fe0089a41
         type: post
+    i18n:
+      zh-CN:
+        name: ""
+        description: ""
+    cover: asset://1777918273946_frjb_R-C.jpg
