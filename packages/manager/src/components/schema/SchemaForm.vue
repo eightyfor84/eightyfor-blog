@@ -27,7 +27,8 @@
             :field-meta="fieldMetaMap?.[group.toggleField.key]"
             :form-data="data"
             @update:model-value="(v: any) => setToggleValue(group, v)"
-            @update:meta="(v: any) => onToggleMeta(group, v)" />
+            @update:meta="(v: any) => onToggleMeta(group, v)"
+            @update:data="(v: any) => emit('update:data', v)" />
         </div>
 
         <div class="group-fields" :class="{ 'is-disabled': isGroupDisabled(group) }">
@@ -36,7 +37,8 @@
             :disabled-text="disabledText(field)" :field-meta="fieldMetaMap?.[field.key]"
             :form-data="data"
             @update:model-value="(v: any) => setValue(field.key, v)"
-            @update:meta="(v: any) => onFieldMeta(field.key, v)" />
+            @update:meta="(v: any) => onFieldMeta(field.key, v)"
+            @update:data="(v: any) => emit('update:data', v)" />
         </div>
       </section>
     </div>

@@ -612,7 +612,7 @@
     "coverDeckUnavailable": "当前不可用",
     "coverDeckUnavailableHint": "所选封面插件已禁用或未安装，将回退到自动。",
     "coverDeckDisabledHint": "该插件已禁用，请更换来源或在「插件」中启用。",
-    "coverDeckNoSlidesHint": "该插件已启用，但还没有幻灯片。请在「插件 → 轮播」中添加幻灯片。",
+    "coverDeckNoSlidesHint": "该插件已启用，但封面轮播还没有手动幻灯片。请点击下方「配置轮播」设置。",
     "coverDeckCustomMissingHint": "还没有 data/homepage-cover.html。保存下方编辑器即可创建；否则使用主题默认封面。",
     "coverDeckHtmlTitle": "自定义封面 HTML",
     "coverDeckHtmlPresent": "文件已存在",
@@ -637,7 +637,12 @@
     "slideChooseLanguage": "选择语言",
     "slideAddTranslation": "添加翻译",
     "slideRemoveTranslation": "删除翻译",
-    "slideNoTranslations": "还没有翻译。"
+    "slideNoTranslations": "还没有翻译。",
+    "coverCarouselTitle": "封面轮播",
+    "coverCarouselEntryHint": "幻灯片、来源、播放和布局仅保存在封面轮播实例中。",
+    "coverCarouselStaged": "轮播设置已回填到当前表单，保存首页设置后才会写入 site.yml。",
+    "instanceConfigure": "配置",
+    "instanceConfirm": "确认"
   },
   "postPicker": {
     "inputPlaceholder": "搜索并选择已发布帖子",

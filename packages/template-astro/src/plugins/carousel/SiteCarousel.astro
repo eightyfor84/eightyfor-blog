@@ -3,6 +3,7 @@ import './styles.css';
 import ChronicleImage from '../../components/content/ChronicleImage.astro';
 import { resolveCarouselImage, type CarouselOptions } from './data';
 import { getTranslation } from '../../utils/site/i18n';
+import { withBase } from '../../utils/routing/basePath';
 
 interface Props {
   slides: CarouselOptions['slides'];
@@ -110,7 +111,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
             {slide.link && (
               <a
                 class="site-carousel__cta"
-                href={slide.link}
+                href={withBase(slide.link)}
                 target={slide.openInNewTab ? '_blank' : undefined}
                 rel={slide.openInNewTab ? 'noopener noreferrer' : undefined}
                 tabindex={index === 0 ? 0 : -1}

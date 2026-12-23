@@ -2,22 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "chronicle:carousel",
   "title": {
-    "en": "Carousel",
-    "zh-CN": "轮播"
+    "en": "Carousel defaults",
+    "zh-CN": "轮播默认值"
   },
   "description": {
-    "en": "Slides, playback and layout for the built-in homepage carousel. Select it as the cover deck source in Site → Home, or add the Carousel card in Homepage card flow.",
-    "zh-CN": "内置首页轮播的幻灯片、播放与布局设置。可在「站点 → 首页 → Cover deck」选作封面来源，也可在首页卡片流中添加「轮播」卡片。"
+    "en": "Plugin-wide defaults only. Slides and per-instance settings belong to each Carousel instance on the host page, not to this plugin.",
+    "zh-CN": "仅插件级默认值。幻灯片和各实例设置属于宿主页面中的每个轮播实例，不由插件集中保存。"
   },
   "type": "object",
   "x-groups": {
-    "slides": {
-      "label": {
-        "en": "Slides",
-        "zh-CN": "幻灯片"
-      },
-      "order": 1
-    },
     "behavior": {
       "label": {
         "en": "Playback",
@@ -34,143 +27,6 @@
     }
   },
   "properties": {
-    "slides": {
-      "type": "array",
-      "x-widget": "card-list",
-      "x-card-title-key": "title",
-      "x-card-image-key": "image",
-      "x-card-subtitle-key": "description",
-      "x-card-no-profile": true,
-      "x-group": "slides",
-      "x-order": 2,
-      "title": {
-        "en": "Slides",
-        "zh-CN": "幻灯片"
-      },
-      "description": {
-        "en": "Slides may bring their own image. Omit image to use built-in cover artwork; set it to an empty string (or null) to render text only. Title, description and link are optional; drag cards to reorder.",
-        "zh-CN": "幻灯片可自带图片；省略 image 时使用内置封面图，将 image 设为空字符串（或 null）则显式无图、仅显示文字。标题、描述与链接可选，可拖拽调整顺序。"
-      },
-      "items": {
-        "type": "object",
-        "properties": {
-          "image": {
-            "type": "string",
-            "x-widget": "image-picker",
-            "x-order": 1,
-            "title": {
-              "en": "Image",
-              "zh-CN": "图片"
-            },
-            "description": {
-              "en": "Omit for built-in fallback artwork. Set an empty string for an explicit no-image slide.",
-              "zh-CN": "省略时使用内置兜底封面图；设为空字符串则显式不显示图片。"
-            }
-          },
-          "alt": {
-            "type": "string",
-            "x-widget": "input",
-            "x-order": 2,
-            "title": {
-              "en": "Alt text",
-              "zh-CN": "替代文字"
-            },
-            "description": {
-              "en": "Describe the image for screen readers. Falls back to the title.",
-              "zh-CN": "供读屏使用的图片说明；留空时使用标题。"
-            }
-          },
-          "title": {
-            "type": "string",
-            "x-widget": "input",
-            "x-order": 3,
-            "title": {
-              "en": "Title",
-              "zh-CN": "标题"
-            }
-          },
-          "description": {
-            "type": "string",
-            "x-widget": "textarea",
-            "x-order": 4,
-            "title": {
-              "en": "Description",
-              "zh-CN": "描述"
-            }
-          },
-          "link": {
-            "type": "string",
-            "x-widget": "input",
-            "x-order": 5,
-            "title": {
-              "en": "Link",
-              "zh-CN": "链接"
-            },
-            "description": {
-              "en": "Site path or URL, for example /blogs/ or https://example.com.",
-              "zh-CN": "站内路径或完整 URL，例如 /blogs/ 或 https://example.com。"
-            }
-          },
-          "cta": {
-            "type": "string",
-            "x-widget": "input",
-            "x-order": 6,
-            "title": {
-              "en": "Link label",
-              "zh-CN": "链接文字"
-            },
-            "description": {
-              "en": "Optional button text. Leave empty for the localized default.",
-              "zh-CN": "可选按钮文字；留空时使用本地化的默认文字。"
-            }
-          },
-          "openInNewTab": {
-            "type": "boolean",
-            "default": false,
-            "x-widget": "toggle",
-            "x-order": 7,
-            "title": {
-              "en": "Open link in a new tab",
-              "zh-CN": "在新标签页打开链接"
-            }
-          },
-          "i18n": {
-            "type": "object",
-            "x-widget": "hidden",
-            "x-order": 8,
-            "title": {
-              "en": "Translations",
-              "zh-CN": "翻译"
-            }
-          }
-        }
-      },
-      "x-card-add-title": {
-        "en": "Add slide",
-        "zh-CN": "添加幻灯片"
-      },
-      "x-card-edit-title": {
-        "en": "Edit slide",
-        "zh-CN": "编辑幻灯片"
-      },
-      "x-card-unnamed-label": {
-        "en": "Untitled slide",
-        "zh-CN": "未命名幻灯片"
-      },
-      "x-visible-when": {
-        "field": "source",
-        "notEquals": "recent"
-      },
-      "x-translations": {
-        "property": "i18n",
-        "fields": [
-          "title",
-          "description",
-          "cta",
-          "alt"
-        ]
-      }
-    },
     "autoplay": {
       "type": "boolean",
       "default": true,

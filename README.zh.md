@@ -1,6 +1,6 @@
 # Chronicle
 
-[![Version](https://img.shields.io/badge/version-4.0.3-2f855a)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.1.0-2f855a)](CHANGELOG.md)
 [![Codename](https://img.shields.io/badge/codename-Next%20Tale-2f855a)](#)
 
 中文 [English](README.md)
@@ -107,6 +107,19 @@ npm run dev:demo     # 用演示内容起开发服务器 → http://localhost:43
 npm run preview:demo # 先 npm run build:demo 之后再预览
 ```
 
+`npm run gallery` 会用一份很小的 Gallery 展示用静态 fixture 启动 Astro 开发服务器（无需 demo 内容），并从当前站点数据读取实际外观与背景设置，在
+http://localhost:8322/__gallery 提供只用于开发的 Gallery 页面。它把完整的
+`markdown-showcase` 渲染、抽象组件、实时色卡和 Layout 的真实背景层放在同一页；
+右上角控件可以隐藏页面内容只看背景层、隐藏背景层，或切换明暗检查配色。该路由只由
+此命令注入，不会进入生产构建。`?bgOnly=1` 和 `?noBg=1` 可以直接打开两种预览模式。
+该命令会自动打开浏览器；Gallery 模式下 `/` 和 `/gallery` 都会跳转到 `/__gallery`。
+需要不打开浏览器时加 `--no-open`。页面及控件为全英文，Surface modifier lab 可为 Spotlight
+与 Listing 示例实时切换 `interactive`、`interactive--hl`、`interactive--motion`；Overlay 示例保持静态且没有光晕。
+色卡每项占满整行，分别展示同一 token 作为背景色和前景色。
+CSS stats 报告读取生产 `dist/` 中实际产出的样式文件：数量、总大小、Gzip/Brotli
+总大小、平均值、最大文件，以及每个 CSS 产物的 Raw/Gzip/Brotli 大小；重新构建即可刷新。
+Gallery 运行后，可从 CMS「版本与预览 → 开发 Gallery」或 CMS 首页的「开发 Gallery」快速入口打开。
+
 然后写你自己的站：
 
 ```bash
@@ -127,11 +140,11 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 
 然后改成你自己的内容：
 
-1. **`data/site.yml`** — 站点名、描述、强调色、首页模式、RSS、统计和文章页元信息。插件行为与内容在 `data/plugins/<id>/config.yml` 和 `content.yml`。
+1. **`data/site.yml`** — 站点名、描述、强调色、首页模式、RSS、统计和文章页元信息。插件行为与可复用库内容在 `data/plugins/<id>/config.yml` 和 `content.yml`。轮播不是库：其插件文件只保存全局默认值，封面轮播与每张轮播卡片的幻灯片分别保存在所属首页实例中。
 2. **`data/profile.yml`** — 作者名、简介、链接。头像放 `data/avatar/`（自动发现）。
 3. **`SITE_URL`** — 一个仓库变量（Settings → Variables），或使用根 Pages 仓库；RSS、`sitemap.xml` 与 `robots.txt` 都读它。详见[部署](#部署)。
 4. **品牌资产** — `npm run assets` 会读 `data/site.yml` 的站点名、描述与强调色，重新生成默认社交分享图（`public/branding/og-default.png`）、favicon 全套与 `site.webmanifest`。想用自己的图标：把 `favicon.svg` / `favicon-32.png` / `favicon.ico` / `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` 放进 `data/branding/`（目录即设置，和头像一致），或在「外观」设置里打开 **Use Avatar as Icon / 用头像作为站点图标** 改用 `data/avatar/site.*`（没有 site 头像时回退到 `data/avatar/` 的第一张图片）。显式文件优先于头像。
-5. **写文章** — `data/posts/<slug>/index.md` 加 YAML frontmatter，或用 CMS（`npm run dev:cms`）。frontmatter 里加 `image: /assets/cover.jpg`（或绝对地址）即可作为社交分享图，`twitter:card` 也会升级为 `summary_large_image`。
+5. **写文章** — `data/posts/<slug>/index.md` 加 YAML frontmatter，或用 CMS（`npm run dev:cms`）。frontmatter 里加 `image: /assets/social.jpg`（或绝对地址）即可作为社交分享图，`twitter:card` 也会升级为 `summary_large_image`。加 `cover: /assets/hero.jpg`（也可用 `asset://`、站内路径、`https://…` 或文章目录相对路径）即可设置文章页、博客卡片和首页文章流的封面；编辑器的 **属性** 面板提供封面选择器。
 6. **提交推送** — CI 构建并部署。
 
 ## Markdown 语法
@@ -199,7 +212,11 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | `npm run dev` | 等同 `dev:astro` —— 博客模板 + 热更新 |
 | `npm run dev:cms` | 浏览器里的 CMS → http://localhost:5173 |
 | `npm run dev:astro` | 博客模板 + 热更新 → http://localhost:4321 |
-| `npm run stop` | 释放开发端口（5173 / 4321） |
+| `npm run gallery` | Astro 开发服务器 + 当前站点设置 → http://localhost:8322/__gallery（Markdown、组件、色卡、背景层） |
+| `npm run test:unit` | 仅运行快速单元测试：生成器、包与脚手架测试，不触发构建、运行时基准或浏览器 |
+| `npm run test:all` | 全量测试：单元 + 构建/运行时 Web Vitals + 编码检查（`--json` / `--html` 输出报告） |
+| `npm run test:performance` | 生产构建耗时与桌面/移动端 CLS/LCP/TBT；`--baseline <ref>` 对比 Git 基线 |
+| `npm run stop` | 释放开发端口（5173 / 4321 / 8322） |
 | `npm run typecheck` | 类型检查 manager / gen / shared |
 
 **构建、预览与 demo 内容**
@@ -243,7 +260,7 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | `npm run test:cms` | 浏览器模式 CMS 端到端（需要 Chrome） |
 | `npm run check:base -- --dir dist --base /repo/` | 所有绝对链接都带 base 前缀 |
 | `npm run check:encoding` | 检测源码与内容里的乱码/编码损坏 |
-| `npm run check:markdown` | SSG 与 CMS 两套 markdown 渲染器对拍（43 条语料） |
+| `npm run check:markdown` | SSG 与 CMS 两套 markdown 渲染器对拍（45 条语料） |
 | `npm run check:export` | 导出打包（ZIP 结构、重命名、CRC）与打印剥离 |
 | `npm run check:critical` | 校验内联 critical CSS 是否覆盖首屏所有盒子；启用组件 CSS 延迟前必跑 |
 | `npm run check:commands` | 有脚本没写进这张表时报错 |
@@ -257,6 +274,17 @@ reset 命令在改过内容之后仍然有用（都支持 `--dry-run`，如 `npm
 | `npm run ai:summaries` | 为文章生成 AI 摘要（需开启 `ai-enhance`） |
 | `npm run shots` | 重新生成 `demo-desktop.png` / `demo-mobile.png` |
 
+**语言包与插件**
+
+| 命令 | 作用 |
+|:--|:--|
+| `npx chronicle-gen language add <package>` | 从 npm 安装语言包（可选 `--registry <url>` / `--force`） |
+| `npx chronicle-gen language list` | 列出内置与已安装语言包 |
+| `npx chronicle-gen plugin add <package>` | 从 npm 安装插件包（可选 `--registry <url>` / `--force`） |
+| `npx chronicle-gen plugin list` | 列出已安装的外部插件 |
+
+插件页同时安装插件与语言包，外观 → 语言提供跳转链接。包格式、安装位置和命令行本地 tarball 写法见 [docs/packages.md](docs/packages.md)。
+
 ## 自检
 
 ```bash
@@ -265,7 +293,7 @@ npm test                      # 文章索引器单测
 npm run verify:isolation      # 关闭 collections 后无页面/布局/索引/CSS 残留
 npm run verify:isolation:all  # 关闭全部可选插件后无残留
 npm run check:base -- --dir dist --base /repo/   # 所有绝对链接都带 base 前缀
-npm run check:markdown        # SSG 与 CMS 两套 markdown 渲染器对拍（43 条语料）
+npm run check:markdown        # SSG 与 CMS 两套 markdown 渲染器对拍（45 条语料）
 npm run check:export          # 导出 ZIP 结构 + 打印剥离
 npm run check:commands        # 每个 package.json 脚本都有文档
 npm run test:cms              # 浏览器模式 CMS：图标设置 + 头像上传，端到端（需要 Chrome）
@@ -278,6 +306,8 @@ npm run test:cms              # 浏览器模式 CMS：图标设置 + 头像上�
 `npm run build:astro` 是受支持的**部署**路径：渲染模板 → 同步到 `dist/`。**`dist/` 才是可部署的站点。**（`packages/template-astro/dist/` 只是 gen 的中间目录，不要部署它。）
 
 `astro build` 本身也是受支持的入口：文章索引（`data/posts/index.json`）由构建自己重建（`astro.config.mjs` 里的 `chronicle-data-index` 步骤），所以 `npm run build --workspace=@chronicle/template-astro`，或在 `packages/template-astro/` 里直接 `npx astro build`，都能渲染出同样的站点到 `packages/template-astro/dist/`。这个目录用于检查产物；部署仍用同步后的 `dist/`。
+
+语言选择是 CMS 设置。`data/site.yml` 保存有序的 `language.enabled` 列表，启用的第一项是默认语言；只启用一个语言包时在部署根目录构建单语言站点，不生成语言路由，也没有语言菜单；启用两个及以上时为每个语言包构建带语言段的路由，并在 dist 根写入无语言别名。读取旧数据时仍兼容 `language.singleLang`：为 `true` 时只保留第一个启用语言包作为单语言默认。可用语言包由 `src/locales/registry/builtin.json` 与已安装的 `registry/installed.json` 合并得到，每个语言包对应一个 `src/locales/<code>.json` 词典。外观页负责编辑启用列表，并链接到插件页安装语言包；详见 [docs/packages.md](docs/packages.md)。生成器通过注入带语言前缀的路由，在单次 Astro 构建中输出所有启用语言；`src/pages/` 下的页面保持语言中立，`src/routes/` 描述生成器如何使用路由方案。删除 `src/routes/`（或直接运行 `astro build`）时，模板回退为普通的单语言 Astro 目录路由；文章索引仍由 `astro.config.mjs` 的 `chronicle-data-index` 步骤重建。配色锁定同样是 CMS 设置：`appearance.lockColorScheme: true` 将读者固定在 `appearance.colorScheme`，隐藏切换入口并忽略本地保存的偏好；固定为浅色或深色时，构建会移除另一套配色 CSS。`follow` 保留两套样式，由系统决定。**色彩晕染**（`appearance.colorTint`：`off` / `theme` / `custom`，默认 `off`，自定义来源用 `appearance.colorTintColor`）把同一种颜色混入浅色和深色两种模式的页面背景和 `.mtl-container`；surface、inset 与 overlay 材质保持原样。`appearance.colorTintStrength`（1–100，默认 20）调节相对晕染程度；100% 时浅色模式为 12%，深色模式为 20%，默认 20% 对应浅色 2.4%、深色 4%。该功能只在 Aurora 主题实现。Aurora 现在同时提供 `mtl-surface--spotlight`（常驻玻璃、hover 直接发光）和 `mtl-surface--listing`（原 Aurora Lite 的淡底、hover 玻璃、active/focus 材质）；Aurora Lite 已并入 Aurora，Aurora 是当前活动默认主题。直接 Astro 构建只写入 `packages/template-astro/dist/` 供检查，部署仍使用生成器的 `dist/`。
 
 **`SITE_URL` 是构建期配置，CI 会自动解析。** RSS、`sitemap.xml` 与 `robots.txt` 的 Sitemap 行都用它生成绝对链接。构建时读环境变量 `SITE_URL`，本地开发回退到 `http://localhost:4321`。`SITE_URL` 与 `BASE_PATH` 都声明在 Astro 的 env schema（`astro.config.mjs` 的 `env.schema`）里：代码可以通过 `astro:env/server` 拿到带类型的值，格式错误的 origin 会让构建失败，而不是把坏链接发上线。
 

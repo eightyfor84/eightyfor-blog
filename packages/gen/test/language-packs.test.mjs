@@ -12,7 +12,7 @@ import { buildTagCloud } from '../../manager/src/utils/tagCloudLayout.ts'
 import { resolvePostCoverUrl } from '../../template-astro/src/utils/content/postCover.ts'
 import { pickGreetingLine, resolveHomeGreetingPeriod } from '../../manager/src/utils/homeGreeting.ts'
 import { resolveCoverDeckSource } from '../../template-astro/src/utils/site/coverDeck.ts'
-import { isCarouselRecentActivity, normalizeCarousel } from '../../template-astro/src/plugins/carousel/data.ts'
+import { isCarouselRecentActivity, normalizeCarousel, pickCarouselDefaults } from '../../template-astro/src/plugins/carousel/data.ts'
 import { carouselMeta } from '../../template-astro/src/plugins/carousel/meta.ts'
 
 const template = fileURLToPath(new URL('../../template-astro/', import.meta.url))
@@ -122,6 +122,18 @@ test('collection detail critical CSS mirrors the fixed cover layer', () => {
   assert.match(critical, /\.detail-cover-bg\s*\{[^}]*position:\s*fixed/s)
   assert.match(critical, /\.detail-cover-bg \.detail-cover-img\s*\{[^}]*position:\s*absolute/s)
   assert.match(critical, /\.collection-main,\s*\.layer-detail\s*\{[^}]*position:\s*relative/s)
+})
+
+test('theme CSS stays free of magazine panel selectors and the plugin owns its pinned appearance', () => {
+  const theme = fs.readFileSync(`${template}src/themes/aurora/styles/pages/post.css`, 'utf8')
+  assert.doesNotMatch(theme, /\.cn-(?:panel|switcher|card|tree|header|body)\b|has-collection-nav/)
+  for (const file of [
+    'src/plugins/magazine/styles/collection-nav.css',
+    'src/plugins/magazine/styles/critical/collection-nav.css',
+  ]) {
+    const css = fs.readFileSync(`${template}${file}`, 'utf8')
+    assert.match(css, /\.post-rail--left\[data-state="pinned"\] \.cn-panel,[\s\S]*?backdrop-filter:\s*none;/)
+  }
 })
 
 test('single-language and locked-color navigation switches are actually hidden', () => {
@@ -359,13 +371,30 @@ test('carousel plugin ships as a cover provider and enabled-only card type with 
   assert.match(carouselCss, /\.site-carousel-card \{[^}]*min-width: 0;[^}]*max-width: 100%;[^}]*overflow: hidden;/)
   assert.match(carouselCss, /\.site-carousel--card \.site-carousel__viewport \{[^}]*width: 100%;[^}]*max-width: 100%;/)
   assert.match(carouselCss, /\.site-carousel--card \.site-carousel__viewport \{[^}]*min-height: 350px;/)
-  assert.match(carouselCss, /h3 \{[^}]*font-size: clamp\(1\.25rem, 2\.1vw, 1\.9rem\)/)
-  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__content p \{[^}]*font-size: \.9rem;/)
+  assert.match(carouselCss, /h3 \{[^}]*font-size: clamp\(1\.375rem, 2\.31vw, 2\.09rem\)/, 'card heading is 10% larger to compensate home-shell zoom')
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__content p \{[^}]*font-size: \.99rem;/, 'card description is 10% larger')
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__cta \{[^}]*font-size: \.836rem;/)
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__arrow \{ width: 37\.4px; height: 37\.4px; \}/)
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__arrow svg \{ width: 24\.2px; height: 24\.2px; \}/)
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__arrows \{ padding: 0 \.935rem; \}/)
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__content h3 \{ font-size: 1\.485rem; \}/)
   assert.match(carouselCss, /padding: 1\.5rem 4\.2rem 1\.5rem 1\.55rem;/)
   assert.match(carouselCss, /\.site-carousel__arrow \{[^}]*pointer-events: none;[^}]*opacity: calc\(var\(--carousel-arrows-visible, 0\) \* var\(--carousel-arrow-opacity, 1\)\)/)
   assert.match(carouselCss, /\.site-carousel__arrows:hover \{ --carousel-arrows-visible: 1; \}/)
   assert.match(carouselCss, /\.site-carousel__arrows::before,\s*\.site-carousel__arrows::after \{[^}]*pointer-events: auto;/)
   assert.match(carouselCss, /@media \(hover: none\), \(pointer: coarse\) \{[^}]*--carousel-arrows-visible: 1;/)
+  assert.match(carouselCss, /\.site-carousel--deck \.site-carousel__dots--deck \{[^}]*gap: 0;/)
+  assert.match(carouselCss, /\.site-carousel__dots \{[^}]*gap: 0; \}/, 'dots touch as a compact group without added spacing')
+  assert.match(carouselCss, /\.site-carousel__dot \{[^}]*box-sizing: border-box;[^}]*display: grid;[^}]*width: 24px;[^}]*height: 24px;[^}]*padding: 8px;[^}]*background: transparent;/, 'the touch box itself stays unpainted with 8px padding')
+  assert.match(carouselCss, /\.site-carousel__dot::before \{[^}]*width: 8px;[^}]*height: 8px;[^}]*background-color: var\(--carousel-dot\);[^}]*transition:/, 'the pseudo-element paints the 8×8 inactive dot')
+  assert.match(carouselCss, /\.site-carousel__dot\.is-active \{ width: 52px; height: 24px; background: transparent; \}/, 'active grows only its touch box')
+  assert.match(carouselCss, /\.site-carousel__dot\.is-active::before \{ width: 36px; height: 8px; background-color: var\(--carousel-dot-active\); \}/, 'only the inner 36×8 pill is painted, aligned to inactive height')
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__dot \{ width: 18px; height: 18px; padding: 6px; \}/, 'card variant alone uses the smaller 6px dot/padding box')
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__dot::before \{ width: 6px; height: 6px; \}/)
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__dot\.is-active \{ width: 36px; height: 18px; \}/)
+  assert.match(carouselCss, /\.site-carousel--card \.site-carousel__dot\.is-active::before \{ width: 24px; height: 6px; \}/)
+  assert.match(carouselCss, /\.site-carousel__dot:focus-visible \{ outline: 2px solid var\(--carousel-cta\);/)
+  assert.doesNotMatch(carouselCss, /margin-left: -14px/, 'keep the original left alignment instead of offset hit cells')
   const carouselRuntime = fs.readFileSync(`${template}src/plugins/carousel/runtime.ts`, 'utf8')
   assert.match(carouselRuntime, /cta: String\(t\('home\.viewPosts'\)\)/)
   const coverDeck = fs.readFileSync(`${template}src/components/home/HomeCoverDeck.astro`, 'utf8')
@@ -411,7 +440,7 @@ test('carousel slide text resolves per-locale i18n with field fallback and the m
   assert.equal(normalizeCarousel(raw, 'en-GB').slides[0].title, 'English title', 'regional locale can use its plain language translation')
   assert.equal(normalizeCarousel(raw, 'zh-TW').slides[0].title, 'Base title', 'an unrelated Chinese variant must not borrow zh-CN copy')
 
-  const schema = JSON.parse(fs.readFileSync(`${template}src/plugins/carousel/schema.json`, 'utf8'))
+  const schema = JSON.parse(fs.readFileSync(`${template}src/plugins/carousel/instance.schema.json`, 'utf8'))
   assert.deepEqual(schema.properties.slides['x-translations'], { property: 'i18n', fields: ['title', 'description', 'cta', 'alt'] })
   assert.equal(schema.properties.slides.items.properties.i18n['x-widget'], 'hidden')
   const field = fs.readFileSync(path.join(repo, 'packages/manager/src/components/schema/fields/CardListField.vue'), 'utf8')
@@ -426,12 +455,141 @@ test('carousel slide text resolves per-locale i18n with field fallback and the m
   assert.match(field, /if \(Object\.keys\(translated\)\.length\) out\[key\] = translated/)
   assert.match(field, /\[translationProperty\.value\]: cloneTranslationMap\(target\[translationProperty\.value\]\)/)
   const runtime = fs.readFileSync(`${template}src/plugins/carousel/runtime.ts`, 'utf8')
-  assert.match(runtime, /normalizeCarousel\(settings\?\.carousel, locale\)/)
+  assert.match(runtime, /normalizeCarousel\(\{ \.\.\.defaults, \.\.\.instance \}, locale\)/)
   for (const localeFile of ['en.json', 'zh-CN.json']) {
     const messages = JSON.parse(fs.readFileSync(path.join(repo, `packages/manager/src/locales/${localeFile}`), 'utf8')).settings
     for (const key of ['slideTranslations', 'slideTranslationsHint', 'slideChooseLanguage', 'slideAddTranslation', 'slideRemoveTranslation', 'slideNoTranslations']) {
       assert.ok(messages[key], `${localeFile} must provide settings.${key}`)
     }
+  }
+})
+
+test('the CMS dashboard carousel card uses the compact padded inner indicators', () => {
+  const dashboard = fs.readFileSync(`${repo}packages/manager/src/pages/Dashboard.vue`, 'utf8')
+  assert.match(dashboard, /\.home-carousel__dots \{[^}]*gap: 0; \}/)
+  assert.match(dashboard, /\.home-carousel__dot \{[^}]*box-sizing: border-box;[^}]*display: grid;[^}]*width: 18px;[^}]*height: 18px;[^}]*padding: 6px;[^}]*background: transparent;/, 'dashboard dot box itself stays unpainted')
+  assert.match(dashboard, /\.home-carousel__dot::before \{[^}]*width: 6px;[^}]*height: 6px;[^}]*background-color: rgba\(255,255,255,\.38\);[^}]*transition:/, 'dashboard paints only a 6px inner dot')
+  assert.match(dashboard, /\.home-carousel__dot\.is-active \{ width: 36px; height: 18px; background: transparent; \}/, 'dashboard active grows only its box')
+  assert.match(dashboard, /\.home-carousel__dot\.is-active::before \{ width: 24px; height: 6px; background-color: #b6ffe8; \}/, 'dashboard paints only a 24×6 inner pill')
+})
+
+test('carousel CTA links apply the deploy base exactly once', () => {
+  const basePath = fs.readFileSync(path.join(template, 'src/utils/routing/basePath.ts'), 'utf8')
+  assert.ok(basePath.includes('path === base || path.startsWith(`${base}/`)'))
+  const carousel = fs.readFileSync(path.join(template, 'src/plugins/carousel/SiteCarousel.astro'), 'utf8')
+  assert.match(carousel, /import \{ withBase \} from '\.\.\/\.\.\/utils\/routing\/basePath'/)
+  assert.match(carousel, /href=\{withBase\(slide\.link\)\}/)
+})
+
+test('each carousel placement owns an independent config and the editors bind to it', () => {
+  const siteSchema = JSON.parse(fs.readFileSync(`${repo}packages/template-astro/schemas/homepage.schema.json`, 'utf8'))
+  const coverConfig = siteSchema.properties.homepage.properties.coverCarousel
+  assert.equal(coverConfig['x-widget'], 'hidden', 'the cover instance is stored in form data without rendering it inline')
+  const coverDeckField = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/CoverDeckField.vue`, 'utf8')
+  assert.match(coverDeckField, /import InstanceSettingsField from '\.\/InstanceSettingsField\.vue'/)
+  assert.match(coverDeckField, /<InstanceSettingsField[\s\S]*?:schema="selectedInstanceSchema \|\| \{\}"[\s\S]*?:title="String\(t\('settings\.coverCarouselTitle'\)\)"/, 'cover uses the generic instance-settings template with a metadata-resolved data-model schema')
+  assert.doesNotMatch(coverDeckField, /plugins\/carousel\/instance\.schema\.json/, 'the host resolves instance schemas through the common registry')
+  assert.match(coverDeckField, /@update:model-value="onCarouselInstanceUpdate"/)
+  assert.doesNotMatch(coverDeckField, /<ModalShell|cover-carousel-modal-overlay|coverCarouselModalHint|cover-deck-plugin|openCarouselEditor/, 'no bespoke row or modal remains in the host field')
+  assert.match(coverDeckField, /emit\('update:data', merged\)/, 'applying the modal stages a sibling homepage.coverCarousel value')
+  assert.match(coverDeckField, /carouselStaged\.value = true/)
+  assert.match(coverDeckField, /const own = ownCoverCarousel\(key\)[\s\S]*?key !== 'slides'[\s\S]*?defaults\[key\]/, 'first edit seeds only behavior defaults and never leaks enabled/slides into the instance')
+  const schemaField = fs.readFileSync(`${repo}packages/manager/src/components/schema/SchemaField.vue`, 'utf8')
+  assert.match(schemaField, /@update:data="\(v: any\) => emit\('update:data', v\)"/)
+  const schemaForm = fs.readFileSync(`${repo}packages/manager/src/components/schema/SchemaForm.vue`, 'utf8')
+  assert.ok((schemaForm.match(/@update:data="\(v: any\) => emit\('update:data', v\)"/g) || []).length >= 2)
+  assert.equal(carouselMeta.homeCardTypes[0].settingsKey, 'config', 'card instances use the generic host-owned config key')
+  assert.equal(carouselMeta.homeCardTypes[0].settingsEditor, 'carousel')
+  assert.equal(carouselMeta.coverDeckSettingsKey, 'coverCarousel')
+  assert.equal(carouselMeta.coverDeckSettingsEditor, 'carousel')
+  const schemaApi = fs.readFileSync(`${repo}packages/manager/src/composables/schemaApi.ts`, 'utf8')
+  assert.match(schemaApi, /'chronicle:carousel-instance': carouselInstance/)
+  const registry = fs.readFileSync(`${repo}packages/manager/src/data/schemaRegistry.ts`, 'utf8')
+  assert.match(registry, /coverDeckSettingsKey: carouselMeta\.coverDeckSettingsKey/)
+  assert.match(registry, /coverDeckSettingsEditor: carouselMeta\.coverDeckSettingsEditor/)
+  const packager = fs.readFileSync(`${repo}packages/gen/src/packages/index.mjs`, 'utf8')
+  assert.match(packager, /rawMeta\.coverDeckSettingsEditor[\s\S]*?coverDeckSettingsEditor:/)
+
+  const deck = fs.readFileSync(`${template}src/plugins/carousel/DeckProvider.astro`, 'utf8')
+  assert.match(deck, /resolveCarouselOptions\(settings, locale, t, settings\?\.coverCarousel\)/, 'cover deck reads only its own instance; plugin config contributes defaults inside the runtime')
+  const manifest = fs.readFileSync(`${template}src/plugins/carousel/manifest.ts`, 'utf8')
+  assert.match(manifest, /settings\?\.coverCarousel,/)
+  const card = fs.readFileSync(`${template}src/plugins/carousel/Card.astro`, 'utf8')
+  assert.match(card, /Astro\.props\.card/)
+  assert.match(card, /resolveCarouselOptions\(settings, locale, t, card\?\.config\)/)
+  const runtime = fs.readFileSync(`${template}src/plugins/carousel/runtime.ts`, 'utf8')
+  assert.match(runtime, /normalizeCarousel\(\{ \.\.\.defaults, \.\.\.instance \}, locale\)/, 'plugin config supplies defaults under each independent instance')
+  const home = fs.readFileSync(`${template}src/components/home/CardStyleHomeDeck.astro`, 'utf8')
+  assert.equal((home.match(/<Card \{\.\.\.cardProps\[id\]\} card=\{card\} \/>/g) || []).length, 2, 'leading and regular card flows both pass the individual card config')
+  const publicSettings = fs.readFileSync(`${template}src/data/adapters/localFs.ts`, 'utf8')
+  assert.match(publicSettings, /coverCarousel: raw\.coverCarousel/)
+
+  const editor = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/card-flow/useCardFlowEditor.ts`, 'utf8')
+  assert.match(editor, /if \(settingsKey\) \{[\s\S]*?const defaults = typeMeta\(type\)\?\.instanceDefaults[\s\S]*?card\[settingsKey\] = defaults \? JSON\.parse\(JSON\.stringify\(defaults\)\) : \{\}/, 'new cards receive their own snapshot of plugin defaults, never an alias')
+  const pluginCards = fs.readFileSync(`${repo}packages/manager/src/utils/pluginCardTypes.ts`, 'utf8')
+  assert.match(pluginCards, /type\.defaultsKeys[\s\S]*?pluginConfig\[key\] !== undefined/, 'card metadata resolves only declared behavior defaults from plugin config')
+  assert.match(editor, /function updateCardField\(key: string, value: unknown\)/)
+  const dialog = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/card-flow/CardFlowSettingsDialog.vue`, 'utf8')
+  assert.match(dialog, /<InstanceConfigModal[\s\S]*?:schema="instanceSchema \|\| \{\}"[\s\S]*?:title="cardTitle"/, 'card carousel reuses the modal-only instance editor with a metadata-resolved schema and no header row')
+  assert.doesNotMatch(dialog, /plugins\/carousel\/instance\.schema\.json/, 'the card dialog does not hard-code the carousel model import')
+  assert.match(dialog, /flow\.updateCardField\(settingsKey, value\)/)
+  assert.match(dialog, /@close="flow\.closeSettings"/)
+  assert.match(dialog, /return \{ \.\.\.defaults, \.\.\.own \}/, 'the card editor displays the same effective defaults the runtime merges')
+  assert.doesNotMatch(dialog, /hp-modal--wide|hp-carousel-hint|<SchemaForm/, 'no bespoke carousel modal, hint, or inline form remains in the card dialog')
+  assert.equal(fs.existsSync(`${repo}packages/manager/src/components/schema/fields/CarouselConfigField.vue`), false, 'no carousel-specific form wrapper remains')
+  const field = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/InstanceSettingsField.vue`, 'utf8')
+  assert.match(field, /<InstanceConfigModal[\s\S]*?:model-value="modelValue"[\s\S]*?:schema="schema"[\s\S]*?:title="title"/, 'the optional header row delegates editing to the modal-only instance editor')
+  assert.doesNotMatch(field, /<SchemaForm|<ModalShell|cloneObject/, 'no draft or modal logic is duplicated in the header row')
+  assert.match(field, /<button type="button" :disabled="disabled" @click="editorOpen = true">[\s\S]*?t\('settings\.instanceConfigure'\)/, 'Configure is a normal button with the generic label')
+  assert.doesNotMatch(field, /carousel|coverCarousel/i, 'the generic instance settings template has no carousel semantics')
+  const modal = fs.readFileSync(`${repo}packages/manager/src/components/schema/InstanceConfigModal.vue`, 'utf8')
+  assert.match(modal, /<ModalShell[\s\S]*?<SchemaForm[\s\S]*?:schema="schema"[\s\S]*?:data="draft"/, 'the generic modal-only editor takes any schema and keeps a local draft')
+  assert.match(modal, /emit\('update:modelValue', cloneObject\(draft\.value\)\)/, 'Confirm emits a cloned draft only')
+  assert.match(modal, /emit\('close'\)/)
+  assert.doesNotMatch(modal, /carousel|coverCarousel/i, 'the modal-only editor has no carousel semantics')
+})
+
+test('carousel is a data model rather than a content library', () => {
+  assert.equal(carouselMeta.contentEditor, undefined)
+  assert.equal(carouselMeta.contentFile, undefined)
+  assert.equal(carouselMeta.contentKeys, undefined)
+  const pluginConfig = fs.readFileSync(`${template}src/utils/site/pluginConfigs.ts`, 'utf8')
+  assert.match(pluginConfig, /carousel: \{ siteKey: 'carousel' \}/)
+  assert.doesNotMatch(pluginConfig, /carousel: \{[^}]*contentKey/)
+  const starter = `${repo}packages/create-chronicle-blog/starter/data/plugins/carousel`
+  assert.equal(fs.existsSync(`${starter}/content.yml`), false)
+  assert.equal(fs.existsSync(`${starter}/config.yml`), true)
+  const globalSchema = JSON.parse(fs.readFileSync(`${template}src/plugins/carousel/schema.json`, 'utf8'))
+  const instanceSchema = JSON.parse(fs.readFileSync(`${template}src/plugins/carousel/instance.schema.json`, 'utf8'))
+  assert.equal(globalSchema.properties.slides, undefined, 'global plugin schema has no shared slides')
+  assert.equal(instanceSchema.properties.slides.type, 'array', 'slides belong to the per-instance data model')
+  assert.ok(instanceSchema.properties.autoplay && instanceSchema.properties.source)
+  assert.ok(globalSchema.properties.autoplay && globalSchema.properties.interval)
+  for (const [key, definition] of Object.entries(globalSchema.properties)) {
+    assert.deepEqual(instanceSchema.properties[key], definition, `global default field ${key} must stay identical to the instance field definition`)
+  }
+  assert.deepEqual([...(carouselMeta.homeCardTypes[0].defaultsKeys || [])].sort(), Object.keys(globalSchema.properties).sort())
+  const rawDefaults = { enabled: true, slides: [{ title: 'must not leak' }], autoplay: false, interval: 7300, unknown: 'x' }
+  assert.deepEqual(pickCarouselDefaults(rawDefaults), { autoplay: false, interval: 7300 })
+})
+
+test('shared modals teleport nested editors and localize the slide-card footer', () => {
+  const shell = fs.readFileSync(`${repo}packages/manager/src/components/modals/ModalShell.vue`, 'utf8')
+  assert.match(shell, /<Teleport to="body">[\s\S]*?class="modal-overlay"[\s\S]*?<\/Teleport>/, 'ModalShell escapes parent backdrop-filter containing blocks for nested dialogs')
+  const cardList = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/CardListField.vue`, 'utf8')
+  assert.match(cardList, /\{\{ t\('settings\.cancel'\) \}\}/)
+  assert.match(cardList, /\{\{ t\('settings\.save'\) \}\}/)
+  assert.doesNotMatch(cardList, />Cancel<\/button>|>Save<\/button>/)
+  const globalCss = fs.readFileSync(`${repo}packages/manager/src/style.css`, 'utf8')
+  assert.match(globalCss, /\.modal-footer \.primary,\s*\n\s*\.picker-actions \.primary \{[\s\S]*?background: var\(--accent\);[\s\S]*?color: #fff;/)
+  for (const lang of ['en', 'zh-CN']) {
+    const settings = JSON.parse(fs.readFileSync(`${repo}packages/manager/src/locales/${lang}.json`, 'utf8')).settings
+    assert.ok(settings.cancel && settings.save)
+    assert.equal(settings.instanceConfirm, lang === 'en' ? 'Confirm' : '确认')
+    assert.equal(settings.instanceConfigure, lang === 'en' ? 'Configure' : '配置')
+    assert.equal(settings.coverCarouselApply, undefined)
+    assert.equal(settings.coverCarouselConfigure, undefined)
+    assert.equal(settings.coverCarouselModalHint, undefined)
   }
 })
 

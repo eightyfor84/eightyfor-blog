@@ -239,3 +239,11 @@
   background: transparent;
   box-shadow: none;
 }
+/* 占位（pinned）时导航直接贴在页面上：去掉面板外观，由插件自己负责。 */
+.post-rail--left[data-state="pinned"] .cn-panel,
+.post-rail--left[data-state="pinned"] .cn-panel[data-cn-variant="sidebar"] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
