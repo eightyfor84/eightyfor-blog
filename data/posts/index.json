@@ -56,6 +56,62 @@
       }
     },
     {
+      "id": "27s1-1",
+      "title": "27S1-1：敬请期待",
+      "date": "2026-12-23T15:26:10.000Z",
+      "tags": [
+        "Notes",
+        "theme"
+      ],
+      "featured": false,
+      "status": "published",
+      "summary": "敬请期待。",
+      "font": "sans",
+      "author": "Eightyfor",
+      "authors": [
+        "Eightyfor"
+      ],
+      "aiGenerated": false,
+      "type": "article",
+      "extensions": {
+        "collections": [
+          {
+            "name": "Stories to tell",
+            "path": "Stories to tell / content theme",
+            "slug": "stories-to-tell"
+          }
+        ]
+      }
+    },
+    {
+      "id": "27s1-2",
+      "title": "27S1-2：敬请期待",
+      "date": "2026-12-23T15:26:10.000Z",
+      "tags": [
+        "Notes",
+        "theme"
+      ],
+      "featured": false,
+      "status": "published",
+      "summary": "敬请期待。",
+      "font": "sans",
+      "author": "Eightyfor",
+      "authors": [
+        "Eightyfor"
+      ],
+      "aiGenerated": false,
+      "type": "article",
+      "extensions": {
+        "collections": [
+          {
+            "name": "Stories to tell",
+            "path": "Stories to tell / content theme",
+            "slug": "stories-to-tell"
+          }
+        ]
+      }
+    },
+    {
       "id": "3e246f38-0651-477f-9cb9-6dd9127ac659",
       "title": "SSG + CSR 混合架构技术方案——Chronicle 早期实践",
       "date": "2026-04-27T03:46:38.051Z",

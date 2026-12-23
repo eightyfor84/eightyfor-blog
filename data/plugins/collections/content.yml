@@ -16,6 +16,10 @@ collections:
             type: post
           - id: 26s3
             type: post
+          - id: 27s1-1
+            type: post
+          - id: 27s1-2
+            type: post
   - name: Chronicle Docs
     description: Offical Documents of Chronicle Project
     cover: asset://1770891564693_cktp_.png

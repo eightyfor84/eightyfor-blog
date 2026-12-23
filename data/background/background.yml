@@ -1,8 +1,20 @@
 # Chronicle Aurora — Site Background
 # 纯色背景：深色黑 / 浅色白（无图片、无视频）
 baseColorLight: ""
-baseColorDark: ""
+baseColorDark: "#000000"
 layers:
+  - type: html
+    htmlType: fx
+    preset: starfield
+    texture: none
+    params:
+      seed: time
+      density: 100
+      twinkleDensity: 100
+      twinkleSpeed: 0.5
+      size: 1
+    html: ""
+    displayMode: both
   - type: html
     htmlType: fx
     preset: spotlight
@@ -11,9 +23,9 @@ layers:
       color: "#0d1d5e"
       radius: 200
       animated: true
-      amplitude: 100
+      amplitude: 70
       speed: 0.25
-      intensity: 50
+      intensity: 30
       y: 100
       x: 55
       color1: "#4C79B3"

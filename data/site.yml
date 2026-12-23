@@ -55,7 +55,7 @@ homepage:
           zh-CN: 关于
 appearance:
   theme: follow
-  accent: "#ffd700"
+  accent: "#5670f0"
   font: sans
   locale: follow
   defaultPerformanceMode: auto
