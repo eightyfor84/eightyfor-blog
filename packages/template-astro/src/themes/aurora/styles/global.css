@@ -6,6 +6,15 @@
    rules are pinned at first paint and can never shift layout. */
 
 :root{
+  /* Semantic paint order; mirrored in critical-base.css for first paint. */
+  --chr-z-background: 0;
+  --chr-z-content: 1;
+  --chr-z-app-backdrop: 0;
+  --chr-bg-surface-level: 0;
+  --chr-bg-image-level: 1;
+  --chr-bg-effect-level: 2;
+  --chr-bg-video-level: 3;
+  --chr-bg-overlay-level: 4;
   --app-font-stack-system: -apple-system, BlinkMacSystemFont, 'HarmonyOS Sans', 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   --app-font-stack-inter: -apple-system, BlinkMacSystemFont, 'InterVariable', 'Inter', 'Inter Fallback', 'Inter Fallback Android', 'HarmonyOS Sans', 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', 'Pingfang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --app-font-stack: var(--app-font-stack-inter);
@@ -600,7 +609,8 @@ body.backend::after{
   #chr-bg-layer{
     position: fixed;
     inset: 0;
-    z-index: 0;
+    z-index: var(--chr-z-background);
+    isolation: isolate;
     pointer-events: none;
     display: block;
   }
@@ -608,7 +618,7 @@ body.backend::after{
     position: absolute;
     inset: 0;
     background: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength, 0%), var(--bg-surface-color, var(--app-bg-pri)));
-    z-index: 1;
+    z-index: var(--chr-bg-surface-level);
   }
   #chr-bg-layer .bg-image{
     position: absolute;
@@ -618,7 +628,7 @@ body.backend::after{
     background-size: cover;
     filter: none;
     opacity: 0;
-    z-index: 2;
+    z-index: var(--chr-bg-image-level);
     transition: opacity 0.32s ease, background-image 0.25s ease, background-position 0.25s ease, background-size 0.25s ease;
   }
   #chr-bg-layer.is-ready .bg-image{
@@ -633,7 +643,7 @@ body.backend::after{
     width: 100%;
     height: 100%;
     object-fit: cover;
-    z-index: 3;
+    z-index: var(--chr-bg-video-level);
     opacity: 0;
     transition: opacity 0.32s ease;
   }
@@ -643,7 +653,7 @@ body.backend::after{
   #chr-bg-layer .bg-layer{
     position: absolute;
     inset: 0;
-    z-index: 2;
+    z-index: var(--chr-bg-effect-level);
     overflow: hidden;
   }
   html[data-theme="light"] #chr-bg-layer .bg-layer--dark-only,
@@ -926,7 +936,7 @@ body.backend::after{
     position: absolute;
     inset: 0;
     background: var(--frontend-bg-overlay, transparent);
-    z-index: 4;
+    z-index: var(--chr-bg-overlay-level);
     transition: backdrop-filter 0.3s ease, -webkit-backdrop-filter 0.3s ease;
     transform: translateZ(0);
   }
@@ -935,7 +945,8 @@ body.backend::after{
   }
   #app{
     position: relative;
-    z-index: 1;
+    z-index: var(--chr-z-content);
+    isolation: isolate;
   }
   html{
     overflow: hidden;

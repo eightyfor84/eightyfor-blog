@@ -146,7 +146,8 @@ const isCompleted = (match?.collection as any)?.completed === true;
   .detail-cover-bg {
     position: fixed;
     inset: 0;
-    z-index: 0;
+    z-index: var(--chr-z-app-backdrop);
+    isolation: isolate;
     pointer-events: none;
     overflow: hidden;
     background: var(--app-bg-pri);
