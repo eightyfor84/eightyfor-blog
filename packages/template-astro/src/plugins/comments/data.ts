@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
-import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
+import { loadMergedSiteConfig } from '../../utils/site/pluginConfigs';
 import type { ChronicleComment } from '../../data/types';
 
 function getComments(postId: string): ChronicleComment[] {

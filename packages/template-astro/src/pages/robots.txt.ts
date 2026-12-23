@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
-import { dataSource } from '../data';
-import { BASE_PATH } from '../utils/basePath';
+import { getSiteBasePath } from '../utils/routing/routeLocale';
 
 export const GET: APIRoute = ({ site }) => {
-  const origin = site ? site.origin.replace(/\/$/, '') + BASE_PATH.replace(/\/+$/, '') : '';
+  const basePath = getSiteBasePath().replace(/\/+$/, '');
+  const origin = site ? site.origin.replace(/\/$/, '') + basePath : '';
   const lines = [
     'User-agent: *',
     'Allow: /',

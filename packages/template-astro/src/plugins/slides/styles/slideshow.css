@@ -203,7 +203,7 @@
     margin-bottom: 50px;
   }
   .marp-slides-browse .marp-slides {
-    --slide-zoom: 1;
+    --slide-zoom: var(--chronicle-slide-fit, 1);
     width: fit-content;
     margin: 0 auto;
   }

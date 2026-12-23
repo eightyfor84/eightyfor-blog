@@ -4,11 +4,68 @@
 /* ── 页面样式：[lang]/collection.astro ──
    自 src/pages/[lang]/collection.astro <style> 迁出（与 critical 同值+附加细化，bundled 后加载赢平局，安全）。 */
     .collection-container {
+      position: relative;
+      z-index: 1;
       max-width: 1000px;
       margin: 0 auto;
       padding: 40px;
       color: var(--app-text-pri);
       box-sizing: border-box;
+    }
+
+    /* CollectionDetail's component-local cover layer is deferred with the
+       scoped component CSS. Mirror its first-paint geometry here; otherwise the
+       fixed cover image occupies flow height and collapses the whole page. */
+    .detail-cover-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background: var(--app-bg-pri);
+      opacity: .7;
+      filter: blur(18px) saturate(.9);
+      transform: scale(1.06);
+    }
+    .detail-cover-bg picture {
+      display: contents;
+    }
+    .detail-cover-bg .detail-cover-img {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    .detail-cover-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(180deg,
+        color-mix(in srgb, var(--app-bg-pri) 36%, transparent) 0%,
+        color-mix(in srgb, var(--app-bg-pri) 66%, transparent) 52%,
+        var(--app-bg-pri) 100%);
+    }
+    .collection-main,
+    .layer-detail {
+      position: relative;
+      z-index: 1;
+    }
+    .collection-detail-heading {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .collection-completed-badge {
+      font-size: 0.75rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
     }
 
     .collections-grid {

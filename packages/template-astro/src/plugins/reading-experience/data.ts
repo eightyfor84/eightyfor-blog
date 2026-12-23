@@ -1,14 +1,7 @@
-/** Reading-experience settings provider: owns TOC / end-of-article defaults. */
+/** Article-end settings provider: related posts, prev/next, share, author card. */
 import path from 'node:path';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
-import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
-
-const TOC_DEFAULTS = {
-  inlineToc: true,
-  tocFloat: true,
-  tocFloatAlwaysExpanded: false,
-  mobileTocControl: true,
-};
+import { loadMergedSiteConfig } from '../../utils/site/pluginConfigs';
 
 const END_OF_ARTICLE_DEFAULTS = {
   relatedPosts: true,
@@ -33,14 +26,10 @@ function enrichSettings(settings: Record<string, any>): void {
     : {};
   const legacy = raw.post && typeof raw.post === 'object' ? raw.post : {};
   const post = settings.post || {};
-
-  const toc = group.toc ?? legacy.toc ?? raw.postToc ?? {};
   const end = group.endOfArticle ?? legacy.endOfArticle ?? raw.postEndOfArticle ?? {};
 
   settings.post = {
     ...post,
-    postToc: { ...TOC_DEFAULTS, ...(toc && typeof toc === 'object' ? toc : {}) },
-    postTocEnabled: raw.postTocEnabled ?? legacy.toc?.enabled ?? toc?.enabled ?? true,
     postEndOfArticle: {
       ...END_OF_ARTICLE_DEFAULTS,
       ...(end && typeof end === 'object' ? end : {}),

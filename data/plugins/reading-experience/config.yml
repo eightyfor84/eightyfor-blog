@@ -1,12 +1,6 @@
 enabled: true
 reading-experience:
   readingExperience: true
-  toc:
-    enabled: true
-    inlineToc: true
-    tocFloat: true
-    tocFloatAlwaysExpanded: false
-    mobileTocControl: true
   endOfArticle:
     share: true
     shareChannels:

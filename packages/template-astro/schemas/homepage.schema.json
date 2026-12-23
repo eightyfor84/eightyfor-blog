@@ -31,35 +31,42 @@
         "en": "Homepage Cards",
         "zh-CN": "首页卡片"
       },
-      "order": 3
+      "order": 4
     },
     "activity": {
       "label": {
         "en": "Recent Updates",
         "zh-CN": "最近更新"
       },
-      "order": 4
+      "order": 5
     },
     "syndication": {
       "label": {
         "en": "Syndication",
         "zh-CN": "订阅"
       },
-      "order": 5
+      "order": 6
     },
     "analytics": {
       "label": {
         "en": "Analytics",
         "zh-CN": "统计"
       },
-      "order": 6
+      "order": 7
     },
     "footer": {
       "label": {
         "en": "Footer",
         "zh-CN": "底栏"
       },
-      "order": 7
+      "order": 8
+    },
+    "coverdeck": {
+      "label": {
+        "en": "Cover deck",
+        "zh-CN": "封面面板"
+      },
+      "order": 3
     }
   },
   "properties": {
@@ -202,8 +209,8 @@
             "zh-CN": "主页分列"
           },
           "description": {
-            "en": "Define each column and the cards it contains (max 3 columns). Cards may repeat, but that is not recommended. When set, this replaces card visibility and single-column mode.",
-            "zh-CN": "逐列定义卡片顺序（最多 3 列）。卡片允许重复，但不建议。设置后取代“卡片显隐”和“单列模式”。"
+            "en": "One board for the full-width leading lane and up to three divided columns. Drag cards between any lanes; the leading lane is saved with fullWidth: true and renders before the columns.",
+            "zh-CN": "全宽前置轨道与最多三个常规列共用一个编辑器，可在任意轨道之间拖动卡片；前置项以 fullWidth: true 保存，渲染在所有列之前。"
           },
           "default": [],
           "items": {
@@ -255,6 +262,18 @@
                     }
                   },
                   "additionalProperties": true
+                }
+              },
+              "fullWidth": {
+                "type": "boolean",
+                "default": false,
+                "title": {
+                  "en": "Full-width leading column",
+                  "zh-CN": "全宽前置列"
+                },
+                "description": {
+                  "en": "Rendered before all regular columns; managed as the full-width first lane in the card-flow board.",
+                  "zh-CN": "渲染在所有常规列之前；在卡片流编辑器中作为首条全宽轨道管理。"
                 }
               }
             }
@@ -325,7 +344,8 @@
                   "activity"
                 ]
               }
-            ]
+            ],
+            "leading": true
           }
         },
         "singleColumnHomepage": {
@@ -482,6 +502,26 @@
               "default": []
             }
           }
+        },
+        "coverDeck": {
+          "type": "string",
+          "default": "auto",
+          "x-widget": "cover-deck",
+          "x-tab": "template-homepage",
+          "x-group": "coverdeck",
+          "x-order": 1,
+          "x-visible-when": {
+            "field": "homepage.homepageMode",
+            "notEquals": "cards"
+          },
+          "title": {
+            "en": "Cover deck source",
+            "zh-CN": "封面面板来源"
+          },
+          "description": {
+            "en": "Choose what fills the cover in cover and split modes. Auto keeps the legacy fallback: custom HTML when data/homepage-cover.html exists, otherwise the theme default. Enabled cover-capable plugins appear here; selecting one never edits or deletes your custom HTML.",
+            "zh-CN": "选择 cover 与 split 模式下封面使用的来源。自动（auto）保持旧版回退行为：存在 data/homepage-cover.html 时使用自定义 HTML，否则使用主题默认封面。已启用且支持封面的插件会出现在这里；选择插件不会修改或删除你的自定义 HTML。"
+          }
         }
       },
       "x-tab": "template-homepage"
@@ -515,7 +555,6 @@
           "type": "boolean",
           "default": false,
           "x-widget": "toggle",
-
           "x-group": "analytics",
           "x-order": 1,
           "title": {
@@ -527,7 +566,6 @@
           "type": "string",
           "default": "",
           "x-widget": "select",
-
           "x-group": "analytics",
           "x-order": 2,
           "x-visible-when": {
@@ -588,7 +626,6 @@
           "default": "",
           "pattern": "^(G-[A-Z0-9]+)?$",
           "x-widget": "input",
-
           "x-group": "analytics",
           "x-order": 3,
           "x-visible-when": {
@@ -604,7 +641,6 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
-
           "x-group": "analytics",
           "x-order": 4,
           "x-visible-when": {
@@ -620,7 +656,6 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
-
           "x-group": "analytics",
           "x-order": 5,
           "x-visible-when": {
@@ -636,7 +671,6 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
-
           "x-group": "analytics",
           "x-order": 6,
           "x-visible-when": {
@@ -652,7 +686,6 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
-
           "x-group": "analytics",
           "x-order": 7,
           "x-visible-when": {
@@ -668,7 +701,6 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
-
           "x-group": "analytics",
           "x-order": 8,
           "x-visible-when": {
@@ -684,7 +716,6 @@
           "type": "string",
           "default": "",
           "x-widget": "input",
-
           "x-group": "analytics",
           "x-order": 9,
           "x-visible-when": {

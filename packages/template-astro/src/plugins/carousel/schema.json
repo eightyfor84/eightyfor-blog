@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chronicle:carousel",
+  "title": {
+    "en": "Carousel",
+    "zh-CN": "轮播"
+  },
+  "description": {
+    "en": "Slides, playback and layout for the built-in homepage carousel. Select it as the cover deck source in Site → Home, or add the Carousel card in Homepage card flow.",
+    "zh-CN": "内置首页轮播的幻灯片、播放与布局设置。可在「站点 → 首页 → Cover deck」选作封面来源，也可在首页卡片流中添加「轮播」卡片。"
+  },
+  "type": "object",
+  "x-groups": {
+    "slides": {
+      "label": {
+        "en": "Slides",
+        "zh-CN": "幻灯片"
+      },
+      "order": 1
+    },
+    "behavior": {
+      "label": {
+        "en": "Playback",
+        "zh-CN": "播放行为"
+      },
+      "order": 2
+    },
+    "appearance": {
+      "label": {
+        "en": "Layout",
+        "zh-CN": "布局"
+      },
+      "order": 3
+    }
+  },
+  "properties": {
+    "slides": {
+      "type": "array",
+      "x-widget": "card-list",
+      "x-card-title-key": "title",
+      "x-card-image-key": "image",
+      "x-card-subtitle-key": "description",
+      "x-card-no-profile": true,
+      "x-group": "slides",
+      "x-order": 2,
+      "title": {
+        "en": "Slides",
+        "zh-CN": "幻灯片"
+      },
+      "description": {
+        "en": "Slides may bring their own image. Omit image to use built-in cover artwork; set it to an empty string (or null) to render text only. Title, description and link are optional; drag cards to reorder.",
+        "zh-CN": "幻灯片可自带图片；省略 image 时使用内置封面图，将 image 设为空字符串（或 null）则显式无图、仅显示文字。标题、描述与链接可选，可拖拽调整顺序。"
+      },
+      "items": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "x-widget": "image-picker",
+            "x-order": 1,
+            "title": {
+              "en": "Image",
+              "zh-CN": "图片"
+            },
+            "description": {
+              "en": "Omit for built-in fallback artwork. Set an empty string for an explicit no-image slide.",
+              "zh-CN": "省略时使用内置兜底封面图；设为空字符串则显式不显示图片。"
+            }
+          },
+          "alt": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 2,
+            "title": {
+              "en": "Alt text",
+              "zh-CN": "替代文字"
+            },
+            "description": {
+              "en": "Describe the image for screen readers. Falls back to the title.",
+              "zh-CN": "供读屏使用的图片说明；留空时使用标题。"
+            }
+          },
+          "title": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 3,
+            "title": {
+              "en": "Title",
+              "zh-CN": "标题"
+            }
+          },
+          "description": {
+            "type": "string",
+            "x-widget": "textarea",
+            "x-order": 4,
+            "title": {
+              "en": "Description",
+              "zh-CN": "描述"
+            }
+          },
+          "link": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 5,
+            "title": {
+              "en": "Link",
+              "zh-CN": "链接"
+            },
+            "description": {
+              "en": "Site path or URL, for example /blogs/ or https://example.com.",
+              "zh-CN": "站内路径或完整 URL，例如 /blogs/ 或 https://example.com。"
+            }
+          },
+          "cta": {
+            "type": "string",
+            "x-widget": "input",
+            "x-order": 6,
+            "title": {
+              "en": "Link label",
+              "zh-CN": "链接文字"
+            },
+            "description": {
+              "en": "Optional button text. Leave empty for the localized default.",
+              "zh-CN": "可选按钮文字；留空时使用本地化的默认文字。"
+            }
+          },
+          "openInNewTab": {
+            "type": "boolean",
+            "default": false,
+            "x-widget": "toggle",
+            "x-order": 7,
+            "title": {
+              "en": "Open link in a new tab",
+              "zh-CN": "在新标签页打开链接"
+            }
+          },
+          "i18n": {
+            "type": "object",
+            "x-widget": "hidden",
+            "x-order": 8,
+            "title": {
+              "en": "Translations",
+              "zh-CN": "翻译"
+            }
+          }
+        }
+      },
+      "x-card-add-title": {
+        "en": "Add slide",
+        "zh-CN": "添加幻灯片"
+      },
+      "x-card-edit-title": {
+        "en": "Edit slide",
+        "zh-CN": "编辑幻灯片"
+      },
+      "x-card-unnamed-label": {
+        "en": "Untitled slide",
+        "zh-CN": "未命名幻灯片"
+      },
+      "x-visible-when": {
+        "field": "source",
+        "notEquals": "recent"
+      },
+      "x-translations": {
+        "property": "i18n",
+        "fields": [
+          "title",
+          "description",
+          "cta",
+          "alt"
+        ]
+      }
+    },
+    "autoplay": {
+      "type": "boolean",
+      "default": true,
+      "x-widget": "toggle",
+      "x-group": "behavior",
+      "x-order": 1,
+      "title": {
+        "en": "Autoplay",
+        "zh-CN": "自动播放"
+      }
+    },
+    "interval": {
+      "type": "number",
+      "default": 5000,
+      "minimum": 2000,
+      "maximum": 30000,
+      "multipleOf": 100,
+      "x-widget": "number",
+      "x-unit": "ms",
+      "x-group": "behavior",
+      "x-order": 2,
+      "title": {
+        "en": "Interval (ms)",
+        "zh-CN": "切换间隔（毫秒）"
+      },
+      "description": {
+        "en": "How long each slide stays before advancing. 5000 = five seconds.",
+        "zh-CN": "每张幻灯片停留多久后自动切换；5000 = 5 秒。"
+      }
+    },
+    "loop": {
+      "type": "boolean",
+      "default": true,
+      "x-widget": "toggle",
+      "x-group": "behavior",
+      "x-order": 3,
+      "title": {
+        "en": "Loop",
+        "zh-CN": "循环播放"
+      },
+      "description": {
+        "en": "Return to the first slide after the last one.",
+        "zh-CN": "播放到最后一张后回到第一张。"
+      }
+    },
+    "pauseOnHover": {
+      "type": "boolean",
+      "default": true,
+      "x-widget": "toggle",
+      "x-group": "behavior",
+      "x-order": 4,
+      "title": {
+        "en": "Pause on hover",
+        "zh-CN": "悬停时暂停"
+      }
+    },
+    "showArrows": {
+      "type": "boolean",
+      "default": true,
+      "x-widget": "toggle",
+      "x-group": "appearance",
+      "x-order": 1,
+      "title": {
+        "en": "Previous / next arrows",
+        "zh-CN": "上一张 / 下一张箭头"
+      }
+    },
+    "showDots": {
+      "type": "boolean",
+      "default": true,
+      "x-widget": "toggle",
+      "x-group": "appearance",
+      "x-order": 2,
+      "title": {
+        "en": "Slide indicators",
+        "zh-CN": "幻灯片指示点"
+      }
+    },
+    "imageFit": {
+      "type": "string",
+      "default": "cover",
+      "x-widget": "select",
+      "x-group": "appearance",
+      "x-order": 3,
+      "title": {
+        "en": "Image fit",
+        "zh-CN": "图片适配"
+      },
+      "x-options": [
+        {
+          "value": "cover",
+          "label": {
+            "en": "Fill the slide (crop if needed)",
+            "zh-CN": "填满画布（必要时裁切）"
+          }
+        },
+        {
+          "value": "contain",
+          "label": {
+            "en": "Show the whole image",
+            "zh-CN": "完整显示整张图片"
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "string",
+      "default": "slides",
+      "x-widget": "select",
+      "x-group": "slides",
+      "x-order": 1,
+      "title": {
+        "en": "Carousel source",
+        "zh-CN": "轮播来源"
+      },
+      "description": {
+        "en": "Manual slides use the list below. Recent updates reuses the homepage activity feed (new/modified posts, collections and other interpreted changes); entries without a cover receive built-in fallback artwork, while app-version notices are excluded.",
+        "zh-CN": "手动幻灯片使用下方列表。最近更新复用首页「动态」的同一数据源（新增/修改文章、合集及其他变化解释器产物）；没有封面的条目会使用内置兜底图，App 版本更新提示不计入轮播。"
+      },
+      "x-options": [
+        {
+          "value": "slides",
+          "label": {
+            "en": "Manual slides",
+            "zh-CN": "手动幻灯片"
+          }
+        },
+        {
+          "value": "recent",
+          "label": {
+            "en": "Recent updates",
+            "zh-CN": "最近更新"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,175 @@
+/* ── 阅读体验簇样式：FloatingToc ──
+   自 src/plugins/FloatingToc.astro <style> 迁出（与 critical-post 的 .toc-float 重叠值一致，安全；已剔除硬编码 data-astro-cid 哈希死选择器）。 */
+  /* ── 基础定位 ── */
+  #floating-toc-root .toc-float{ font-size: 0.8em; backdrop-filter: blur(10px); background-clip: padding-box; margin-right: 10px; }
+  #floating-toc-root .toc-float{ right: calc(10px + 2vw); position: fixed; top: calc(30px + 10vh); z-index: 1199; overflow-x: hidden; transition: transform 0.25s ease, width 0.25s ease, background-color 0.25s ease, opacity 0.25s ease; box-sizing: border-box; border-radius: 8px; max-height: calc(70vh - 80px); height: auto; will-change: width; contain: layout style; }
+  #floating-toc-root .toc-float-item{ margin-left: 10px; }
+  #floating-toc-root .toc-float-item:hover{ color: var(--app-text-pri); }
+  #floating-toc-root .toc-float ul{ list-style: none; margin: 0; padding: 4px; transition: padding 0.3s ease; }
+  #floating-toc-root .toc-float li{ display: flex; align-items: center; margin: 1px 0; transition: justify-content 0.3s ease; min-height: 20px; position: relative; }
+  #floating-toc-root .toc-float a{ text-decoration: none; display: block; box-sizing: border-box; }
+
+  /* ── 条目文本 / 线 / 链接 ── */
+  #floating-toc-root .toc-float .toc-text{ --padding-h-base: 6px; display: block; width: 100%; padding: 3px var(--padding-h-base) 3px 6px; padding-right: 10px; box-sizing: border-box; border-radius: 6px; color: var(--comp-text-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.2s ease, transform 0.3s ease, background-color 0.2s, color 0.2s; }
+  #floating-toc-root .toc-float li:hover .toc-text{ background: var(--hover); color: var(--comp-text-pri-hvr); }
+  #floating-toc-root .toc-float li:active .toc-text, #floating-toc-root .toc-float li:focus .toc-text{ background: var(--highlight); color: var(--comp-text-pri-hl); }
+  #floating-toc-root .toc-float .toc-line{ display: block; height: 3px; background: var(--border-color-blur); border-radius: 1.5px; transition: opacity 0.2s ease, transform 0.3s ease, background-color 0.3s ease; position: absolute; right: 0; width: 100%; }
+  #floating-toc-root .toc-float li.active .toc-line{ background: var(--comp-text-pri-hl); box-shadow: 0 0 4px color-mix(in srgb, var(--comp-text-pri-hl) 70%, transparent), 0 0 8px color-mix(in srgb, var(--comp-text-pri) 20%, transparent); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--comp-text-pri-hl) 45%, transparent)); transition: box-shadow 0.18s ease, background 0.18s ease, filter 0.18s ease; }
+  #floating-toc-root .toc-float li:hover .toc-line{ background: var(--comp-text-pri-hvr); }
+  #floating-toc-root .toc-link{ display: flex; align-items: center; width: 100%; text-decoration: none; position: relative; justify-content: inherit; }
+
+  /* ── 层级缩进：每层两个变量 → 折叠/展开各一条通用规则 ── */
+  #floating-toc-root .toc-float .toc-level-1{ --toc-collapse: 0px;  --toc-expand: 1px; }
+  #floating-toc-root .toc-float .toc-level-2{ --toc-collapse: 5px;  --toc-expand: 6px; }
+  #floating-toc-root .toc-float .toc-level-3{ --toc-collapse: 8px;  --toc-expand: 12px; }
+  #floating-toc-root .toc-float .toc-level-4{ --toc-collapse: 10px; --toc-expand: 18px; }
+  #floating-toc-root .toc-float .toc-level-5{ --toc-collapse: 11px; --toc-expand: 24px; }
+  #floating-toc-root .toc-float .toc-level-6{ --toc-collapse: 12px; --toc-expand: 30px; }
+  #floating-toc-root .toc-float.collapsed li[class*="toc-level-"]{ padding-left: var(--toc-collapse); }
+  /* 展开缩进（hover 展开 + data-* 展开外观共用；<900px 文本隐藏故 inert） */
+  .toc-float:not(.collapsed) li[class*="toc-level-"] span,
+  .toc-float[data-toc-mode] li[class*="toc-level-"] span,
+  #floating-toc-root .toc-float[data-toc-mode="always"] li[class*="toc-level-"] span{
+    padding-left: calc(var(--toc-expand) + var(--padding-h-base));
+  }
+
+  /* ── 面板：折叠态（rail） ── */
+  #floating-toc-root .toc-float.collapsed{ overflow-y: auto; width: 38px; padding: 4px 8px; border: none; background-color: transparent; border-radius: 10px; scrollbar-width: none; }
+  #floating-toc-root .toc-float.collapsed::-webkit-scrollbar{ width: 0; height: 0; }
+  #floating-toc-root .toc-float.collapsed ul{ padding: 0; }
+  #floating-toc-root .toc-float.collapsed li{ justify-content: center; margin: 0; min-height: 18px; }
+  #floating-toc-root .toc-float.collapsed .toc-link{ padding: 0; }
+  #floating-toc-root .toc-float.collapsed .toc-text{ opacity: 0; transform: translateX(10px); position: absolute; pointer-events: none; }
+  #floating-toc-root .toc-float.collapsed .toc-line{ opacity: 1; transform: translateX(0); position: relative; margin: 0; }
+
+  /* ── 面板：展开态（hover 移出 collapsed） ── */
+  #floating-toc-root .toc-float:not(.collapsed){ overflow-y: auto; width: 220px; background-color: var(--comp-bg-blur); backdrop-filter: blur(10px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 1px solid var(--border-color); }
+  #floating-toc-root .toc-float:not(.collapsed) li{ justify-content: flex-start; }
+  #floating-toc-root .toc-float:not(.collapsed) .toc-text{ opacity: 1; transform: translateX(0); }
+  #floating-toc-root .toc-float:not(.collapsed) .toc-line{ opacity: 0; transform: translateX(10px); pointer-events: none; }
+  #floating-toc-root .toc-float:not(.collapsed) li:hover .toc-text{ background: var(--hover); color: var(--comp-text-pri-hvr); }
+  #floating-toc-root .toc-float:not(.collapsed) li.active .toc-text{ background: var(--highlight); color: var(--comp-text-pri-hl); font-weight: 500; font-variation-settings: "wght" 500; }
+  #floating-toc-root .toc-float:not(.collapsed)::-webkit-scrollbar{ width: 6px; }
+  #floating-toc-root .toc-float:not(.collapsed)::-webkit-scrollbar-thumb{ background: var(--comp-bg-glass-hvr); border-radius: 3px; }
+  #floating-toc-root .toc-float:not(.collapsed)::-webkit-scrollbar-track{ background: inherit; border-radius: 3px; }
+
+  /* ── 可见性（tocController 控制） ── */
+  #floating-toc-root .toc-float.visible{ opacity: 1; pointer-events: auto; }
+  #floating-toc-root .toc-float:not(.visible){ transform: translateX(20px); opacity: 0; pointer-events: none; }
+
+  /* ── data-toc-mode（default/always）：>900px 强设展开外观（覆盖 SSR 的 collapsed） ── */
+/* ── 卡片外观：唯一定义（占栏/抽屉/悬浮共用，各状态只改几何） ── */
+#floating-toc-root .toc-float[data-toc-mode]:not([data-toc-mode="always"]) {
+  background-color: var(--comp-bg-blur);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+  @media (min-width: 960px) {
+    #floating-toc-root .toc-float[data-toc-mode]{
+      overflow-y: auto; width: 220px; padding: 4px 8px;
+    }
+    #floating-toc-root .toc-float[data-toc-mode]:not(.visible){ opacity: .7; pointer-events: auto; }
+    .toc-float[data-toc-mode] ul,
+    #floating-toc-root .toc-float[data-toc-mode="always"] ul{ padding: 4px; }
+    .toc-float[data-toc-mode] li,
+    #floating-toc-root .toc-float[data-toc-mode="always"] li{ justify-content: flex-start; margin: 1px 0; min-height: 20px; }
+    /* 展开强设：文字完整显示、线隐藏；li 缩进归零让位给 span 通用规则 */
+    .toc-float[data-toc-mode] .toc-text,
+    #floating-toc-root .toc-float[data-toc-mode="always"] .toc-text{
+      opacity: 1; transform: translateX(0);
+      position: static; pointer-events: auto;
+    }
+    .toc-float[data-toc-mode] .toc-line,
+    #floating-toc-root .toc-float[data-toc-mode="always"] .toc-line{ display: none; }
+    .toc-float[data-toc-mode] li[class*="toc-level-"],
+    #floating-toc-root .toc-float[data-toc-mode="always"] li[class*="toc-level-"]{ padding-left: 0; }
+    
+  }
+
+/* 右栏在窄视口折叠（全局布局管理器把 --rail-right-w 归零）时，钉住的 TOC 不能再占
+   右侧：视口更小时由移动端 TOC 入口接管，这里直接隐藏，避免压住正文。 */
+/* 右栏在窄视口折叠（--rail-right-w 归零）时，钉住的 TOC 退成和 collection-nav
+   一样的抽屉卡片：卡片背景/描边/阴影，滑出后只露边缘；hover/focus 展开。
+   768px 以下由移动端 TOC 入口接管。 */
+/* rail-right collapsed fallback */
+/* 窄屏抽屉：卡片容器（背景 + 模糊 + 边框 + 完整圆角），收起时滑出只留 44px，
+   hover/focus 整体滑回、同时保留 12px 右边距。 */
+@media (min-width: 769px) and (max-width: 959px) {
+  #floating-toc-root .toc-float[data-toc-mode] {
+    display: block;
+    right: 12px;
+    top: 96px;
+    width: 200px;
+    max-height: min(420px, 60vh);
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--comp-bg-blur);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-elev-3, 0 8px 24px rgba(0, 0, 0, 0.35));
+    opacity: 0.92;
+    transform: translateX(100%);
+    transition: transform 0.28s ease, opacity 0.28s ease;
+  }
+  #floating-toc-root .toc-float[data-toc-mode]:hover,
+  #floating-toc-root .toc-float[data-toc-mode]:focus-within {
+    transform: translate(0);
+    opacity: 1;
+  }
+  /* :where() 把这条压低到 0 特异性，栏内条目的“文字可见”规则才能胜出 */
+  :where(#floating-toc-root .toc-float[data-toc-mode]:not(:hover):not(:focus-within)) .toc-text {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  #floating-toc-root .toc-float[data-toc-mode="always"] { display: none; }
+}
+
+/* 组件自定义容器（always 模式）：透明无边框，盒子尺寸与圆角沿用。
+   必须是全局规则——放在 >=900px 媒体查询里，窄屏下 :not(.collapsed) 的通用卡片会重新套上。 */
+
+/* always 模式的透明容器只在占栏（>=900px）生效；窄屏抽屉自带卡片。 */
+@media (min-width: 960px) {
+  #floating-toc-root .toc-float[data-toc-mode="always"] {
+  border-radius: 8px;
+      background-color: transparent;
+      backdrop-filter: none; -webkit-backdrop-filter: none;
+      box-shadow: none; border: none;
+      /* 自定义容器：透明无边框，但盒子尺寸与圆角仍然生效 */
+      border-radius: 8px;
+      /* 固定在右栏时收窄高度上限：取固定值与原上限的较小者 */
+  max-height: min(520px, calc(70vh - 80px));
+}
+}
+
+/* 在侧栏容器内：TOC 变成流内条目（不再 fixed），外观与其它栏内控件一致。 */
+/* 在侧栏容器内 */
+.post-rail #floating-toc-root .toc-float {
+  position: static;
+  top: auto;
+  right: auto;
+  width: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+  /* 宽屏占栏时保留自己的透明容器，并给出独立的高度上限（与栏滚动互补） */
+  max-height: min(520px, calc(100vh - var(--nav-h, 70px) - 140px));
+  overflow-y: auto;
+}
+.post-rail #floating-toc-root .toc-float .toc-line { display: none; }
+.post-rail #floating-toc-root .toc-float .toc-text { opacity: 1; position: static; transform: none; pointer-events: auto; }
+

@@ -1,5 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
-import { getRouteLocaleFromPath, toContentLocale } from './utils/routeLocale';
+import { getCurrentLocale, getCurrentRouteLocale, getRouteLocaleFromPath, languageMode, toContentLocale, toRouteLocale } from './utils/routing/routeLocale';
 
 function mergeVaryHeader(current: string | null, value: string): string {
   const parts = new Set(
@@ -18,14 +18,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const hasExtension = /\.[a-zA-Z0-9]+$/.test(pathname);
   const isHtmlPage = !isCssAsset && !hasExtension;
 
-  const routeLocale = getRouteLocaleFromPath(pathname);
-  // Static SSG: locale is determined by URL prefix (/zh/ or /en/).
-  // Request headers (cookie, accept-language) are only relevant in SSR mode.
-  // During prerender they are unavailable — do NOT access context.request.headers.
-  const detectedLocale = routeLocale ? toContentLocale(routeLocale) : 'zh-CN';
+  // Language routing is selected by the source route layer. In multi mode,
+  // gen builds one locale at a time with an Astro base ending in the locale
+  // segment; the route helper derives the active locale from that base.
+  const devLocale = (globalThis as any).__chronicleDevLocaleALS?.getStore?.();
+  const routeLocale = languageMode === 'multi'
+    ? (devLocale ? toRouteLocale(devLocale) : (getRouteLocaleFromPath(pathname) ?? getCurrentRouteLocale()))
+    : undefined;
+  const detectedLocale = routeLocale ? toContentLocale(routeLocale) : getCurrentLocale();
 
-  // 完全禁用中间件的自动重定向功能
-  // 所有重定向逻辑由各个页面自己处理
+  // 禁用中间件的自动重定向；无语言路径重定向由构建器的 dist 组装负责。
   // if (!routeLocale && isHtmlPage) {
   //   const localizedPath = buildLocalizedPath(detectedLocale, pathname);
   //   const targetUrl = new URL(localizedPath, context.url);
@@ -33,14 +35,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
   //   return Response.redirect(targetUrl, 302);
   // }
 
-  // 设置当前locale到context，让所有页面都可以访问
+  // 设置当前 locale 到 context，让所有页面都可以访问。
   context.locals.locale = detectedLocale;
   context.locals.routeLocale = routeLocale;
 
   // 继续处理请求
   const response = await next();
 
-  // 可选：在响应头中设置Content-Language 和 Vary 以免缓存导致语言切换失效
+  // 可选：在响应头中设置 Content-Language 和 Vary 以免缓存导致语言切换失效
   response.headers.set('Content-Language', detectedLocale);
   response.headers.set('Vary', mergeVaryHeader(response.headers.get('Vary'), 'Cookie'));
   response.headers.set('Vary', mergeVaryHeader(response.headers.get('Vary'), 'Accept-Language'));

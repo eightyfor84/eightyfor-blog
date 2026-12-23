@@ -4,7 +4,7 @@
 // 注册——搜索禁用/删除 → 构建期不注册 → 快速搜索与标签云整体消失。
 // 数据自读（交集式）：posts 经 DataSource，标签统计在块内计算。
 import HomeSearchBox from './HomeSearchBox.astro';
-import { buildLocalizedPath } from '../../utils/routeLocale';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 import { dataSource } from '../../data';
 import { localizedTagName } from '@chronicle/shared/src/tags';
 
@@ -80,7 +80,7 @@ const hasMoreTags = allTagStats.filter((item) => !item.featured).length > TAG_LI
   <div class="tag-cloud">
     {tagStats.map((tag) => (
       <a
-        class:list={["tag-cloud-item", tag.featured ? "featured" : ""]}
+        class:list={["tag-cloud-item", "mtl-surface", "mtl-surface--listing", "interactive", "interactive--hl", "interactive--motion", tag.featured ? "featured" : ""]}
         href={searchPath + "?tags=" + encodeURIComponent(tag.name)}
       >
         {tagLabel(tag.name)}

@@ -23,10 +23,41 @@ export interface PluginPageContribution {
 }
 
 /** 槽位级贡献：注入主板页面预置的渲染槽（如文章页文末/评论位） */
+/** 移动端（CornerActions「控件」面板）里的呈现配置。 */
+export interface SidebarMobile {
+  /** 是否出现在移动端面板（缺省 true）。 */
+  show?: boolean;
+  /** 面板内样式：'card'（默认，自带卡片表面）| 'plain'（沿用组件自身样式）。 */
+  style?: 'card' | 'plain';
+}
+
+interface SidebarBase {
+  /** 展开时占用的栏宽（px）。同一侧多个贡献取最大值。 */
+  width: number;
+  /** 空间不足时允许被折叠（左栏先折叠，再折叠右栏）。 */
+  collapseBelow?: number;
+  collapsible?: boolean;
+  /**
+   * 页面级内容可用性：返回 false 时该侧栏槽位在本页不渲染；
+   * 一侧没有任何可用槽位时，整块侧栏（占位/开关/留白）也不加载。
+   */
+  isAvailable?: (ctx: PluginPostContext) => boolean;
+}
+
+/**
+ * 侧栏声明：插件的槽位可以申请占用左右栏，由全局布局管理器分配宽度与折叠顺序。
+ * 右栏组件必须显式声明 mobile（是否进入移动端「控件」面板、面板内样式）。
+ */
+export type SidebarContribution =
+  | (SidebarBase & { side: 'right'; mobile: SidebarMobile })
+  | (SidebarBase & { side: 'left'; mobile?: SidebarMobile });
+
 export interface PluginSlotContribution {
   /** 主板槽位 id（如 'post-end-of-article'、'post-toc'、'post-collection-nav'） */
   slot: string;
   component: any;
+  /** 可选：把该组件放进左/右栏，交给全局布局管理器分配宽度与折叠。 */
+  sidebar?: SidebarContribution;
   /** 槽位内位置：'top'（置顶，缺省）| 'bottom'（置底）。
       置顶允许多组件（主板 getPluginSlots 按 position 过滤，append 排列）；
       置底必须唯一（registerPlugin 强制——同一 slot 的 bottom 重复注册构建期报错） */
@@ -51,6 +82,11 @@ export interface ActivityItem {
   title: string;
   href?: string;
   external?: boolean;
+  /**
+   * Optional cover image used by the carousel's recent-updates source.
+   * Omit it to use built-in fallback artwork; null means explicitly image-less.
+   */
+  image?: string | null;
 }
 
 /** git 文件变化（recentUpdates 暴露的原始 data/ 变化） */
@@ -161,6 +197,16 @@ export interface PluginPostContext {
   toc?: any[];
 }
 
+/** A resource hint a plugin wants in the document head for a rendered page. */
+export interface PluginHeadPreload {
+  as: 'image' | 'script' | 'style' | 'font'
+  href?: string
+  type?: string
+  imagesrcset?: string
+  imagesizes?: string
+  fetchpriority?: 'high' | 'low' | 'auto'
+}
+
 /** 插件 manifest：一单元注册（页面 + 槽位 + 数据钩子 + 变化解释器 + critical + 设置 schema） */
 export interface PluginManifest {
   id: string;
@@ -176,7 +222,7 @@ export interface PluginManifest {
   postActions?: PluginPostAction[];
   /** 文章页 body class 钩子：core 合并所有注册插件返回值，不预知插件语义 */
   postBodyClass?: (ctx: PluginPostContext) => string | undefined;
-  /** TOC provider: reading-experience owns heading extraction. */
+  /** Optional TOC provider override; core owns the default heading extraction. */
   tocProvider?: (ctx: PluginTocContext) => any[];
   /** 数据钩子扩展：插件专属能力（叠加在 DataSource 上，可缺省） */
   dataHooks?: PluginDataHooks;
@@ -185,6 +231,16 @@ export interface PluginManifest {
   /** 页面级 critical CSS（页面类型 → CSS 文本，插件 ?raw 提供）：
       主板页面在对应槽位/页面注册时内联——插件禁用/删除 → 不注入（core 零插件样式） */
   critical?: Record<string, string>;
+  /**
+   * Optional above-the-fold resource hints (for example the first carousel
+   * slide). Evaluated only for registered/enabled plugins and only on the
+   * requested page type, so disabled plugins add no markup or requests.
+   */
+  headPreloads?: (ctx: {
+    page: string
+    settings?: Record<string, any>
+    locale?: string
+  }) => PluginHeadPreload[] | Promise<PluginHeadPreload[]>;
   /** critical CSS 的门控（与槽位 when 同语义）：如杂志导航 CSS 依赖合集数据能力 */
   criticalWhen?: { featureFlag?: string; capability?: keyof DataSource };
   /** 文章类型贡献：声明处理的类型 + 降级 + 徽章——插件禁用/删除 → 类型无匹配
@@ -192,4 +248,6 @@ export interface PluginManifest {
   postTypes?: PluginPostTypeContribution[];
   /** 设置 schema 贡献（manager 侧，T5 接入 SCHEMA_REGISTRY） */
   settingsSchema?: string[];
+  /** 首页封面 deck 的可选 provider（slot `home-cover-deck`）。 */
+  coverDeck?: boolean;
 }

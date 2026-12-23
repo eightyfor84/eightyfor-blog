@@ -1,0 +1,17 @@
+{
+  "carousel": {
+    "prev": "Previous slide",
+    "next": "Next slide",
+    "slide": "Slide {current} of {total}",
+    "learnMore": "Learn more",
+    "viewUpdate": "View update",
+    "deckLabel": "Homepage cover carousel",
+    "cardKicker": "Featured",
+    "cardTitle": "In focus",
+    "label": "Carousel",
+    "role": "carousel",
+    "roleSlide": "slide",
+    "pagination": "Choose a slide",
+    "goToSlide": "Go to slide {current} of {total}"
+  }
+}

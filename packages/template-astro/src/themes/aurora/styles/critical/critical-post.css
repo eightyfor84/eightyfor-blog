@@ -5,7 +5,7 @@
    Update in sync with: [lang]/post/[id].astro, styles/post.css. */
 
 /* ── Article container ── */
-.post-detail-container { max-width:1000px; margin:0 auto; padding:2rem 1rem; }
+.post-detail-container { max-width:1000px; box-sizing:border-box; margin:0 auto; padding:2rem 1rem; }
 .post-content {
   margin:0 max(20px, min(6vw - 10px, 60px));
   padding-bottom:30vh;
@@ -13,6 +13,12 @@
 
 /* ── Header + title ── */
 .post-header { margin-bottom:2rem; border-bottom:1px solid var(--border-color); padding-bottom:1.5rem; }
+.post-header--article { display:flex; flex-direction:column; }
+.post-header--article > .nav-back { display:none; order:1; align-self:flex-start; margin-bottom:1rem; }
+.post-header--article > .post-nav { order:1; min-width:0; min-height:22px; }
+.post-header--article > .post-translation-note { order:2; }
+.post-header--article > .post-title { order:3; }
+.post-header--article > .post-meta { order:4; }
 .post-title { font-size:2.5rem; font-weight:700; line-height:1.2; margin:0 0 1rem 0; }
 
 /* Title tracking per font variant (mirrors post.css). Without it the title is
@@ -28,7 +34,7 @@
 .meta-item.warning { flex-basis:100%; }
 
 /* ── Post tags ── */
-.post-tags { display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1rem; flex-basis:100%; }
+.post-tags { display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:.5rem; flex-basis:100%; }
 .tag { padding:0.25rem 0.75rem; border-radius:1rem; font-size:0.8rem; border:1px solid var(--border-color-blur); }
 
 /* ── Inline TOC ── */
@@ -56,7 +62,13 @@
 }
 
 /* ── Post nav (back link) ── */
-.post-nav { margin-bottom:2rem; }
+.post-nav { margin-bottom:2rem; display:flex; flex-wrap:wrap; align-items:center; gap: 1rem 2rem; }
+.post-breadcrumb { display:flex; flex-wrap:wrap; align-items:center; gap:0.35rem; margin:0; padding:0; list-style:none; font-size:0.85rem; color:var(--comp-text-sec); min-width:0; }
+.post-breadcrumb li { display:inline-flex; align-items:center; gap:0.35rem; min-width:0; }
+.post-breadcrumb li + li::before { content:"/"; color:var(--border-color); }
+.post-breadcrumb a { color:var(--accent-readable, var(--accent-dark)); text-decoration:none; }
+.post-breadcrumb li[aria-current="page"] { color:var(--app-text-sec); min-width:0; max-width:40ch; }
+.post-breadcrumb-current { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* CollectionNav 样式由 collections 插件的 critical 注入
    （styles/critical/collection-nav.css）——插件禁用不注入 */
@@ -84,7 +96,7 @@
    .success-icon is only hidden by the async sheet — both copy icons (46px).
    These are the layout declarations from §9, mirrored so the first frame is
    already the final one. */
-.chr-md .code-chunk-container { display:flex; flex-direction:column; border:1px solid var(--border-color); border-radius:8px; overflow:hidden; margin:8px 0; }
+.chr-md .code-chunk-container { display:flex; flex-direction:column; --code-fold-lines:10; --code-line-height:19.575px; background:var(--comp-bg-inset); border:1px solid var(--border-color); color:var(--app-text-pri); font-family:var(--app-font-stack-mono); border-radius:12px; overflow:hidden; margin:8px 0; box-shadow:var(--comp-inset-shadow); }
 .chr-md .editor-header { width:100%; max-width:100%; box-sizing:border-box; padding:.2rem 1rem; display:flex; flex-direction:row; justify-content:space-between; align-items:center; flex-shrink:0; font-size:.92rem; }
 .chr-md .toolbar { display:flex; flex-direction:row; gap:.2rem; min-height:22px; align-items:center; justify-content:flex-end; }
 .chr-md .icon-btn { background:transparent; border:none; padding:.2rem .3rem; border-radius:4px; font-size:1rem; height:100%; display:flex; align-items:center; }
@@ -103,6 +115,14 @@
 .chr-md ul, .chr-md ol { margin-top:0; margin-bottom:1.2rem; padding-left:2rem; }
 .chr-md li { margin:0.6rem 0; line-height:1.4; }
 .chr-md blockquote { margin:1.75rem 0; padding:0 1.15rem; border-left:2px solid var(--border-color); }
+/* Inline emphasis and quote prose affect line wrapping and line height. The
+   async markdown sheet sets these; mirror them so the prose does not reflow
+   when that sheet arrives. */
+.chr-md i, .chr-md em { font-style:italic; }
+.chr-md strong, .chr-md b { font-weight:bold; font-variation-settings:'wght' 700; }
+.chr-md blockquote > * { margin:0; }
+.chr-md blockquote > * + * { margin-top:0.8em; }
+.chr-md blockquote p { line-height:1.65; }
 /* Wide-table scroll container (mirrors chronicle-markdown.css). Box metrics
    only: the wrapper margin, the reserved scrollbar height and the max width. */
 .chr-md .table-scroll { margin:1.8rem 0; overflow-x:auto; overflow-y:hidden; padding-bottom:8px; scrollbar-width:thin; }
@@ -116,7 +136,9 @@
   .post-title { font-size:2rem; }
   .post-meta { grid-template-columns:repeat(3,auto); gap:0.75rem; }
   .meta-item:not(.warning) .meta-label { display:none; }
-  .post-nav { margin-bottom:0.5rem; }
+  .post-nav { margin-bottom:1rem; }
+  .post-header--article > .nav-back { display:inline-flex; }
+  .post-header--article > .post-nav { display:none; }
   .scroll-blank { height:80px; }
   .toc-inline {display:none;}
   .toc-float { display:none; }
@@ -178,7 +200,7 @@
 .chr-md .md-image-wrapper .md-image { display:block; max-width:100%; height:auto; }
 /* Mermaid renders client-side: reserve the block's height so the diagram
    replacing the empty container does not push the rest of the article down. */
-.chr-md .mermaid-container { min-height:240px; }
+.chr-md .mermaid-container { min-height:120px; }
 
 
 /* ── Font-variant typography (mirrors chronicle-markdown.css §15) ──
@@ -192,3 +214,659 @@
 /* Inline code metrics (mirrors chronicle-markdown.css §code): padding and
    font-size change the line box, so they must exist before first paint. */
 .chr-md code:not(.code-chunk-container code):not(pre code){padding:0.2em 0.3em;font-size:0.9em;font-family:var(--app-font-stack-mono);vertical-align:baseline;color:color-mix(in srgb, var(--accent) 20%, var(--app-text-pri));}
+
+/* Markdown source actions: geometry only (same row as the tags, right aligned). */
+.post-tags-row { display:flex; align-items:center; gap:.5rem; flex-basis:100%; min-width:0; }
+.post-tags-row .post-tags { flex:0 1 auto; margin-top:0; }
+.post-actions { display:inline-flex; align-items:center; gap:.35rem; margin-left:auto; }
+.post-action {
+  display:inline-flex; align-items:center; gap:.35rem;
+  height:30px; padding:0 .6rem; border:0; border-radius:9px;
+  background:transparent; color:var(--comp-text-sec);
+  font-size:.8rem; line-height:1; text-decoration:none; cursor:pointer;
+}
+.post-action:hover { background:var(--hover); color:var(--app-text-pri); }
+.post-action:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.post-action svg { width:15px; height:15px; flex:0 0 auto; }
+.post-action .md-spinner { display:none; }
+.post-action .md-check { display:none; }
+.post-action[data-copied] .md-icon { display:none; }
+.post-action[data-copied] .md-check { display:block; color:var(--accent); }
+@media (max-width:768px) {
+  .post-action { width:30px; padding:0; justify-content:center; }
+  .post-action__label { display:none; }
+}
+
+/* 左右栏预留：变量由页面按插件声明渲染（--rail-left-w/--rail-right-w），这里把
+   消费规则放进首帧 critical —— 延迟样式表到达时不再改变正文宽度（这是之前
+   最大的一次 CLS：post-detail-container 的 padding 晚到）。 */
+/* 左栏 fixed 仍占位；右栏在 shell 内由 flex 分配，不再走 padding */
+.post-detail-container--rails { max-width:1440px; box-sizing:border-box; padding-left: var(--rail-left-w, 0px); padding-right: 1rem; }
+
+/* rail geometry (first paint) — 与 post.css 同值，避免延迟样式表到达时栏宽/位置跳变 */
+/* rail geometry (first paint) */
+.post-rail { position: fixed; z-index: 1100; }
+.post-rail--right {
+  top: calc(var(--nav-h, 70px) + 24px);
+  right: max(24px, calc((100% - 1440px) / 2));
+  width: min(240px, var(--rail-right-w, 240px));
+  max-height: calc(100vh - var(--nav-h, 70px) - 48px);
+}
+.post-rail--left {
+  top: var(--nav-h, 70px);
+  bottom: 0;
+  left: max(8px, calc((100% - 1440px) / 2));
+  width: min(280px, var(--rail-left-w, 280px));
+  box-sizing: border-box;
+  padding: 8px 8px 8px 0;
+  overflow: visible;
+}
+
+
+/* rail toc static (first paint) — 栏内的 TOC 首帧就是流式条目，不是 fixed 浮层 */
+/* rail toc static (first paint) — 与 floating-toc.css 同值：首帧即流式、可见、可点 */
+.post-rail #floating-toc-root .toc-float {
+  position: static;
+  top: auto;
+  right: auto;
+  left: auto;
+  width: 100%;
+  max-height: min(520px, calc(100vh - var(--nav-h, 70px) - 140px));
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+.post-rail #floating-toc-root .toc-float .toc-line { display: none; }
+.post-rail #floating-toc-root .toc-float .toc-text {
+  opacity: 1;
+  position: static;
+  transform: none;
+  pointer-events: auto;
+}
+
+
+/* rail default states (first paint) — 首帧就按视口给出折叠态，不依赖 JS */
+/* rail default states (first paint) */
+@media (max-width: 1279px) {
+  .post-rail--left { transform: translateX(-100%); }
+  .post-rail--left .post-rail__surface,
+  .post-rail--left .post-rail__track { opacity: 0; pointer-events: none; }
+}
+@media (max-width: 959px) {
+  .post-rail--right { transform: translateX(100%); opacity: 0.5; }
+  .post-rail--right[data-open="1"] { transform: translateX(0); opacity: 1; }
+}
+
+/* rail handles (first paint) — 把手与切换按钮首帧即有完整样式，避免裸按钮闪现 */
+/* rail handles (first paint) */
+.post-rail__toggle {
+  position: absolute;
+  top: 16px;
+  left: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 96px;
+  padding: 0;
+  border-radius: 0 8px 8px 0;
+  color: var(--comp-text-sec);
+  cursor: pointer;
+  z-index: 2;
+  opacity: 0.6;
+}
+.post-rail__toggle svg { width: 18px; height: 18px; }
+.post-rail__nav-btn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 40px);
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  background: var(--comp-bg);
+  color: var(--comp-text-sec);
+  cursor: pointer;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 右栏 sticky 的 top 相对滚动容器的内容盒（已含 nav 的 padding-top），
+   所以这里只需再留 24px；否则会落到 94+70=164px，底部被截断。 */
+/* sticky offset is relative to the content box */
+.post-shell > .post-rail--right { top: 24px; }
+
+/* shell + sticky right rail first paint — 与 post.css 同值，否则首帧右栏会闪一下 */
+.post-shell { display: flex; align-items: flex-start; }
+/* The right rail can arrive in HTML after the (much larger) article. Reserve
+   its grid track on the shell so the article width is stable before the rail
+   markup is parsed; below 960px the rail is a fixed drawer, not a column. */
+.post-shell.post-shell--has-right-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail-right-w, 240px);
+  align-items: flex-start;
+}
+.post-shell > .post-rail--right {
+  position: sticky;
+  top: 24px;
+  left: auto;
+  right: auto;
+  flex: 0 0 auto;
+  width: min(240px, var(--rail-right-w, 240px));
+  height: calc(100vh - var(--nav-h, 70px) - 48px);
+  max-height: calc(100vh - var(--nav-h, 70px) - 48px);
+}
+
+/* 右栏在 <960 首帧就是折叠抽屉（fixed 出流），与延迟样式一致 */
+@media (max-width: 959px) {
+  .post-shell.post-shell--has-right-rail { display: flex; }
+  /* collapsed drawer hides its scrollbar */
+  .post-shell > .post-rail--right .post-rail__track { scrollbar-width: none; }
+  .post-shell > .post-rail--right .post-rail__track::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  .post-shell > .post-rail--right {
+    position: fixed;
+    top: calc(var(--nav-h, 70px) + 24px);
+    right: max(24px, calc((100% - 1440px) / 2));
+    width: 240px;
+    height: auto;
+    max-height: calc(100vh - var(--nav-h, 70px) - 48px);
+  }
+}
+
+/* The group wrappers are inert in the wide pinned rail; only the compact rail
+   turns them into collapsible cards. */
+.post-rail__controls-group,
+.post-rail__controls-clip,
+.post-rail__controls-card,
+.post-rail__toc-group,
+.post-rail__toc-clip { display: contents; }
+
+/* First-paint copy of the compact right rail cards (mirrors post.css). */
+/* ── Compact right rail ──
+   The rail itself is a transparent hover / focus / shield frame (the 8px
+   padding); its cards carry the blur surfaces. Each of controls and TOC has a
+   collapsed state (initial folded form), a toggle state (the full-width switch
+   card shown while the other panel is open) and an expanded panel state. The
+   two panels swap with a CSS grid-row squeeze. */
+.post-shell > .post-rail--right[data-mode="mini"] {
+  position: fixed;
+  top: calc(22px + 10vh);
+  right: calc(2px + 2vw);
+  left: auto;
+  bottom: auto;
+  width: 54px;
+  height: auto;
+  max-height: calc(90vh - 38px);
+  box-sizing: border-box;
+  padding: 8px;
+  transform: none;
+  opacity: 1;
+  gap: 0;
+  transition: width 0.28s ease, top 0.28s ease, right 0.28s ease, opacity 0.28s ease;
+}
+.post-shell > .post-rail--right[data-mode="mini"][data-mini-open="1"] {
+  width: 256px;
+}
+
+.post-rail--right[data-mode="mini"] .post-rail__surface {
+  opacity: 0;
+  pointer-events: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__nav-btn,
+.post-rail--right[data-mode="mini"] .post-rail__shield {
+  display: none;
+}
+
+/* Shared toggle card: controls handle and TOC toggle. Both states use the
+   mtl-container material; positioning and the label motion stay local. */
+.post-rail__card-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--comp-text-sec);
+  gap: 0;
+  cursor: pointer;
+  overflow: hidden;
+  transition: width 0.28s ease, height 0.28s ease, margin-top 0.28s ease, margin-bottom 0.28s ease, border-color 0.28s ease, background-color 0.28s ease, box-shadow 0.28s ease, opacity 0.28s ease, color 0.28s ease;
+}
+.post-rail__card-toggle svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  opacity: 0.6;
+  transition: opacity 0.28s ease;
+}
+.post-rail__card-toggle-label {
+  display: inline-block;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  line-height: 1;
+  transform: translateY(1px);
+  transition: max-width 0.28s ease, opacity 0.28s ease, margin-left 0.28s ease;
+}
+.post-rail--right[data-mode="mini"] .post-rail__card-toggle {
+  display: inline-flex;
+}
+.post-rail__card-toggle--controls {
+  margin-bottom: var(--rail-item-gap, 12px);
+}
+.post-rail__card-toggle--toc {
+  order: 3;
+}
+.post-rail--right[data-mode="mini"] .post-rail__card-toggle--toc {
+  height: 0;
+  margin-top: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.post-rail__card-toggle:hover,
+.post-rail__card-toggle:focus-visible {
+  color: var(--app-text-pri);
+}
+.post-rail__card-toggle:hover svg,
+.post-rail__card-toggle:focus-visible svg {
+  opacity: 1;
+}
+
+/* TOC open: controls toggle is the full-width bar above the TOC panel. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--controls {
+  width: 100%;
+  box-shadow: var(--shadow-elev-1);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--controls svg {
+  opacity: 0.65;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--controls .post-rail__card-toggle-label {
+  max-width: 160px;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+/* Controls open: the controls toggle leaves the top of the stack. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--controls {
+  height: 0;
+  margin-bottom: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Controls open: the TOC toggle is the full-width bar below the controls panel. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--toc {
+  width: 100%;
+  height: 34px;
+  margin-top: var(--rail-item-gap, 12px);
+  border-width: 1px;
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: var(--shadow-elev-1);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--toc svg {
+  opacity: 0.65;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__card-toggle--toc .post-rail__card-toggle-label {
+  max-width: 160px;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+/* TOC open: the TOC toggle collapses into the TOC panel. */
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__card-toggle--toc {
+  height: 0;
+  margin-top: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.post-rail--right[data-mode="mini"] .post-rail__track {
+  --rail-item-gap: 12px;
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+/* Panels: both squeeze with grid rows. */
+.post-rail--right[data-mode="mini"] .post-rail__controls-group,
+.post-rail--right[data-mode="mini"] .post-rail__toc-group {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  transition: grid-template-rows 0.28s ease;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-group {
+  order: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.post-rail--right[data-mode="mini"] .post-rail__toc-group {
+  order: 2;
+  grid-template-rows: 1fr;
+  border-radius: 8px;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__controls-group {
+  grid-template-rows: 1fr;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="controls"] .post-rail__toc-group {
+  grid-template-rows: 0fr;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-group:focus,
+.post-rail--right[data-mode="mini"] .post-rail__toc-group:focus {
+  outline: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-clip,
+.post-rail--right[data-mode="mini"] .post-rail__toc-clip {
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+.post-rail--right[data-mode="mini"] .post-rail__controls-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rail-item-gap, 12px);
+  box-sizing: border-box;
+  max-height: calc(90vh - 102px);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* TOC collapsed state: the original line stack, a blur card without
+   mtl-container. In the TOC-expanded state it is the full TOC panel. */
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  width: 38px;
+  padding: 4px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  opacity: 1;
+  max-height: calc(70vh - 80px);
+  overflow-y: auto;
+  transition: padding 0.28s ease, max-height 0.28s ease;
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  scrollbar-width: none;
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float ul {
+  padding: 0;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li {
+  justify-content: center;
+  margin: 0;
+  min-height: 18px;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li[class*="toc-level-"] {
+  padding-left: var(--toc-collapse);
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-link {
+  padding: 0;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-text {
+  opacity: 0;
+  position: absolute;
+  transform: translateX(10px);
+  pointer-events: none;
+}
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-line {
+  display: block;
+  position: relative;
+  margin: 0;
+  opacity: 1;
+  transform: translateX(0);
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  width: 100%;
+  padding: 0;
+  max-height: min(520px, calc(100vh - var(--nav-h, 70px) - 140px));
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float ul {
+  padding: 4px;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li {
+  justify-content: flex-start;
+  margin: 1px 0;
+  min-height: 20px;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li[class*="toc-level-"] {
+  padding-left: 0;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-text {
+  opacity: 1;
+  position: static;
+  transform: none;
+  pointer-events: auto;
+}
+.post-rail--right[data-mode="mini"][data-mini-open="1"][data-mini-view="toc"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-line {
+  display: none;
+  opacity: 0;
+  transform: translateX(10px);
+  pointer-events: none;
+}
+
+/* Collapsed TOC state: no card surface, only the blur. Card toggles keep
+   their mtl-container material in every state. */
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__toc-group {
+  background: transparent;
+  border: 0;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__toc-group {
+  border-radius: 8px;
+}
+.post-rail--right[data-mode="mini"]:not([data-mini-open="1"]) .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float {
+  background: transparent;
+  border: 0;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* Keep the TOC content on the same 0.28s beat as the rail cards. */
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float ul,
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float li,
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-text,
+.post-rail--right[data-mode="mini"] .post-rail__item[data-rail-slot="post-toc"] #floating-toc-root .toc-float .toc-line {
+  transition-duration: 0.28s;
+  transition-timing-function: ease;
+}
+
+/* 文章列作为 flex 子项必须允许收缩，否则宽代码块会把 post-content 撑到 max-content */
+/* post-shell article flex */
+.post-shell > .post-content { flex: 1 1 auto; min-width: 0; max-width: none; }
+
+/* 超窄屏直接不显示右栏（不是缩成 0 高度元素）；移动端 TOC 由 CornerActions 接管 */
+/* ultra narrow hides the right rail */
+@media (max-width: 768px) {
+  .post-rail--right { display: none; }
+}
+
+/* rail shield first paint */
+.post-rail__shield { display: none; }
+
+/* ── Code chunk (static): floating toolbar, no header/footer ── */
+.chr-md .code-chunk-container.static { position: relative; }
+.chr-md .code-chunk-container.static .code-toolbar {
+  position: absolute; top: 6px; right: 6px; z-index: 3;
+  display: flex; align-items: center; gap: 2px;
+  padding: 1px; border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--comp-bg-inset) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; transition: opacity .16s ease;
+}
+.chr-md .code-chunk-container.static:hover .code-toolbar,
+.chr-md .code-chunk-container.static:focus-within .code-toolbar,
+.chr-md .code-chunk-container.static[data-touch="1"] .code-toolbar { opacity: 1; pointer-events: auto; }
+.chr-md .code-chunk-container.static .code-toolbar .language-label {
+  font-family: var(--app-font-stack-mono); font-size: 11px; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--comp-text-sec); padding: 0 6px; white-space: nowrap;
+}
+.chr-md .code-chunk-container.static .code-toolbar .icon-btn { width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 6px; }
+.chr-md .code-chunk-container.static .code-toolbar .icon-btn:not(.active):hover  { background: var(--hover); color: var(--app-text-pri); }
+.chr-md .code-chunk-container.static .code-toolbar .icon-btn.active {  background: var(--accent); color: var(--text-on-accent); }
+.chr-md .code-chunk-container.static .editor-wrapper { display: block; width: 100%; overflow-x: auto; overflow-y: visible; }
+.chr-md .code-chunk-container.static .editor-wrapper[hidden] { display: none; }
+.chr-md .code-chunk-container.static .editor-content { position: static; overflow: visible; }
+.chr-md .code-chunk-container.static .syntax-hl { position: static; width: auto; height: auto; padding: .9rem 1rem 1rem; overflow: visible; font-family: inherit; font-size: 13.5px; line-height: 1.45em; color: var(--comp-text-pri); }
+.chr-md .code-chunk-container.static .syntax-hl code { display: block; white-space: pre; }
+.chr-md .code-chunk-container.static.is-long:not(.is-open) .editor-wrapper { max-height: calc(var(--code-fold-lines, 10) * var(--code-line-height, 19.575px) + 1rem); overflow: hidden; }
+.chr-md .code-chunk-container.static .code-fold { display: flex; justify-content: center; }
+.chr-md .code-chunk-container.static .code-fold-btn {
+  width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 10px; background: transparent; border: 0;
+  font-family: var(--app-font-stack); font-size: 12.5px; color: var(--comp-text-sec); cursor: pointer; transition: background .16s, color .16s;
+}
+.chr-md .code-chunk-container.static .code-fold-icon { width: 14px; height: 14px; flex: none; }
+.chr-md .code-chunk-container.static .code-fold-btn:hover { color: var(--app-text-pri); background: var(--hover); }
+.chr-md .code-chunk-container.static.mermaid:not(.show-code) .editor-wrapper,
+.chr-md .code-chunk-container.static.mermaid:not(.show-code) .code-fold { display: none; }
+.chr-md .code-chunk-container.static .mermaid-preview { padding: .5rem 1rem; }
+
+.chr-md .mermaid-preview { background: transparent; border-top: 0; display: flex; align-items: center; justify-content: center; padding: 0.75rem 1rem; }
+.chr-md .mermaid-preview > .mermaid-container { display: flex; align-items: center; justify-content: center; width: 100%; margin: auto; }
+
+.chr-md li:has(.md-task-checkbox) { list-style: none; }
+
+/* Mobile corner controls widget wrappers */
+.ca-widgets { display: flex; flex-direction: column; gap: 10px; }
+.ca-widget[data-mobile-style="card"] {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--comp-bg);
+}
+.ca-widget[data-mobile-style="plain"] { padding: 0; border: 0; background: transparent; }
+
+@media (max-width: 768px) {
+  .post-detail-container,
+  .post-detail-container--rails,
+  .post-shell > .post-detail-container--rails {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .post-rail--left { display: none; }
+}
+
+/* The article cover is a normal foreground image/figure only; it is never
+   painted behind the page as a fixed or blurred article background. */
+.post-cover-disclosure { margin: -.75rem 0 1.75rem; }
+.post-cover-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .55rem .9rem;
+  border-radius: 999px;
+  color: var(--comp-text-sec);
+  font-size: .78rem;
+  line-height: 1;
+  list-style: none;
+  backdrop-filter: blur(14px);
+}
+.post-cover-summary::-webkit-details-marker { display: none; }
+.post-cover-summary:hover,
+.post-cover-summary:focus-visible {
+  color: var(--app-text-pri);
+}
+.post-cover-summary__icon { width: 16px; height: 16px; flex: none; }
+.post-cover-summary__chevron { width: 14px; height: 14px; flex: none; transition: transform .2s ease; }
+.post-cover-summary__hide { display: none; }
+.post-cover-disclosure[open] .post-cover-summary__show { display: none; }
+.post-cover-disclosure[open] .post-cover-summary__hide { display: inline; }
+.post-cover-disclosure[open] .post-cover-summary__chevron { transform: rotate(180deg); }
+.post-cover-disclosure[open] .post-cover-summary { margin-bottom: .8rem; }
+
+.post-cover {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+  border-radius: 12px;
+  background: var(--comp-bg);
+  box-shadow: 0 28px 80px color-mix(in srgb, var(--app-bg-pri) 66%, transparent);
+}
+.post-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--app-bg-pri) 28%, transparent));
+}
+/* Article cover uses the rendered-markdown image structure and classes so
+   img.md-image opens in FilePreviewModal. The frame shrink-wraps the natural
+   ratio (capped at 480px tall) instead of cropping to a full-width banner. */
+.post-cover.chr-md .md-image-container {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+}
+.post-cover.chr-md .md-image-wrapper {
+  width: 100%;
+  max-width: 100%;
+  max-height: 480px;
+  margin: 0 auto;
+  border-radius: inherit;
+  background: var(--comp-bg);
+}
+.post-cover.chr-md .md-image-wrapper .md-image.post-cover__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 480px;
+  border-radius: inherit;
+  object-fit: contain;
+}
+@media (max-width: 768px) {
+  .post-cover-disclosure { margin: -.35rem 0 1.3rem; }
+  .post-cover { border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-cover-summary, .post-cover-summary__chevron { transition: none; }
+}

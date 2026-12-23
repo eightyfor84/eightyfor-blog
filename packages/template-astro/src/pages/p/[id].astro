@@ -1,51 +1,65 @@
 ---
-// Root redirect for static pages: /p/<id> → /{lang}/p/<id>
-// (`about` keeps its canonical /{lang}/about route.)
+import Layout from '../../components/layout/Layout.astro';
+import MarkdownPageArticle from '../../components/content/MarkdownPageArticle.astro';
+import { getLocale } from '../../utils/site/i18n';
+import { buildLocalizedPath, languageMode, toRouteLocale } from '../../utils/routing/routeLocale';
+import { loadSiteSettings } from '../../utils/site/siteSettings';
 import { dataSource } from '../../data';
+import { markdownExtras } from '../../utils/content/contentUtils';
 
 export const prerender = true;
 
 export function getStaticPaths() {
-  return dataSource
+  const custom = dataSource
     .getPages()
-    .filter((page) => page.visibility === 'visible' && page.kind !== 'legal')
-    .map((page) => ({ params: { id: page.id } }));
+    .filter((page) => page.visibility === 'visible' && page.kind !== 'legal');
+  return custom.map((page) => ({ params: { id: page.id } }));
 }
 
-const id = String(Astro.params.id || '');
-const fallbackPath = `/en/p/${id}`;
+const locale = getLocale(Astro.locals);
+const routeLang = toRouteLocale(locale);
+const settings = await loadSiteSettings();
+const page = dataSource.getPage(String(Astro.params.id), routeLang);
+const pageTitle = page?.title || (locale === 'zh-CN' ? '页面' : 'Page');
+const metaDescription = page?.summary || (locale === 'zh-CN' ? '静态页面' : 'Static page');
+const alternates = languageMode === 'multi'
+  ? [...new Set([page?.lang, page?.sourceLang, ...(page?.translations || [])].filter(Boolean) as string[])]
+      .map((lang) => ({ hreflang: lang, href: buildLocalizedPath(lang, `/p/${String(Astro.params.id)}/`) }))
+  : [];
+const mdExtras = markdownExtras(page?.compiledHtml || '');
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <title>Redirecting…</title>
-    <noscript><meta http-equiv="refresh" content={`0; url=${fallbackPath}`} /></noscript>
-  </head>
-  <body>
-    <script>
-      (function () {
-        var path = window.location.pathname.replace(/\/+$/, '');
-        var id = decodeURIComponent(path.slice(path.lastIndexOf('/') + 1));
-        var zh = false;
-        try {
-          var pref = localStorage.getItem('locale') || '';
-          if (pref === 'zh-CN' || pref === 'zh') zh = true;
-          else if (pref === 'en') zh = false;
-          else {
-            var m = document.cookie.match(/(?:^|; )locale=([^;]+)/);
-            var cp = m ? m[1] : '';
-            if (cp === 'zh-CN' || cp === 'zh') zh = true;
-            else if (cp === 'en') zh = false;
-            else zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-          }
-        } catch (e) {
-          zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-        }
-        var target = '/p/' + encodeURIComponent(id);
-        window.location.replace((zh ? '/zh' : '/en') + target + window.location.search + window.location.hash);
-      })();
-    </script>
-  </body>
-</html>
+<Layout title={pageTitle} settings={settings} locale={locale} meta={{ description: metaDescription, alternates }} mdExtras={mdExtras}>
+  {page?.type === 'html' ? (
+    <div class="custom-page">
+      <article class="custom-page__article">
+        {page?.compiledHtml ? (
+          <div class="custom-page__html" set:html={page.compiledHtml} />
+        ) : (
+          <p class="custom-page__empty">{locale === 'zh-CN' ? '暂无内容。' : 'Nothing here yet.'}</p>
+        )}
+      </article>
+    </div>
+  ) : (
+    <MarkdownPageArticle
+      title={pageTitle}
+      html={page?.compiledHtml || ''}
+      locale={locale}
+      empty={locale === 'zh-CN' ? '暂无内容。' : 'Nothing here yet.'}
+    />
+  )}
+</Layout>
+
+<style>
+  .custom-page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 3rem 1.25rem 5rem;
+  }
+  .custom-page__article {
+    min-width: 0;
+  }
+  .custom-page__empty {
+    color: var(--comp-text-sec);
+  }
+</style>

@@ -3,7 +3,7 @@
 // 主板 NavHeader 通过槽位 nav-search-action 渲染本组件；插件禁用/删除 →
 // 构建期不注册 → 按钮消失（注册式，core 不预知按钮）；globalSearch 配置
 // 关闭 → when.featureFlag 门控不过 → 按钮消失（与遮罩弹层同 flag 同步）。
-import { buildLocalizedPath } from '../../utils/routeLocale';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 
 interface Props {
   locale?: string;

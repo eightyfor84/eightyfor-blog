@@ -16,8 +16,7 @@
 
   /* split / cover 首屏从视口顶端开始：去掉滚动容器的顶栏内边距与 sticky 的
      scroll-padding 钳制，这样不需要任何 -顶栏高度 的负偏移，卡片也不会露出。 */
-  .main-content:has(> .home-container--split),
-  .main-content:has(> .home-container--cover){
+  .main-content.home-hero-page {
     padding-top: 0;
     scroll-padding-top: 0;
   }

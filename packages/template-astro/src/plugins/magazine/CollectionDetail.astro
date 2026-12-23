@@ -1,13 +1,12 @@
 ---
 import stylesUrl from './styles/collection.css?url';
-import Layout from '../../layouts/Layout.astro';
-import ChronicleImage from '../../components/ChronicleImage.astro';
-import { buildLocalizedPath } from '../../utils/routeLocale';
-import { withBase } from '../../utils/basePath';
+import Layout from '../../components/layout/Layout.astro';
+import ChronicleImage from '../../components/content/ChronicleImage.astro';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 import collectionCritical from './styles/critical.css?raw';
 import CollectionTreeNode from './CollectionTreeNode.astro';
-import { getTranslation, getLocale } from '../../utils/i18n';
-import { loadSiteSettings } from '../../utils/siteSettings';
+import { getTranslation, getLocale } from '../../utils/site/i18n';
+import { loadSiteSettings } from '../../utils/site/siteSettings';
 import { dataSource } from '../../data';
 import { assignCollectionSlugs } from '@chronicle/shared/src/collections';
 
@@ -27,7 +26,7 @@ const routeLang = lang === 'en' ? 'en' : 'zh';
 const t = (key: string) => getTranslation(locale, key);
 const settings = await loadSiteSettings();
 
-const routePrefix = withBase(routeLang === 'en' ? '/en' : '/zh');
+const routePrefix = buildLocalizedPath(routeLang, '/').replace(/\/$/, '');
 const indexHref = buildLocalizedPath(locale, '/collection');
 
 const collections = assignCollectionSlugs((dataSource.getCollections?.(locale) as any) || []);

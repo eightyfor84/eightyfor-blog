@@ -2,7 +2,7 @@
 // ── 导航链接：friends 插件注册（nav-link 槽位）──────────────
 // 主板 NavHeader 经 nav-link 槽位渲染插件导航项——插件禁用/删除 →
 // 构建期不注册 → 导航链接消失（core 零硬编码插件链接）。
-import { buildLocalizedPath } from '../../utils/routeLocale';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 
 interface Props {
   locale?: string;

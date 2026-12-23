@@ -442,7 +442,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
     tagsGridEl.innerHTML = _allTagData.map((tagData) => {
       const isF = tagData.name === "featured" || tagData.name === "精选";
       return `
-        <button class="tag-cloud-item${isF ? " featured" : ""}" data-tag="${esc(tagData.name)}">
+        <button class="tag-cloud-item mtl-surface mtl-surface--listing interactive interactive--hl interactive--motion${isF ? " featured" : ""}" data-tag="${esc(tagData.name)}">
           ${esc(isF ? featuredLabel : tagLabel(tagData.name))}
           <span class="tag-count">${tagData.count}</span>
         </button>
@@ -687,7 +687,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
           // is always shown (highlighted when the query appears in it).
           const descHtml = doc.description ? highlightMatches(doc.description, query) : "";
           return `
-            <article class="result-card result-card--collection mtl-surface interactive interactive--hl interactive--motion" data-kind="collection" data-href="${esc(doc.url)}">
+            <article class="result-card result-card--collection mtl-surface mtl-surface--listing interactive interactive--hl interactive--motion" tabindex="0" role="link" data-kind="collection" data-href="${esc(doc.url)}">
               <span class="result-icon">${typeBadges.collection?.icon || RESULT_ICONS.collection}</span>
               <div class="s__post-header">
                 <h3 class="card-post-title">${highlightMatches(doc.title, query)}</h3>
@@ -744,7 +744,7 @@ export function initSearchExperience(config: SearchEngineConfig) {
             const tagsHtml = chips.length ? `<div class="se--post-tags">${chips.join("")}</div>` : "";
 
             return `
-            <article class="result-card mtl-surface interactive interactive--hl interactive--motion" data-post-id="${esc(String(post.id))}" data-kind="${kind}" data-href="${esc(postHref)}">
+            <article class="result-card mtl-surface mtl-surface--listing interactive interactive--hl interactive--motion" tabindex="0" role="link" data-post-id="${esc(String(post.id))}" data-kind="${kind}" data-href="${esc(postHref)}">
               <span class="result-icon">${typeBadges[kind]?.icon || RESULT_ICONS[kind] || RESULT_ICONS.article}</span>
               <div class="s__post-header">
                 <h3 class="card-post-title">${highlightMatches(post.title, query)}</h3>
@@ -758,12 +758,18 @@ export function initSearchExperience(config: SearchEngineConfig) {
           .join("");
 
         resultsContent.querySelectorAll(".result-card").forEach((card) => {
-          card.addEventListener("click", () => {
+          const openCard = () => {
             const href = card.getAttribute("data-href");
             if (href) { navigateTo(href); return; }
             const postId = card.getAttribute("data-post-id");
             if (!postId) return;
             navigateTo(`${routePrefix}/post/${postId}`);
+          };
+          card.addEventListener("click", openCard, { signal });
+          card.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            openCard();
           }, { signal });
         });
       }

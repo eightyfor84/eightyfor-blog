@@ -23,11 +23,15 @@ homepage:
     author: true
     taxonomy: true
     activity: true
+language:
+  enabled:
+    - zh-CN
+    - en
 appearance:
-  theme: follow
+  colorScheme: follow
+  lockColorScheme: false
   accent: "#10b981"
   font: sans
-  locale: follow
   defaultPerformanceMode: auto
   fontSources:
     sans:
@@ -41,6 +45,8 @@ appearance:
       url: ""
   useAvatarAsIcon: false
   brandingIcons: {}
+  colorTint: off
+  colorTintStrength: 20
 rss: true
 analytics:
   enabled: false
@@ -53,8 +59,16 @@ analytics:
   plausibleDomain: ""
   baiduId: ""
 post:
+  toc:
+    enabled: true
+    inlineToc: true
+    tocFloat: true
+    mobileTocControl: true
   meta:
     metaUpdated: true
     metaStats: true
     metaAiBadge: true
     showTags: true
+  rails:
+    leftAlwaysFloat: false
+    rightAlwaysFloat: false

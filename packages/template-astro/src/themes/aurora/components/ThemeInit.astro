@@ -1,5 +1,5 @@
 ---
-import { withBase } from '../../../utils/basePath';
+import { withBase } from '../../../utils/routing/basePath';
 // ── 主题初始化（head 内联，FOUC 防护）────────────────────
 // 必须早于任何依赖 data-theme 的 CSS（Layout 在 critical tokens 之前渲染本组件）。
 // 由主题拥有：focus 清除、字体加载、主题首帧应用。
@@ -19,15 +19,21 @@ import { withBase } from '../../../utils/basePath';
 <script is:inline>
   (function() {
     try {
-      const settings = JSON.parse(localStorage.getItem('chronicle.settings') || '{}');
-      const theme = settings.theme || 'follow';
+      const root = document.documentElement;
+      const mode = root.dataset.colorMode || 'multi';
+      const serverScheme = root.dataset.colorScheme || 'follow';
+      let theme = serverScheme;
+      if (mode !== 'single') {
+        const settings = JSON.parse(localStorage.getItem('chronicle.settings') || '{}');
+        theme = settings.colorScheme || settings.theme || serverScheme;
+      }
       if (theme === 'follow' || theme === 'system') {
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+        root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
       } else if (theme === 'light') {
-        document.documentElement.setAttribute('data-theme', 'light');
+        root.setAttribute('data-theme', 'light');
       } else if (theme === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
+        root.setAttribute('data-theme', 'dark');
       }
     } catch (e) {
       document.documentElement.setAttribute('data-theme', 'dark');

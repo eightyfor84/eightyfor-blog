@@ -1,0 +1,90 @@
+---
+import '../../themes/aurora/styles/components/corner-actions.css';
+import BackToTop from './BackToTop.astro';
+import CornerButton from './CornerButton.astro';
+import RailWidgetsPanel from '../layout/RailWidgetsPanel.astro';
+import { getPluginPostActions } from '../../plugins';
+import type { TocItem } from '../../utils/content/toc';
+import { getTranslation, getLocale } from '../../utils/site/i18n';
+
+interface Props {
+  toc?: TocItem[];
+  postId?: string;
+  post?: any;
+  settings?: Record<string, any>;
+  dataSource?: any;
+  /** Right rail slots (with their mobile config) for the "Controls" panel. */
+  railRightSlots?: any[];
+}
+const props = Astro.props as Props;
+const { toc = [], postId = '', post, settings } = props;
+
+// Plugin-owned corner actions; core only knows the registration contract.
+const actionCtx = {
+  post,
+  postId,
+  dataSource: props.dataSource,
+  settings,
+  toc,
+};
+const pluginActions = getPluginPostActions(actionCtx);
+
+
+// Right-rail widgets become the single mobile "Controls" action. The TOC has
+// its own action, and widgets can opt out / pick a panel style via
+// sidebar.mobile in their plugin manifest.
+const controls = (props.railRightSlots || [])
+  .map((slot: any, index: number) => ({ ...slot, index }))
+  .filter((slot: any) => slot.slot !== 'post-toc' && slot.component && slot.mobile?.show !== false);
+const actions: any[] = [...pluginActions];
+if (controls.length) {
+  actions.push({
+    id: 'controls',
+    order: 30,
+    labelKey: 'nav.controls',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" transform="rotate(45 7 7)"/><rect x="14" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    component: RailWidgetsPanel,
+    props: { slots: controls },
+  });
+}
+actions.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+
+const locale = getLocale(Astro.locals);
+const t = (key: string) => getTranslation(locale, key);
+
+const btnCount = actions.length;
+const actionLabel = (action: (typeof actions)[number]) =>
+  action.labelKey ? t(action.labelKey) : action.id;
+const actionProps = (action: (typeof actions)[number]) =>
+  typeof action.props === 'function' ? action.props(actionCtx) : (action.props || {});
+---
+
+<BackToTop />
+
+{btnCount > 0 && (
+<div class="ca-left">
+  <CornerButton id="cb-left" template="menu" side="left" variant="primary" capsule={btnCount>1} capsuleWidth={btnCount * 50 + Math.max(0, btnCount - 1)}>
+    <Fragment slot="buttons">
+      {actions.map((action) => (
+        <button
+          class="cb__slot"
+          data-menu={action.component ? action.id : undefined}
+          data-action={action.action}
+          title={actionLabel(action)}
+          aria-label={actionLabel(action)}
+        >
+          {action.icon ? <span class="cb__icon" set:html={action.icon} /> : <span class="cb__icon">{actionLabel(action).slice(0, 1)}</span>}
+        </button>
+      ))}
+    </Fragment>
+    {actions.filter((action) => action.component).map((action) => {
+      const ActionComponent = action.component;
+      return (
+        <div data-menu={action.id} hidden>
+          <ActionComponent postId={postId} variant="inline" {...actionProps(action)} />
+        </div>
+      );
+    })}
+  </CornerButton>
+</div>
+)}

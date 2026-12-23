@@ -1,49 +1,30 @@
 ---
-// Generic root redirect for plugin pages: /<module> → /<locale>/<module>.
-// Core does not know any concrete plugin route; the dynamic page enumerates them.
-import { getAllPluginPages, passesPluginGate } from '../plugins';
+// ── 主板动态模块壳：/{lang}/{module} ────────────────────
+// 内核不预知任何模块：路由段由插件 manifest.pages 声明（route），
+// getStaticPaths 遍历全部注册插件生成页面；featureFlag / capability 门控不满足 →
+// 不生成（自然 404）。静态页（blogs/index/about/post 等主板预设）不受影响。
+import { getAllPluginPages, getPluginPageByRoute, passesPluginGate } from '../plugins';
+import { resolveFeatureFlags } from '../utils/site/featureFlags';
+import { loadSiteSettings } from '../utils/site/siteSettings';
 import { dataSource } from '../data';
 
 export const prerender = true;
 
-export function getStaticPaths() {
-  return getAllPluginPages()
-    .filter((page: any) => passesPluginGate(page.when, { dataSource }))
-    .map((page: any) => ({ params: { module: page.route } }));
+export async function getStaticPaths() {
+  const settings = await loadSiteSettings();
+  const featureFlags = resolveFeatureFlags(settings?.featureFlags);
+  const ctx = { featureFlags, dataSource };
+  const paths: { params: { module: string } }[] = [];
+  for (const page of getAllPluginPages()) {
+    if (!passesPluginGate(page.when, ctx)) continue;
+    paths.push({ params: { module: page.route } });
+  }
+  return paths;
 }
 
 const { module } = Astro.params;
+const page = getPluginPageByRoute(String(module));
+const PageComponent = page?.component;
 ---
 
-<html lang="en" data-base={import.meta.env.BASE_URL}>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <title>Redirecting…</title>
-    <noscript><meta http-equiv="refresh" content={`0; url=${import.meta.env.BASE_URL}zh/${module}`} /></noscript>
-  </head>
-  <body>
-    <script define:vars={{ module }}>
-      (function () {
-        var path = String(module || window.location.pathname.replace(/\/+$/, '').replace(/^\//, ''));
-        var base = String(document.documentElement.dataset.base || '/').replace(/\/+$/, '');
-        var zh = false;
-        try {
-          var pref = localStorage.getItem('locale') || '';
-          if (pref === 'zh-CN' || pref === 'zh') zh = true;
-          else if (pref === 'en') zh = false;
-          else {
-            var m = document.cookie.match(/(?:^|; )locale=([^;]+)/);
-            var cp = m ? m[1] : '';
-            if (cp === 'zh-CN' || cp === 'zh') zh = true;
-            else if (cp === 'en') zh = false;
-            else zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-          }
-        } catch (e) {
-          zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-        }
-        window.location.replace(base + (zh ? '/zh/' : '/en/') + path + window.location.search + window.location.hash);
-      })();
-    </script>
-  </body>
-</html>
+{PageComponent ? <PageComponent /> : null}

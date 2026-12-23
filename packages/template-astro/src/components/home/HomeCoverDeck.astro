@@ -1,0 +1,64 @@
+---
+// 封面片段 = 独立的 HTML 文件：data/homepage-cover.html（站点覆盖）→ themes/aurora/default-cover.html（主题默认，?raw 打包）。
+// 只有这个片段豁免 critical 与 token 种子化；HomeCoverDeck 外层布局仍由 critical-home/主题组件层覆盖。
+// 约定：封面片段自带 <style>，随 set:html 注入 body → 首帧生效，不依赖 critical 覆盖（防 CLS）。
+// 占位符（统一替换）：{{siteTitle}} {{siteDescription}} {{themePostPath}} {{locale}}
+import '../../themes/aurora/styles/components/home-cover-deck.css';
+import defaultCoverHtml from '../../themes/aurora/default-cover.html?raw';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { getPluginSlotMap } from '../../plugins';
+import { resolveCoverDeckSource } from '../../utils/site/coverDeck';
+import { getTranslation } from '../../utils/site/i18n';
+
+const { locale, themePostPath, mode = 'cover', siteName, siteDescription, coverDeck = 'auto', settings = {} } = Astro.props;
+const isSplit = mode === 'split';
+
+const dataDir = process.env.CHRONICLE_DATA_DIR || join(process.cwd(), '..', '..', 'data');
+
+const siteTitle = siteName || 'Chronicle';
+const siteDesc = siteDescription || 'A personal blog';
+const viewPosts = getTranslation(locale || 'en', 'home.viewPosts');
+
+// 站点覆盖优先，缺省用主题默认（构建期打包，免疫路径解析）
+const siteCoverPath = join(dataDir, 'homepage-cover.html');
+const hasCustomCover = existsSync(siteCoverPath);
+
+// One explicit provider, or the legacy auto fallback. `auto` and unavailable
+// providers never write/move homepage-cover.html: the user's fragment survives.
+const providers = getPluginSlotMap('home-cover-deck');
+const choice = resolveCoverDeckSource(coverDeck, {
+  hasCustomHtml: hasCustomCover,
+  providerIds: Object.keys(providers),
+  // The carousel always has something to show: omitted images get built-in
+  // artwork and an empty source falls back to its site-title placeholder.
+  pluginHasContent: () => true,
+});
+const source = choice.source;
+const requestedProvider = choice.providerId || '';
+const CoverProvider: any = requestedProvider ? providers[requestedProvider] : null;
+
+const raw = source === 'custom' ? readFileSync(siteCoverPath, 'utf-8') : defaultCoverHtml;
+
+const coverHtml = raw
+  ? raw
+      .replace(/\{\{siteTitle\}\}/g, siteTitle)
+      .replace(/\{\{siteDescription\}\}/g, siteDesc)
+      .replace(/\{\{viewPosts\}\}/g, viewPosts)
+      .replace(/\{\{themePostPath\}\}/g, themePostPath || '')
+      .replace(/\{\{locale\}\}/g, locale || '')
+  : '';
+---
+
+<div
+  class:list={['home-cover-deck', isSplit ? 'home-cover-deck--split' : '', source === 'plugin' ? 'home-cover-deck--plugin' : '']}
+  id={isSplit ? 'split-hero' : undefined}
+  data-locale={locale}
+  data-cover-source={source === 'plugin' ? `plugin:${requestedProvider}` : source === 'custom' ? 'custom-html' : 'theme'}
+>
+    {source === 'plugin' && CoverProvider ? (
+      <CoverProvider locale={locale} mode={mode} settings={settings} siteName={siteTitle} siteDescription={siteDesc} />
+    ) : (
+      <Fragment set:html={coverHtml} />
+    )}
+</div>

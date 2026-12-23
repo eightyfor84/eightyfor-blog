@@ -21,6 +21,27 @@
         "zh-CN": "标题区域"
       },
       "order": 1
+    },
+    "postRails": {
+      "label": {
+        "en": "Sidebars",
+        "zh-CN": "侧栏"
+      },
+      "order": 3
+    },
+    "postToc": {
+      "label": {
+        "en": "Table of Contents",
+        "zh-CN": "目录"
+      },
+      "order": 4
+    },
+    "postCover": {
+      "label": {
+        "en": "Cover Image",
+        "zh-CN": "封面图"
+      },
+      "order": 2
     }
   },
   "properties": {
@@ -84,6 +105,148 @@
             }
           },
           "x-group": "postMeta"
+        },
+        "rails": {
+          "type": "object",
+          "x-widget": "fieldset",
+          "x-order": 3,
+          "title": {
+            "en": "Sidebars",
+            "zh-CN": "侧栏"
+          },
+          "properties": {
+            "leftAlwaysFloat": {
+              "type": "boolean",
+              "default": false,
+              "x-widget": "toggle",
+              "x-order": 1,
+              "title": {
+                "en": "Left sidebar always floats",
+                "zh-CN": "左栏始终保持悬浮态"
+              },
+              "description": {
+                "en": "Keep the left sidebar floating without reserving space, matching the narrow-screen overlay state.",
+                "zh-CN": "左栏不预留占位，始终使用与窄屏一致的悬浮态。"
+              }
+            },
+            "rightAlwaysFloat": {
+              "type": "boolean",
+              "default": false,
+              "x-widget": "toggle",
+              "x-order": 2,
+              "title": {
+                "en": "Right sidebar always floats",
+                "zh-CN": "右栏始终保持悬浮态"
+              },
+              "description": {
+                "en": "Keep the right sidebar floating without reserving space, matching the narrow-screen handle state.",
+                "zh-CN": "右栏不预留占位，始终使用与窄屏一致的悬浮态。"
+              }
+            }
+          },
+          "x-group": "postRails"
+        },
+        "toc": {
+          "type": "object",
+          "x-widget": "fieldset",
+          "x-order": 4,
+          "title": {
+            "en": "Table of Contents",
+            "zh-CN": "目录"
+          },
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "x-widget": "toggle",
+              "x-order": 0,
+              "title": {
+                "en": "Enable TOC",
+                "zh-CN": "启用目录"
+              }
+            },
+            "inlineToc": {
+              "type": "boolean",
+              "default": true,
+              "x-widget": "toggle",
+              "x-order": 1,
+              "title": {
+                "en": "Inline TOC",
+                "zh-CN": "行内目录"
+              }
+            },
+            "tocFloat": {
+              "type": "boolean",
+              "default": true,
+              "x-widget": "toggle",
+              "x-order": 2,
+              "title": {
+                "en": "Floating TOC",
+                "zh-CN": "悬浮目录"
+              }
+            },
+            "mobileTocControl": {
+              "type": "boolean",
+              "default": true,
+              "x-widget": "toggle",
+              "x-order": 4,
+              "title": {
+                "en": "Mobile TOC Control",
+                "zh-CN": "移动端目录控件"
+              }
+            }
+          },
+          "x-group": "postToc"
+        },
+        "cover": {
+          "type": "object",
+          "x-widget": "fieldset",
+          "x-order": 2,
+          "x-group": "postCover",
+          "title": {
+            "en": "Cover Image",
+            "zh-CN": "封面图"
+          },
+          "properties": {
+            "list": {
+              "type": "boolean",
+              "default": true,
+              "x-widget": "toggle",
+              "x-order": 1,
+              "title": {
+                "en": "Show article covers on the article list page",
+                "zh-CN": "在文章列表页显示文章封面图"
+              }
+            },
+            "detail": {
+              "type": "boolean",
+              "default": true,
+              "x-widget": "toggle",
+              "x-order": 2,
+              "title": {
+                "en": "Show the cover on the article page",
+                "zh-CN": "在正文页显示封面图"
+              }
+            },
+            "collapsed": {
+              "type": "boolean",
+              "default": false,
+              "x-widget": "toggle",
+              "x-order": 3,
+              "x-visible-when": {
+                "field": "detail",
+                "equals": true
+              },
+              "title": {
+                "en": "Cover image collapsed by default on the article page",
+                "zh-CN": "正文封面图默认折叠"
+              },
+              "description": {
+                "en": "The cover can still be expanded with its summary control.",
+                "zh-CN": "折叠后仍可通过封面摘要按钮展开。"
+              }
+            }
+          }
         }
       }
     }

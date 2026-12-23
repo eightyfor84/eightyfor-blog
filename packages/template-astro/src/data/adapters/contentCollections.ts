@@ -1,5 +1,5 @@
 // ── T4 内容无关验证适配器：Content Collections ───────────
-// 消费 Astro Content Collections 约定目录（src/content/posts/*.md）作为内容源，
+// 消费内容目录（data/fixtures/*.md）作为内容源，
 // 证明渲染层与内容源解耦——换内容源 = 换适配器，主板/主题/插件零改动。
 //
 // 刻意不实现 getComments / getCollections / getCollectionPostIds：
@@ -9,12 +9,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { renderChronicleMarkdown, setRenderPostId } from '../../utils/chronicleMarkdown';
+import { renderChronicleMarkdown, setRenderPostId } from '../../utils/content/chronicleMarkdown';
 import type { DataSource, PostMeta, LocalPost, ChronicleComment } from '../types';
 
-/** 内容目录：遵循 Astro Content Collections 约定（src/content/posts/） */
+/** 内容目录：content-collections 适配器的演示数据。 */
 function contentDir(): string {
-  return path.resolve(process.cwd(), 'src', 'content', 'posts');
+  return path.resolve(process.cwd(), 'src', 'data', 'fixtures');
 }
 
 interface RawPost {
@@ -101,7 +101,7 @@ export const contentCollectionsAdapter = {
   getProfile(): Record<string, unknown> {
     return {
       name: 'Content Collections Demo',
-      bio: 'T4 内容无关验证：本站内容来自外部内容源（src/content/posts/）。',
+      bio: 'T4 内容无关验证：本站内容来自外部内容源（src/data/fixtures/）。',
       avatar: '',
       avatarSource: '',
       location: '',
@@ -114,8 +114,8 @@ export const contentCollectionsAdapter = {
     return {
       siteName: 'Chronicle (CC Adapter)',
       siteDescription: 'Content Collections adapter demo',
-      theme: 'follow',
-      locale: 'zh-CN',
+      colorScheme: 'follow',
+      lockColorScheme: false,
       homepageMode: 'split',
       featureFlags: {}, // 通用：opt-out（when 评估未配置键默认开）——插件开关键由 site.yml 顶层布尔提供
     };

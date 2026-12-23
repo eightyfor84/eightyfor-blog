@@ -138,10 +138,7 @@
   .ct-children[hidden] {
     display: none;
   }
-  .ct-card:hover {
-    background: var(--hover);
-  }
-  .ct-card.group.active {
+    .ct-card.group.active {
     background: var(--active);
   }
   .ct-card.post.active {
@@ -163,28 +160,6 @@
   .cn-panel[data-cn-variant="sidebar"] .cn-body {
     padding: 0.6rem;
     max-height: 66vh;
-  }
-  @media (min-width: 1200px) {
-    body.has-collection-nav .post-detail-container { padding-left:280px; }
-  body.has-collection-nav:has(.cn-panel[data-cn-variant="sidebar"].collapsed) .post-detail-container { padding-left:0; }
-  .cn-panel[data-always-collapsed="true"][data-cn-variant="sidebar"] {
-      position: fixed;
-      top: 90px;
-      left: 20px;
-      background: var(--comp-bg-blur);
-      border: 1px solid var(--border-color-blur);
-      backdrop-filter: blur(12px);
-      box-shadow: var(--shadow-elev-3);
-      transition:
-        transform 280ms ease,
-        opacity 280ms ease;
-    }
-    .cn-panel[data-cn-variant="sidebar"] {
-      position: fixed;
-      top: 120px;
-      left: calc(15vw - 160px);
-      transform: translateX(0);
-    }
   }
   @media (max-width: 1199px) {
     .cn-panel[data-cn-variant="sidebar"] {
@@ -250,3 +225,17 @@
     margin-left: 8px;
     padding-left: 8px;
   }
+
+/* 在左栏容器内：成为流式面板，定位/折叠交给栏控制器 */
+.post-rail--left .cn-panel[data-cn-variant="sidebar"] {
+  position: static;
+  overflow: visible;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: 100%;
+  max-height: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

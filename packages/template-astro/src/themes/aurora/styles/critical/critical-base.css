@@ -7,10 +7,31 @@
 
    Update in sync with: global.css :root tokens, app.css shell. */
 
+/* Color wash — tint only the page background and .mtl-container. The
+   surface/inset/overlay materials keep their own colors. The source and the
+   two mode strengths are set by Layout on <html>; off falls back to 0%. */
+:root {
+  --tint-strength: var(--tint-strength-dark, 0%);
+  --tint-app-bg: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength), var(--app-bg-pri));
+  --tint-container-bg: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength), var(--comp-bg-blur));
+  --tint-container-bg-hvr: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength), var(--comp-bg-blur-hvr));
+  --tint-container-bg-active: color-mix(in srgb, var(--color-tint, transparent) var(--tint-strength), var(--comp-bg-blur-active));
+}
+:root[data-theme="light"]:not(.focus) {
+  --tint-strength: var(--tint-strength-light, 0%);
+}
+/* Follow-system removes data-theme and lets the color-scheme media query
+   choose; mirror the light strength there as well. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not(.focus) {
+    --tint-strength: var(--tint-strength-light, 0%);
+  }
+}
+
 /* ── Reset + base ── */
 :root, html, body {
   margin:0; padding:0;
-  background:var(--app-bg-pri); color:var(--app-text-pri);
+  background:var(--tint-app-bg, var(--app-bg-pri)); color:var(--app-text-pri);
   /* MUST resolve to the same stack as global.css (var(--app-font-stack-inter)) —
      a hardcoded shorter stack made the resolved font-family change when the
      async CSS landed, reflowing every text box (measured CLS on /blogs). */
@@ -93,8 +114,28 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--comp-bg-glass);
   border: 1px solid var(--border-color-blur);
 }
+/* Listing surfaces use the Lite idle material (faint fill/border, no shadow). */
+.mtl-surface--listing {
+  background: color-mix(in srgb, var(--bg-offset) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-color-blur) 50%, transparent);
+}
+/* Keyboard focus mirror of the interactive motion recipe in global.css.
+   Focus can land before the async stylesheet arrives; without these the
+   element jumps from scale(1) to scale(1.02) when that sheet applies. */
+.interactive.interactive--motion:focus-visible {
+  transform: scale(var(--hover-scale, 1.02));
+}
+a:focus-visible>.mtl-surface.interactive.interactive--motion {
+  transform: scale(var(--hover-scale, 1.02));
+}
+@media (prefers-reduced-motion: reduce) {
+  .interactive.interactive--motion:focus-visible,
+  a:focus-visible>.mtl-surface.interactive.interactive--motion {
+    transform: none;
+  }
+}
 .mtl-container {
-  background: var(--comp-bg-blur);
+  background: var(--tint-container-bg, var(--comp-bg-blur));
   border: 1px solid var(--border-color-blur);
 }
 .mtl-inset {
@@ -148,17 +189,19 @@ html.immersive .nav-header {
 }
 .nav-content {
   display:flex; justify-content:space-between; align-items:center;
-  padding:0 1rem 0 1.5rem; height:100%; max-width:min(1400px + 20%,80% + 100px); margin:0 auto;
+  padding:0 clamp(1rem, 2.5vw, 2.5rem); height:100%; max-width:min(1600px, 100%); box-sizing:border-box; margin:0 auto;
 }
 .main-content {
+  display:flex; flex-direction:column;
   flex:1; overflow-y:auto; overflow-x:hidden;
   padding-top:var(--nav-h); height:100vh; box-sizing:border-box;
   position:relative; /* 与 global.css 同值：滚动容器的定位上下文，首帧锁定 */
 }
 /* 状态布局与 global.css 同值：no-nav（无导航页）去顶部留白、unscrollable 锁滚动——首帧即最终态 */
 .main-content.no-nav { padding-top:0; overflow:hidden; z-index:0; }
+.main-content__flow { flex:1 0 auto; min-width:0; }
 .main-content.unscrollable { overflow:hidden; }
-.app-title { font-size:1.5rem; font-weight:bold; color:var(--app-text-pri); margin:0; }
+.app-title { font-size:1.5rem; font-weight:bold; color:var(--app-text-pri); margin:0 0 0 1rem; }
 .nav-link, .nav-action-link { color:var(--app-text-sec); text-decoration:none;  border-radius:6px; }
 .nav-home-link {text-decoration:none;}
 .nav-link { padding:0.5rem 1rem; }

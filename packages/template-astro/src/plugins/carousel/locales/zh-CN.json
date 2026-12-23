@@ -1,0 +1,17 @@
+{
+  "carousel": {
+    "prev": "上一张",
+    "next": "下一张",
+    "slide": "第 {current} / {total} 张",
+    "learnMore": "了解更多",
+    "viewUpdate": "查看更新",
+    "deckLabel": "首页封面轮播",
+    "cardKicker": "精选",
+    "cardTitle": "聚焦",
+    "label": "轮播",
+    "role": "轮播",
+    "roleSlide": "幻灯片",
+    "pagination": "选择幻灯片",
+    "goToSlide": "转到第 {current} / {total} 张幻灯片"
+  }
+}

@@ -15,7 +15,7 @@
  * 无旧版可对比时保守回退：A（文件整体新增）→ 当前合集全当新增；M → 不报。
  */
 import type { PluginChangeInterpreter, ChangedFile, ActivityItem, ChangeInterpreterCtx } from '../types';
-import { buildLocalizedPath } from '../../utils/routeLocale';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 import { assignCollectionSlugs, slugifyCollectionName } from '@chronicle/shared/src/collections';
 import { normalizePostLocale } from '@chronicle/shared/src/translations';
 
@@ -73,6 +73,7 @@ export const collectionsChangeInterpreter: PluginChangeInterpreter = {
         label: isNew ? t('home.newCollection') : t('home.updatedCollection'),
         title: localizedName,
         href: `${collectionPath}/${encodeURIComponent(slug)}`,
+        image: typeof col?.cover === 'string' && col.cover.trim() ? col.cover.trim() : undefined,
       };
     };
 

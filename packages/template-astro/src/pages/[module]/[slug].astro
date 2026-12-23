@@ -1,51 +1,33 @@
 ---
-// Generic root redirect for nested plugin pages:
-// /<module>/<slug> → /<locale>/<module>/<slug>.
-import { getAllPluginNestedPages, passesPluginGate } from '../../plugins';
+// ── 主板动态模块壳：/{lang}/{module}/{slug} ─────────────
+// Nested plugin pages: a plugin page contribution may declare `nested` (component
+// + subroutes). Core renders one page per slug; it does not know what the slug means.
+// Gate: featureFlag / capability — same rules as the parent module shell.
+import { getAllPluginNestedPages, getPluginNestedPageByRoute, passesPluginGate } from '../../plugins';
+import { resolveFeatureFlags } from '../../utils/site/featureFlags';
+import { loadSiteSettings } from '../../utils/site/siteSettings';
 import { dataSource } from '../../data';
+import { getLocale } from '../../utils/site/i18n';
+import { toRouteLocale } from '../../utils/routing/routeLocale';
 
 export const prerender = true;
 
-export function getStaticPaths() {
-  return getAllPluginNestedPages()
-    .filter((page) => passesPluginGate(page.when, { dataSource }))
-    .map((page) => ({ params: { module: page.route, slug: page.slug } }));
+export async function getStaticPaths() {
+  const settings = await loadSiteSettings();
+  const featureFlags = resolveFeatureFlags(settings?.featureFlags);
+  const ctx = { featureFlags, dataSource };
+  const paths: { params: { module: string; slug: string } }[] = [];
+  for (const page of getAllPluginNestedPages()) {
+    if (!passesPluginGate(page.when, ctx)) continue;
+    paths.push({ params: { module: page.route, slug: page.slug } });
+  }
+  return paths;
 }
 
 const { module, slug } = Astro.params;
-const target = `/${module}/${encodeURIComponent(String(slug ?? ''))}`;
-const zhTarget = `/zh${target}`;
+const lang = toRouteLocale(getLocale(Astro.locals));
+const page = getPluginNestedPageByRoute(String(module), String(slug));
+const PageComponent = page?.component;
 ---
 
-<html lang="en" data-base={import.meta.env.BASE_URL}>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <title>Redirecting…</title>
-    <noscript><meta http-equiv="refresh" content={`0; url=${zhTarget}`} /></noscript>
-  </head>
-  <body>
-    <script define:vars={{ target }}>
-      (function () {
-        var path = String(target || '').replace(/^\/+/, '');
-        var base = String(document.documentElement.dataset.base || '/').replace(/\/+$/, '');
-        var zh = false;
-        try {
-          var pref = localStorage.getItem('locale') || '';
-          if (pref === 'zh-CN' || pref === 'zh') zh = true;
-          else if (pref === 'en') zh = false;
-          else {
-            var m = document.cookie.match(/(?:^|; )locale=([^;]+)/);
-            var cp = m ? m[1] : '';
-            if (cp === 'zh-CN' || cp === 'zh') zh = true;
-            else if (cp === 'en') zh = false;
-            else zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-          }
-        } catch (e) {
-          zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
-        }
-        window.location.replace(base + (zh ? '/zh/' : '/en/') + path + window.location.search);
-      })();
-    </script>
-  </body>
-</html>
+{PageComponent ? <PageComponent slug={slug} lang={lang} /> : null}

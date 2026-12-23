@@ -1,7 +1,8 @@
 ---
 import './styles/global-search-overlay.css';
 import SearchExperience from "./SearchExperience.astro";
-import { withBase } from "../../utils/basePath";
+import { withBase } from "../../utils/routing/basePath";
+import { buildLocalizedPath } from "../../utils/routing/routeLocale";
 
 interface Props {
   locale?: string;
@@ -13,14 +14,14 @@ interface Props {
 
 const {
   locale = 'zh-CN',
-  routePrefix = withBase('/zh'),
+  routePrefix = buildLocalizedPath(locale, '/').replace(/\/$/, ''),
   t = (key: string) => key,
   searchSuggestionsEnabled = false,
   fullTextSearchEnabled = false,
 } = Astro.props;
 ---
 
-<div class="global-search-overlay" data-global-search-overlay hidden>
+<div class="global-search-overlay" data-global-search-overlay data-search-route-prefix={routePrefix} hidden>
   {/* Mobile-only dismiss hint — a child of the overlay (the dimmed mask), not of
       the search experience. It is a glyph, not a control: the strip above the
       search box already closes the overlay, so the tap passes through
@@ -155,7 +156,8 @@ const {
       const url = new URL(anchor.href, location.origin);
       if (url.origin !== location.origin) return null;
       const path = url.pathname.replace(/\/+$/, '');
-      if (path !== '/search' && path !== '/zh/search' && path !== '/en/search') return null;
+      const prefix = document.querySelector('[data-global-search-overlay]')?.getAttribute('data-search-route-prefix')?.replace(/\/+$/, '') || '';
+      if (path !== `${prefix}/search`) return null;
       return {
         keyword: url.searchParams.get('keyword') || '',
         tags: url.searchParams.get('tags') || '',

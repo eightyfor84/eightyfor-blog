@@ -50,14 +50,16 @@ export const magazine: PluginManifest = {
     // 导航链接（NavHeader nav-link 槽位）——插件禁用/删除 → 链接消失
     { slot: 'nav-link', component: NavCollectionLink, order: 10, when: { capability: 'getCollections' } },
     // 文章页侧栏
-    { slot: 'post-sidebar', component: CollectionNav, when: { capability: 'getCollections' } },
+    { slot: 'post-sidebar', component: CollectionNav, when: { capability: 'getCollections' },
+      // 左栏：窄于 1200px 时折叠（由全局布局管理器执行，插件只声明需求）
+      sidebar: { side: 'left', width: 280, collapsible: true, collapseBelow: 1280, isAvailable: ({ post, settings }) => collectionNavAvailable(post, settings) } },
   ],
   postActions: [
     {
       id: 'collection',
-      order: 20,
-      labelKey: 'nav.collection',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 12 2 L 21 8 L 12 14 L 3 8 Z"/><path d="M 18 14 L 21 16 L 12 22 L 3 16 L 6 14"/></svg>',
+      order: 10,
+      labelKey: 'nav.navigation',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5"/></svg>',
       component: CollectionNav,
       when: { capability: 'getCollections' },
       isAvailable: ({ post, settings }) => collectionNavAvailable(post, settings),

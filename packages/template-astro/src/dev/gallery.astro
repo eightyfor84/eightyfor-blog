@@ -1,0 +1,463 @@
+---
+import Layout from '../components/layout/Layout.astro';
+import { getTranslation } from '../utils/site/i18n';
+import { injectHeadingIds } from '../utils/content/toc';
+import { renderCodeBlockLangLabelsHtml, renderCodeBlockStatsHtml } from '../utils/content/markdownParser';
+import { hydrateLegacyKatexPlaceholders, markdownExtras } from '../utils/content/contentUtils';
+import { provideToc } from '../utils/content/tocProvider';
+import { renderChronicleMarkdown, setRelativeAssetBase, setRenderPageRoute, setRenderPostId, setRenderProfiles } from '../utils/content/chronicleMarkdown';
+import { loadSiteSettings } from '../utils/site/siteSettings';
+import { gallerySettings } from './gallery-fixtures/settings';
+import { getGalleryCssStats } from './gallery-css-stats';
+import showcaseMarkdown from './gallery-fixtures/markdown-showcase.md?raw';
+import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
+import '../themes/aurora/styles/pages/post.css';
+import '../themes/aurora/styles/critical/critical-post.css';
+import './gallery.css';
+
+// The showcase content and palette are static fixtures. Appearance, background
+// and other actual site settings come from the active data directory so the
+// gallery preview responds to the real site configuration.
+const locale = 'en';
+const t = (key: string) => getTranslation(locale, key);
+const actualSettings = await loadSiteSettings();
+const settings = {
+  ...gallerySettings,
+  ...actualSettings,
+  // Keep the preview chrome standalone: no comments, search, analytics, etc.
+  featureFlags: gallerySettings.featureFlags,
+  analytics: { enabled: false },
+};
+
+const bodyClass = 'gallery-page';
+const showcaseTitle = 'Markdown Showcase';
+
+// Render the fixture through the real Markdown pipeline (same renderer, code
+// labels, heading ids and extras as the article page) without touching a data
+// source. Fixture images live under /gallery-assets and are served in dev by
+// the gallery Vite middleware.
+let renderedMarkdown = '';
+let tocItems: any[] = [];
+try {
+  setRenderPostId('');
+  setRelativeAssetBase('/gallery-assets');
+  setRenderPageRoute('');
+  setRenderProfiles(null);
+  renderedMarkdown = renderChronicleMarkdown(showcaseMarkdown, locale);
+  // The renderer expects build-time AVIF/WebP variants for local images. The
+  // gallery fixture only ships the source files, so keep the fallback <img>
+  // and drop the unavailable responsive <source> candidates.
+  renderedMarkdown = renderedMarkdown.replace(/<picture>[\s\S]*?<\/picture>/g, (picture) =>
+    picture.replace(/<source\b[^>]*>\s*/g, ''),
+  );
+  renderedMarkdown = hydrateLegacyKatexPlaceholders(renderedMarkdown, 'gallery:markdown-showcase');
+  renderedMarkdown = renderCodeBlockStatsHtml(renderedMarkdown, locale);
+  try { renderedMarkdown = renderCodeBlockLangLabelsHtml(renderedMarkdown, locale); } catch {}
+  tocItems = provideToc({ content: showcaseMarkdown });
+  if (tocItems.length > 0) renderedMarkdown = injectHeadingIds(renderedMarkdown, tocItems);
+} catch (error) {
+  console.error('[gallery] Markdown preparation failed:', error);
+  renderedMarkdown = '<div class="gallery-callout">Markdown fixture failed to render.</div>';
+}
+
+const mdExtras = markdownExtras(renderedMarkdown);
+const mermaidUiText = {
+  downloadSvg: t('preview.mermaid.downloadSvg'),
+  split: t('preview.mermaid.split'),
+  code: t('preview.mermaid.code'),
+  preview: t('preview.mermaid.preview'),
+  notPrerendered: t('preview.mermaid.notPrerendered'),
+};
+
+let backgroundLayers: any[] = [];
+let backgroundMode = 'cover';
+try {
+  const rawMeta = settings?.backgroundMeta;
+  const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta) : rawMeta;
+  if (Array.isArray(meta?.layers)) backgroundLayers = meta.layers;
+  backgroundMode = String(meta?.mode || 'cover');
+} catch {}
+const layerSummary = backgroundLayers.map((layer, index) => {
+  const detail = layer?.type === 'html'
+    ? [layer.htmlType || 'html', layer.preset || layer.texture || layer.html || 'custom'].filter(Boolean).join(' / ')
+    : String(layer?.src || layer?.url || layer?.file || layer?.type || 'layer');
+  return {
+    index: index + 1,
+    detail: detail.length > 52 ? `${detail.slice(0, 49)}…` : detail,
+    display: layer?.displayMode || 'both',
+    opacity: layer?.opacity ?? 100,
+  };
+});
+
+const paletteGroups = [
+  {
+    label: 'Accent',
+    tokens: [
+      ['--accent', 'accent'],
+      ['--accent-dark', 'accent dark'],
+      ['--accent-bg', 'accent bg'],
+      ['--accent-readable', 'accent readable'],
+      ['--text-on-accent', 'text on accent'],
+    ],
+  },
+  {
+    label: 'Backgrounds',
+    tokens: [
+      ['--bg-base', 'bg base'],
+      ['--bg-offset', 'bg offset'],
+      ['--app-bg-pri', 'app bg primary'],
+      ['--comp-bg', 'component bg'],
+      ['--comp-bg-alt', 'component bg alt'],
+      ['--comp-bg-hvr', 'component bg hover'],
+    ],
+  },
+  {
+    label: 'Materials',
+    tokens: [
+      ['--comp-bg-glass', 'glass'],
+      ['--comp-bg-glass-hvr', 'glass hover'],
+      ['--comp-bg-glass-active', 'glass active'],
+      ['--comp-bg-blur', 'container blur'],
+      ['--comp-bg-blur-hvr', 'container hover'],
+      ['--comp-bg-inset', 'inset'],
+    ],
+  },
+  {
+    label: 'Text & borders',
+    tokens: [
+      ['--app-text-pri', 'text primary'],
+      ['--app-text-sec', 'text secondary'],
+      ['--comp-text-pri', 'component text'],
+      ['--comp-text-sec', 'component secondary'],
+      ['--comp-text-sec-hl', 'highlight border'],
+      ['--border-color', 'border'],
+      ['--border-color-blur', 'border blur'],
+    ],
+  },
+  {
+    label: 'Semantic',
+    tokens: [
+      ['--featured', 'featured'],
+      ['--status-success', 'success'],
+      ['--status-warning', 'warning'],
+      ['--status-error', 'error'],
+      ['--status-progress', 'progress'],
+    ],
+  },
+];
+
+const cssStats = getGalleryCssStats();
+const formatCssBytes = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+};
+---
+
+<Layout
+  title={`Gallery — ${showcaseTitle}`}
+  settings={settings}
+  locale={locale}
+  meta={{ description: 'Chronicle development gallery: Markdown showcase, abstract components, color swatches and background layers.', robots: 'noindex,nofollow' }}
+  showFooter={false}
+  bodyClass={bodyClass}
+  mdExtras={mdExtras}
+>
+  <Fragment slot="head">
+    <link rel="stylesheet" href={chronicleMarkdownCssUrl} />
+    <script is:inline>
+      (() => {
+        const params = new URLSearchParams(window.location.search);
+        const root = document.documentElement;
+        if (params.get('bgOnly') === '1' || params.get('bgOnly') === 'true') root.classList.add('gallery-bg-only');
+        if (params.get('noBg') === '1' || params.get('noBg') === 'true') root.classList.add('gallery-no-bg');
+      })();
+    </script>
+  </Fragment>
+
+  <div class="gallery-toolbar mtl-container" role="group" aria-label="Gallery view controls">
+    <a class="gallery-toolbar__brand" href="#top" aria-label="Scroll to gallery top">Gallery</a>
+    <span class="gallery-toolbar__sep" aria-hidden="true"></span>
+    <label class="gallery-check">
+      <input type="checkbox" id="gallery-bg-only" />
+      <span>Background only</span>
+    </label>
+    <label class="gallery-check">
+      <input type="checkbox" id="gallery-no-bg" />
+      <span>Hide background</span>
+    </label>
+    <button type="button" class="gallery-toolbar__btn" id="gallery-theme-toggle">Toggle theme</button>
+    <a class="gallery-toolbar__btn" href="#markdown-showcase">Markdown ↓</a>
+  </div>
+
+  <div class="gallery-shell" id="top">
+    <header class="gallery-hero">
+      <h1>Chronicle Gallery</h1>
+    </header>
+
+    <section class="gallery-section gallery-stats" id="stats" aria-labelledby="stats-title">
+      <div class="gallery-section__head">
+        <div>
+          <h2 id="stats-title">CSS stats</h2>
+        </div>
+      </div>
+
+      {cssStats ? (
+        <div class="gallery-css-report">
+          <dl class="gallery-kv">
+            <div class="gallery-kv__item">
+              <dt>CSS files</dt>
+              <dd>{cssStats.count}</dd>
+            </div>
+            <div class="gallery-kv__item">
+              <dt>Total size</dt>
+              <dd>{formatCssBytes(cssStats.raw)}</dd>
+            </div>
+            <div class="gallery-kv__item">
+              <dt>Gzip</dt>
+              <dd>{formatCssBytes(cssStats.gzip)}</dd>
+            </div>
+            <div class="gallery-kv__item">
+              <dt>Brotli</dt>
+              <dd>{formatCssBytes(cssStats.brotli)}</dd>
+            </div>
+            <div class="gallery-kv__item">
+              <dt>Average</dt>
+              <dd>{formatCssBytes(cssStats.average)}</dd>
+            </div>
+            <div class="gallery-kv__item">
+              <dt>Largest</dt>
+              <dd>{formatCssBytes(cssStats.largest.raw)}</dd>
+            </div>
+          </dl>
+
+          <h3 class="gallery-css-report__title">CSS artifacts</h3>
+          <div class="gallery-css-table-wrap">
+            <table class="gallery-css-table">
+              <thead>
+                <tr>
+                  <th scope="col">File</th>
+                  <th scope="col">Raw</th>
+                  <th scope="col">Gzip</th>
+                  <th scope="col">Brotli</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cssStats.files.map((file) => (
+                  <tr>
+                    <th scope="row"><code>{file.path}</code></th>
+                    <td>{formatCssBytes(file.raw)}</td>
+                    <td>{formatCssBytes(file.gzip)}</td>
+                    <td>{formatCssBytes(file.brotli)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <p class="gallery-note">No CSS artifacts found in dist. Run npm run build:astro first.</p>
+      )}
+    </section>
+
+    <section class="gallery-section" id="components">
+      <div class="gallery-section__head">
+        <div>
+          <h2>Abstract components</h2>
+        </div>
+      </div>
+
+      <div class="gallery-modifier-panel mtl-container" id="surface-modifiers">
+        <div class="gallery-modifier-panel__head">
+          <div>
+            <h3>Interaction classes</h3>
+          </div>
+        </div>
+        <div class="gallery-modifier-toggles" role="group" aria-label="Surface modifier classes">
+          <label class="gallery-modifier-toggle"><input type="checkbox" data-gallery-modifier="interactive" checked /><span><code>interactive</code></span></label>
+          <label class="gallery-modifier-toggle"><input type="checkbox" data-gallery-modifier="interactive--hl" checked /><span><code>interactive--hl</code></span></label>
+          <label class="gallery-modifier-toggle"><input type="checkbox" data-gallery-modifier="interactive--motion" checked /><span><code>interactive--motion</code></span></label>
+        </div>
+      </div>
+
+      <div class="gallery-material-grid">
+        <article class="gallery-demo gallery-surface-demo mtl-surface mtl-surface--spotlight interactive interactive--hl interactive--motion" data-gallery-surface tabindex="0">
+          <h3>Spotlight Surface</h3>
+        </article>
+        <article class="gallery-demo gallery-surface-demo mtl-surface mtl-surface--listing interactive interactive--hl interactive--motion" data-gallery-surface tabindex="0">
+          <h3>Listing Surface</h3>
+        </article>
+        <article class="gallery-demo mtl-container">
+          <h3>Container</h3>
+        </article>
+        <article class="gallery-demo mtl-inset">
+          <h3>Inset</h3>
+        </article>
+        <article class="gallery-demo gallery-demo--overlay" style="--frontend-bg-overlay: rgba(0, 0, 0, .38)">
+          <h3>Overlay</h3>
+        </article>
+      </div>
+
+      <div class="gallery-control-grid">
+        <div class="gallery-control-panel">
+          <div class="gallery-control-panel__label">Buttons</div>
+          <div class="gallery-control-row">
+            <button type="button">Default</button>
+            <button type="button" class="primary">Primary</button>
+            <button type="button" class="secondary">Secondary</button>
+            <button type="button" class="float-btn">Float</button>
+            <button type="button" class="float-btn primary">Float primary</button>
+            <button type="button" disabled>Disabled</button>
+          </div>
+        </div>
+        <div class="gallery-control-panel">
+          <div class="gallery-control-panel__label">Tags &amp; links</div>
+          <div class="gallery-tags">
+            <span class="tag">Markdown</span>
+            <span class="tag">Guide</span>
+            <span class="tag featured">Featured</span>
+            <a class="gallery-inline-link" href="#swatches">Jump to swatches ↓</a>
+          </div>
+        </div>
+        <div class="gallery-control-panel">
+          <div class="gallery-control-panel__label">Modifiers</div>
+          <div class="gallery-tags">
+            <code>interactive</code>
+            <code>interactive--hl</code>
+            <code>interactive--motion</code>
+            <code>mtl-surface--spotlight</code>
+            <code>mtl-surface--listing</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="gallery-section gallery-section--swatches" id="swatches">
+      <div class="gallery-section__head">
+        <div>
+          <h2>Color swatches</h2>
+        </div>
+      </div>
+
+      <div class="gallery-swatch-groups">
+        {paletteGroups.map((group) => (
+          <section class="gallery-swatch-group" aria-label={group.label}>
+            <h3>{group.label}</h3>
+            <div class="gallery-swatch-list">
+              {group.tokens.map(([token, label]) => (
+                <div class="gallery-swatch">
+                  <span class="gallery-swatch__meta">
+                    <code class="gallery-swatch__name">{token}</code>
+                    <span class="gallery-swatch__label">{label}</span>
+                  </span>
+                  <span class="gallery-swatch__preview gallery-swatch__preview--bg" style={`--swatch-value: var(${token})`}>
+                    <span class="gallery-swatch__fill" aria-hidden="true"></span>
+                  </span>
+                  <span class="gallery-swatch__preview gallery-swatch__preview--fg" style={`--swatch-value: var(${token})`}>
+                    Lorem Ipsum
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </section>
+
+    <section class="gallery-section" id="background-layers">
+      <div class="gallery-section__head">
+        <div>
+          <h2>Background layers</h2>
+        </div>
+      </div>
+
+      {layerSummary.length > 0 ? (
+        <ol class="gallery-layer-list">
+          {layerSummary.map((layer) => (
+            <li class="gallery-layer-row">
+              <span class="gallery-layer-row__index">{String(layer.index).padStart(2, '0')}</span>
+              <span class="gallery-layer-row__detail">{layer.detail}</span>
+              <span class="gallery-layer-row__meta">{layer.display} · {layer.opacity}%</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p class="gallery-note">No background layers configured.</p>
+      )}
+    </section>
+
+    <section class="gallery-section gallery-markdown-section" id="markdown-showcase">
+      <div class="gallery-section__head">
+        <div>
+          <h2>Full Markdown render</h2>
+        </div>
+      </div>
+
+      <div class="gallery-markdown-frame">
+        <article
+          class="post-content gallery-markdown"
+          data-page-locale={locale}
+          data-mermaid-ui={JSON.stringify(mermaidUiText)}
+        >
+          <div class="chr-md md-parser-rendered markdown-content" set:html={renderedMarkdown} />
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <script is:inline define:vars={{ PAGE_LOCALE: locale, MERMAID_UI_TEXT: JSON.stringify(mermaidUiText) }}>
+    window.__PAGE_LOCALE = PAGE_LOCALE;
+    window.__MERMAID_UI_TEXT = MERMAID_UI_TEXT;
+  </script>
+  <script>
+    import '../utils/client/article';
+
+    const root = document.documentElement;
+    const only = document.getElementById('gallery-bg-only') as HTMLInputElement | null;
+    const noBg = document.getElementById('gallery-no-bg') as HTMLInputElement | null;
+    const themeButton = document.getElementById('gallery-theme-toggle');
+
+    if (only) only.checked = root.classList.contains('gallery-bg-only');
+    if (noBg) noBg.checked = root.classList.contains('gallery-no-bg');
+
+    const syncUrl = () => {
+      const url = new URL(window.location.href);
+      if (only?.checked) url.searchParams.set('bgOnly', '1'); else url.searchParams.delete('bgOnly');
+      if (noBg?.checked) url.searchParams.set('noBg', '1'); else url.searchParams.delete('noBg');
+      history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    };
+    const syncModes = () => {
+      root.classList.toggle('gallery-bg-only', Boolean(only?.checked));
+      root.classList.toggle('gallery-no-bg', Boolean(noBg?.checked));
+      syncUrl();
+    };
+    only?.addEventListener('change', syncModes);
+    noBg?.addEventListener('change', syncModes);
+
+    if (themeButton) {
+      const effectiveTheme = () => root.getAttribute('data-theme')
+        || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      themeButton.addEventListener('click', () => {
+        const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        themeButton.textContent = next === 'dark' ? 'Switch to light' : 'Switch to dark';
+      });
+    }
+
+    const surfaceSamples = Array.from(document.querySelectorAll<HTMLElement>('[data-gallery-surface]'));
+    const modifierInputs = Array.from(document.querySelectorAll<HTMLInputElement>('[data-gallery-modifier]'));
+    const modifierClasses = ['interactive', 'interactive--hl', 'interactive--motion'] as const;
+    const syncSurfaceModifiers = () => {
+      const enabled = new Set(
+        modifierInputs
+          .filter((input) => input.checked)
+          .map((input) => input.dataset.galleryModifier || ''),
+      );
+      for (const sample of surfaceSamples) {
+        for (const cls of modifierClasses) sample.classList.toggle(cls, enabled.has(cls));
+      }
+    };
+    for (const input of modifierInputs) input.addEventListener('change', syncSurfaceModifiers);
+    syncSurfaceModifiers();
+  </script>
+</Layout>

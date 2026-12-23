@@ -8,7 +8,10 @@
     "settings": "设置",
     "about": "关于",
     "legal": "法律声明",
-    "menu": "菜单"
+    "menu": "菜单",
+    "navigation": "导航",
+    "controls": "控件",
+    "toc": "目录"
   },
   "inblog": {
     "toc-title": "目录",
@@ -23,7 +26,17 @@
     "words": "字数",
     "readingTime": "阅读时间",
     "aiGeneratedTip": "文章含 AI 生成内容",
-    "aiTranslatedTip": "文章由 AI 翻译"
+    "aiTranslatedTip": "文章由 AI 翻译",
+    "copyMarkdown": "复制 Markdown",
+    "viewMarkdown": "查看源码",
+    "markdownSource": "Markdown 原文",
+    "copyDone": "已复制",
+    "copyFailed": "复制失败",
+    "close": "关闭",
+    "back": "返回",
+    "breadcrumb": "面包屑导航",
+    "coverExpand": "展开封面图",
+    "coverCollapse": "折叠封面图"
   },
   "misc": {
     "backToTop": "回到顶部"
@@ -98,7 +111,8 @@
     "topicSearchDescription": "按标签继续订阅主题。",
     "aboutEntry": "关于本站",
     "aboutEntryDescription": "了解作者与站点。",
-    "recentPublished": "最近发布"
+    "recentPublished": "最近发布",
+    "viewPosts": "查看文章"
   },
   "file": {
     "type": {

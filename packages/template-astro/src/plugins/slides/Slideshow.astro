@@ -4,12 +4,12 @@ import stylesUrl from './styles/slideshow.css?url';
 // Reads post content directly from data source (no base64 encoding needed).
 
 import { dataSource } from "../../data";
-import { withBase } from "../../utils/basePath";
+import { buildLocalizedPath } from "../../utils/routing/routeLocale";
 import { getPostExtension } from "../../data/extensions";
 import { primaryCollection } from "@chronicle/shared/src/postIndex";
-import TagLinks from "../../components/TagLinks.astro";
-import { hasCapability } from "../../plugins";
-import { getTranslation } from "../../utils/i18n";
+import TagLinks from "../../components/content/TagLinks.astro";
+import { hasCapability } from "..";
+import { getTranslation } from "../../utils/site/i18n";
 import {
   chronicleLightCSS,
   chronicleDarkCSS,
@@ -40,7 +40,7 @@ const postMeta = {
   collectionPath: collectionInfo?.path || "",
   tags: post?.tags || [],
 };
-const collectionUrl = withBase(locale === "en" ? "/en/collection" : "/collection");
+const collectionUrl = buildLocalizedPath(locale, "/collection");
 // tag 展示是 core 功能（TagLinks 组件）；搜索可用时才渲染为链接——搜索禁用时降级纯展示
 
 let slideHTML = "";
@@ -97,7 +97,17 @@ if (md.trim()) {
 }
 ---
 
-<link rel="stylesheet" href={stylesUrl} />
+<!-- The slideshow owns the whole first viewport. Keep its CSS on the critical
+     path; deferring it made the slide canvas appear ~4s late (CLS ~0.87). -->
+<link rel="stylesheet" href={stylesUrl} data-render-blocking />
+<script is:inline>
+  // Seed fit-to-width before the slide canvas paints; the runtime fitZoom()
+  // refines this with the measured container width.
+  document.documentElement.style.setProperty(
+    '--chronicle-slide-fit',
+    String(Math.min(1, Math.max(0.2, (window.innerWidth - 16) / 800))),
+  );
+</script>
 
 <div
   class="chronicle-slideshow"

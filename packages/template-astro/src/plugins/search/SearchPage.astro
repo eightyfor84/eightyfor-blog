@@ -3,17 +3,18 @@
 // 主板路由壳（pages/[lang]/search.astro）负责路由；本组件自含 Layout 包裹与数据读取。
 export const prerender = true;
 
-import Layout from "../../layouts/Layout.astro";
-import { withBase } from "../../utils/basePath";
+import Layout from "../../components/layout/Layout.astro";
+import { withBase } from "../../utils/routing/basePath";
+import { buildLocalizedPath } from "../../utils/routing/routeLocale";
 import searchCritical from "./styles/critical.css?raw";
 import SearchExperience from "./SearchExperience.astro";
-import { getTranslation, getLocale } from "../../utils/i18n";
-import { resolveFeatureFlags } from "../../utils/featureFlags";
-import { loadSiteSettings } from "../../utils/siteSettings";
+import { getTranslation, getLocale } from "../../utils/site/i18n";
+import { resolveFeatureFlags } from "../../utils/site/featureFlags";
+import { loadSiteSettings } from "../../utils/site/siteSettings";
 
 const locale = getLocale(Astro.locals);
 const t = (key: string) => getTranslation(locale, key);
-const routePrefix = withBase(locale === "zh-CN" ? "/zh" : "/en");
+const routePrefix = buildLocalizedPath(locale, "/").replace(/\/$/, "");
 
 const settings = await loadSiteSettings();
 
@@ -21,7 +22,7 @@ const featureFlags = resolveFeatureFlags(settings?.featureFlags);
 const searchSuggestionsEnabled = featureFlags.searchSuggestions !== false;
 const fullTextSearchEnabled = featureFlags.fullTextSearch === true;
 const globalSearchEnabled = featureFlags.globalSearch === true;
-const homePath = locale === "zh-CN" ? "/zh/" : "/en/";
+const homePath = buildLocalizedPath(locale, "/");
 
 const metaDescription = locale === "zh-CN"
   ? "在 Chronicle 中按标题或标签搜索文章与内容。"

@@ -3,7 +3,7 @@
 // 数据自读（交集式）：合集树经 DataSource（getCollections——collections 插件
 // 提供），块内计算摘要；插件禁用/删除 → 构建期不注册 → 合集列表消失。
 import './styles/activity.css';
-import { buildLocalizedPath } from '../../utils/routeLocale';
+import { buildLocalizedPath } from '../../utils/routing/routeLocale';
 import { dataSource } from '../../data';
 import { assignCollectionSlugs } from '@chronicle/shared/src/collections';
 
@@ -60,7 +60,7 @@ const hasMoreCollections = allSummaries.length > COLLECTION_LIMIT;
   <div class="taxonomy-list">
     {collectionSummaries.map((collection) => (
       <a
-        class="mtl-surface interactive interactive--hl interactive--motion"
+        class="mtl-surface mtl-surface--listing interactive interactive--hl interactive--motion"
         href={collectionPath + '/' + encodeURIComponent(collection.slug)}
       >
         <span>{collection.name}</span>

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { getDataContext, type PluginDataHooks } from '../../data/pluginHooks';
-import { loadMergedSiteConfig } from '../../utils/pluginConfigs';
+import { loadMergedSiteConfig } from '../../utils/site/pluginConfigs';
 
 function loadProfiles(dir: string): Record<string, any> {
   try {
@@ -59,7 +59,7 @@ function readFriends(dir?: string): { cards: unknown[]; globalStyle: string | nu
 function enrichSettings(settings: Record<string, any>): void {
   const { cards, globalStyle } = readFriends();
   settings.friendsCards = cards;
-  settings.friendsGlobalStyle = globalStyle || '';
+  settings.globalStyle = globalStyle || '';
 }
 
 /**

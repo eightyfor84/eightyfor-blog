@@ -24,12 +24,6 @@
         "zh-CN": "背景"
       }
     },
-    "locale": {
-      "label": {
-        "en": "Language & Region",
-        "zh": "语言与地区"
-      }
-    },
     "branding": {
       "label": {
         "en": "Branding",
@@ -41,15 +35,59 @@
         "en": "Typography",
         "zh-CN": "字体"
       }
+    },
+    "language": {
+      "label": {
+        "en": "Language",
+        "zh": "语言"
+      },
+      "order": 0
     }
   },
   "properties": {
+    "language": {
+      "type": "object",
+      "x-widget": "language-manager",
+      "x-tab": "template-appearance",
+      "x-group": "language",
+      "x-order": 0,
+      "title": "Language Management",
+      "description": "Choose enabled language packs. One enabled pack builds a single-language site at the root; two or more enable locale routes.",
+      "x-title": {
+        "en": "Language Management",
+        "zh-CN": "语言管理"
+      },
+      "x-description": {
+        "en": "Choose enabled language packs. One enabled pack builds a single-language site at the root; two or more enable locale routes.",
+        "zh-CN": "选择启用的语言包。只启用一个语言包时构建根目录单语言站点；启用两个及以上时开启语言路由。"
+      },
+      "default": {
+        "enabled": ["zh-CN"]
+      },
+      "properties": {
+        "enabled": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["zh-CN"],
+          "title": "Enabled languages",
+          "description": "Ordered list of enabled template language packs. The first entry is the default language.",
+          "x-title": {
+            "en": "Enabled languages",
+            "zh-CN": "启用的语言"
+          },
+          "x-description": {
+            "en": "Ordered list of enabled template language packs. The first entry is the default language.",
+            "zh-CN": "按顺序启用的模板语言包；第一项是默认语言。"
+          }
+        }
+      }
+    },
     "appearance": {
       "type": "object",
       "x-widget": "fieldset",
       "title": "Appearance",
       "properties": {
-        "theme": {
+        "colorScheme": {
           "type": "string",
           "default": "follow",
           "enum": [
@@ -87,7 +125,25 @@
           ],
           "x-title": {
             "en": "Default Color Scheme",
-            "zh-CN": "默认主题"
+            "zh-CN": "默认配色"
+          }
+        },
+        "lockColorScheme": {
+          "type": "boolean",
+          "default": false,
+          "x-widget": "toggle",
+          "x-tab": "template-appearance",
+          "x-group": "theme",
+          "x-order": 2,
+          "title": "Lock Color Scheme",
+          "description": "Fix the site to the default color scheme above and remove the unused color-scheme CSS at build time. Follow System keeps both schemes because the operating system still chooses.",
+          "x-title": {
+            "en": "Lock Color Scheme",
+            "zh-CN": "锁定配色"
+          },
+          "x-description": {
+            "en": "Fix the site to the default color scheme above and remove the unused color-scheme CSS at build time. Follow System keeps both schemes because the operating system still chooses.",
+            "zh-CN": "将站点固定在“默认配色”上方所选方案，并在构建时移除未启用的配色 CSS。默认配色为“跟随系统”时会保留两套样式，由系统决定。"
           }
         },
         "accent": {
@@ -97,11 +153,108 @@
           "x-widget": "color",
           "x-tab": "template-appearance",
           "x-group": "theme",
-          "x-order": 2,
+          "x-order": 3,
           "title": "Accent Color",
           "x-title": {
             "en": "Accent Color",
             "zh-CN": "强调色"
+          }
+        },
+        "colorTint": {
+          "type": "string",
+          "default": "off",
+          "enum": [
+            "off",
+            "theme",
+            "custom"
+          ],
+          "x-widget": "select",
+          "x-tab": "template-appearance",
+          "x-group": "theme",
+          "x-order": 4,
+          "title": "Color Wash",
+          "x-title": {
+            "en": "Color Wash",
+            "zh-CN": "色彩晕染"
+          },
+          "x-description": {
+            "en": "Blend one color into the page background and .mtl-container surfaces in both light and dark modes. Choose the theme accent or a custom color. Surface, inset and overlay materials keep their own colors.",
+            "zh-CN": "在浅色和深色模式下，将同一种颜色晕入页面背景和 .mtl-container 容器材质。可使用当前主题色或自定义颜色；surface、inset 与 overlay 材质保持原色。"
+          },
+          "x-options": [
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "zh-CN": "关闭"
+              }
+            },
+            {
+              "value": "theme",
+              "label": {
+                "en": "Theme Color",
+                "zh-CN": "主题色"
+              }
+            },
+            {
+              "value": "custom",
+              "label": {
+                "en": "Custom Color",
+                "zh-CN": "自定义颜色"
+              }
+            }
+          ]
+        },
+        "colorTintColor": {
+          "type": "string",
+          "default": "#10b981",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "x-widget": "color",
+          "x-tab": "template-appearance",
+          "x-group": "theme",
+          "x-order": 5,
+          "x-visible-when": {
+            "field": "appearance.colorTint",
+            "equals": "custom"
+          },
+          "title": "Custom Wash Color",
+          "x-title": {
+            "en": "Custom Wash Color",
+            "zh-CN": "自定义晕染色"
+          },
+          "x-description": {
+            "en": "Used only when Color Wash is set to Custom Color.",
+            "zh-CN": "仅在色彩晕染设为“自定义颜色”时使用。"
+          }
+        },
+        "colorTintStrength": {
+          "type": "number",
+          "default": 20,
+          "minimum": 1,
+          "maximum": 100,
+          "multipleOf": 1,
+          "x-widget": "range",
+          "x-range": {
+            "min": 1,
+            "max": 100,
+            "step": 1
+          },
+          "x-unit": "%",
+          "x-tab": "template-appearance",
+          "x-group": "theme",
+          "x-order": 6,
+          "x-visible-when": {
+            "field": "appearance.colorTint",
+            "notEquals": "off"
+          },
+          "title": "Color Wash Strength",
+          "x-title": {
+            "en": "Color Wash Strength",
+            "zh-CN": "色彩晕染程度"
+          },
+          "x-description": {
+            "en": "Relative wash strength from 1% to 100% (default 20%). At 100%, light mode mixes 12% and dark mode mixes 20%; the default 20% gives 2.4% light / 4% dark.",
+            "zh-CN": "色彩晕染的相对程度，范围 1%–100%，默认 20%。100% 时浅色模式混入 12%，深色模式混入 20%；默认 20% 对应浅色 2.4%、深色 4%。"
           }
         },
         "font": {
@@ -201,87 +354,6 @@
             "zh-CN": "可选的自定义无衬线体、衬线体、等宽字体来源。过大的字体文件会严重拖慢网站性能。"
           }
         },
-        "locale": {
-          "type": "string",
-          "default": "follow",
-          "enum": [
-            "follow",
-            "en",
-            "zh-CN",
-            "ja",
-            "ko",
-            "fr",
-            "de",
-            "es"
-          ],
-          "x-widget": "select",
-          "x-tab": "template-appearance",
-          "x-group": "locale",
-          "x-order": 1,
-          "title": "Default Language",
-          "x-options": [
-            {
-              "value": "follow",
-              "label": {
-                "en": "Follow System",
-                "zh-CN": "跟随系统"
-              }
-            },
-            {
-              "value": "en",
-              "label": {
-                "en": "English",
-                "zh-CN": "英语 (English)"
-              }
-            },
-            {
-              "value": "zh-CN",
-              "label": {
-                "en": "Simplified Chinese (中文 (简体) )",
-                "zh-CN": "中文 (简体)"
-              }
-            },
-            {
-              "value": "ja",
-              "label": {
-                "en": "Japanese (日本語)",
-                "zh-CN": "日语 (日本語)"
-              }
-            },
-            {
-              "value": "ko",
-              "label": {
-                "en": "Korean (한국어)",
-                "zh-CN": "韩语 (한국어)"
-              }
-            },
-            {
-              "value": "fr",
-              "label": {
-                "en": "French (Français)",
-                "zh-CN": "法语 (Français)"
-              }
-            },
-            {
-              "value": "de",
-              "label": {
-                "en": "German (Deutsch)",
-                "zh-CN": "德语 (Deutsch)"
-              }
-            },
-            {
-              "value": "es",
-              "label": {
-                "en": "Spanish (Español)",
-                "zh-CN": "西语 (Español)"
-              }
-            }
-          ],
-          "x-title": {
-            "en": "Default Language",
-            "zh-CN": "默认语言"
-          }
-        },
         "defaultPerformanceMode": {
           "type": "string",
           "default": "auto",
@@ -338,8 +410,8 @@
           "x-tab": "template-appearance",
           "x-allow-video": true,
           "x-title": {
-            "en": "Background",
-            "zh-CN": "背景"
+            "en": "Background Layers",
+            "zh-CN": "背景层"
           }
         },
         "backgroundMeta": {
