@@ -8,14 +8,18 @@ layers:
     preset: spotlight
     texture: none
     params:
-      color: "#ccb119"
-      radius: 122
+      color: "#0d1d5e"
+      radius: 200
       animated: true
-      amplitude: 60
-      speed: 1
-      intensity: 25
-      y: 44
-      x: 89
+      amplitude: 100
+      speed: 0.25
+      intensity: 50
+      y: 100
+      x: 55
+      color1: "#4C79B3"
+      color2: "#7D61AF"
+      color3: "#987EB2"
+    opacity: 100
     html: ""
     displayMode: both
 blur: 0

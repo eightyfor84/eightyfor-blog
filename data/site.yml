@@ -12,9 +12,14 @@ homepage:
     aggregateDays: 3
     staleDays: 30
   cardColumns:
+    - fullWidth: true
+      cards:
+        - type: carousel
+          config:
+            source: recent
+        - type: intro
     - width: 250
       cards:
-        - type: intro
         - type: recent
     - width: 150
       cards:
@@ -55,6 +60,7 @@ appearance:
   locale: follow
   defaultPerformanceMode: auto
   useAvatarAsIcon: true
+  colorScheme: follow
 rss: true
 analytics:
   enabled: false
@@ -74,3 +80,6 @@ post:
     showTags: true
 aboutPage: true
 contentModel: 1
+language:
+  enabled:
+    - zh-CN
