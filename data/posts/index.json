@@ -57,7 +57,7 @@
     },
     {
       "id": "27s1-1",
-      "title": "27S1-1：敬请期待",
+      "title": "27S1：照影来",
       "date": "2026-12-23T15:26:10.000Z",
       "tags": [
         "Notes",
@@ -85,7 +85,7 @@
     },
     {
       "id": "27s1-2",
-      "title": "27S1-2：敬请期待",
+      "title": "27S1：复明日",
       "date": "2026-12-23T15:26:10.000Z",
       "tags": [
         "Notes",
@@ -309,6 +309,19 @@
           }
         ]
       }
+    },
+    {
+      "title": "Chronicle 的 2026",
+      "date": "2026-12-23T16:13:50.709Z",
+      "tags": [
+        "Notes",
+        "2026",
+        "summary"
+      ],
+      "status": "published",
+      "summary": "",
+      "featured": false,
+      "id": "chronicle-2026-summary"
     }
   ]
 }

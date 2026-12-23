@@ -1,5 +1,5 @@
 ---
-title: '27S1-2：敬请期待'
+title: 27S1：复明日
 date: 2026-12-23T15:26:10.000Z
 tags: notes, theme
 author: Eightyfor
