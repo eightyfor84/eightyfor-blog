@@ -12,6 +12,9 @@ const state = reactive({
   // Image mode
   mode: 'file' as 'file' | 'image',
   imageSrc: '',
+  imageTitle: '',
+  directText: '',
+  directHtml: '',
 })
 
 // Image zoom/pan state
@@ -36,21 +39,42 @@ export function usePreview() {
     state.file = file
     state.mode = 'file'
     state.imageSrc = ''
+    state.imageTitle = ''
+    state.directText = ''
     state.visible = true
   }
 
-  function openImagePreview(src: string) {
+  function openImagePreview(src: string, title = '') {
     state.imageSrc = src
+    state.imageTitle = title
     state.mode = 'image'
     state.file = null
+    state.directText = ''
     state.visible = true
     resetImgState()
+  }
+
+  // Code snapshots (long code blocks) aren't files on disk: render the text
+  // directly, with a blob URL as the download target.
+  function openTextPreview(name: string, text: string, html = '') {
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    state.file = { name, path: url, type: 'Code/Text' }
+    state.mode = 'file'
+    state.imageSrc = ''
+    state.imageTitle = ''
+    state.directText = text
+    state.directHtml = html
+    state.visible = true
   }
 
   function closePreview() {
     state.visible = false
     state.file = null
     state.imageSrc = ''
+    state.imageTitle = ''
+    state.directText = ''
+    state.directHtml = ''
     state.mode = 'file'
     resetImgState()
   }
@@ -60,6 +84,7 @@ export function usePreview() {
     imgState,
     openPreview,
     openImagePreview,
+    openTextPreview,
     closePreview,
     resetImgState,
   }

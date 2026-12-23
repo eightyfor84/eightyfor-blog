@@ -1,74 +1,20 @@
 <template>
-  <div class="code-chunk-container" :class="selectedLanguage">
-    <div class="editor-header">
-      <div class="header-left">
-        <select v-model="selectedLanguage" @change="updateHighlighting" class="language-selector transparent-select" :title="selectedLanguage" :disabled="readonly" style="font-family:var(--app-font-stack)">
-            <option value="apache">Apache</option>
-            <option value="bash">Bash</option>
-            <option value="basic">Basic</option>
-            <option value="vb">VB</option>
-            <option value="c">C</option>
-            <option value="cpp">C++</option>
-            <option value="csharp">C#</option>
-            <option value="css">CSS</option>
-            <option value="dockerfile">Dockerfile</option>
-            <option value="git">Git</option>
-            <option value="go">Go</option>
-            <option value="html">HTML</option>
-            <option value="ini">INI/Config</option>
-            <option value="java">Java</option>
-            <option value="javascript">JavaScript</option>
-            <option value="json">JSON</option>
-            <option value="katex">KaTeX</option>
-            <option value="kotlin">Kotlin</option>
-            <option value="less">LESS</option>
-            <option value="lua">Lua</option>
-            <option value="markdown">Markdown</option>
-            <option value="matlab">MATLAB</option>
-            <option value="mermaid">Mermaid</option>
-            <option value="nginx">Nginx</option>
-            <option value="php">PHP</option>
-            <option value="powershell">PowerShell</option>
-            <option value="python">Python</option>
-            <option value="r">R</option>
-            <option value="react">React/JSX</option>
-            <option value="ruby">Ruby</option>
-            <option value="rust">Rust</option>
-            <option value="scss">SCSS</option>
-            <option value="sql">SQL</option>
-            <option value="swift">Swift</option>
-            <option value="toml">TOML</option>
-            <option value="typescript">TypeScript</option>
-            <option value="vue">Vue</option>
-            <option value="vb">Visual Basic</option>
-            <option value="xml">XML</option>
-            <option value="yaml">YAML</option>
-            <option value="plain">Plain Text</option>
-        </select>
-      </div>
+  <div ref="chunkRoot" class="code-chunk-container" :class="[selectedLanguage, { 'is-long': isLongReadonly && folded, 'is-open': isLongReadonly && !folded }]">
+    <div class="code-toolbar" role="toolbar">
+      <span class="language-label" :title="selectedLanguage">{{ selectedLanguage }}</span>
       <div class="toolbar">
         <!-- Mermaid group (左侧，靠近基础按钮) -->
         <template v-if="selectedLanguage === 'mermaid'">
-          <button class="icon-btn" :title="t('editor.downloadSvg')" @click="downloadMermaid" :disabled="!lastRenderedSvg" style="margin-right:0.25rem;">
-            <!-- download icon -->
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 21H3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <button class="icon-btn" :title="t('editor.mermaidPreview')" @click="previewMermaid" :disabled="!lastRenderedSvg" style="margin-right:0.25rem;">
+            <!-- zoom-in icon -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
           </button>
-          <div class="toolbar-divider"/>
           <div class="mermaid-group">
-            <button class="icon-btn" :class="{active: mermaidMode === 'split'}" @click="mermaidMode = 'split'" :title="t('editor.mermaidSplit')">
-              <!-- split icon: stacked panes -->
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="14" width="18" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/></svg>
-            </button>
-            <button class="icon-btn" :class="{active: mermaidMode === 'code'}" @click="mermaidMode = 'code'" :title="t('editor.mermaidCode')">
-              <!-- code icon -->
+            <button class="icon-btn" :class="{active: mermaidMode === 'code'}" @click="toggleMermaidCode" :title="t('editor.mermaidCode')">
+              <!-- code / diagram toggle -->
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 7 2 12 7 17"/><line x1="14" y1="5" x2="10" y2="19"/><polyline points="17 7 22 12 17 17"/></svg>
             </button>
-            <button class="icon-btn" :class="{active: mermaidMode === 'preview'}" @click="mermaidMode = 'preview'" :title="t('editor.mermaidPreview')">
-              <!-- preview / eye icon -->
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
           </div>
-          <div class="toolbar-divider"/>
         </template>
         
         <button v-if="!readonly" class="icon-btn format-btn" @click="formatCode" :title="t('editor.formatCode')">
@@ -76,7 +22,7 @@
         </button>
         <button class="icon-btn copy-btn" @click="copyCode" :title="t('editor.copyCode')">
           <template v-if="!copySuccess">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="7" y="7" width="9" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="4" y="4" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
           </template>
           <template v-else>
             <!-- check icon -->
@@ -95,7 +41,7 @@
         <AsyncHighlight
           :code="code"
           :language="selectedLanguage"
-          :style-object="{ height: textareaHeight, padding: '0.7rem 1.5rem 1.2rem 1.5rem', boxSizing: 'border-box' }"
+          :style-object="{ height: textareaHeight, padding: '0.9rem 1rem 1rem', boxSizing: 'border-box' }"
           ref="highlightLayer"
         />
         <!-- 文本输入层 -->
@@ -112,7 +58,7 @@
           spellcheck="false"
           :placeholder="placeholder"
           :readonly="readonly"
-          :style="{ height: textareaHeight, padding: '0.7rem 1.5rem 1.2rem 1.5rem', color: 'transparent', boxSizing: 'border-box' }"
+          :style="{ height: textareaHeight, padding: '0.9rem 1rem 1rem', color: 'transparent', boxSizing: 'border-box' }"
         ></textarea>
       </div>
     </div>
@@ -122,16 +68,10 @@
       <div ref="mermaidContainer" style="align-items: center; justify-content: center; display: flex;"></div>
     </div>
 
-    <div class="editor-footer" v-if="showFooter">
-  <span v-if="!readonly">{{ t('editor.code.lineCol', { line: currentLine, col: currentColumn }) }}</span>
-  <span>
-    <span v-if="code.length === 1">{{ t('editor.code.charSing', { count: code.length }) }}</span>
-    <span v-else>{{ t('editor.code.charPlural', { count: code.length }) }}</span>
-    &nbsp;|&nbsp;
-    <span v-if="lineCount === 1">{{ t('editor.code.lineSing', { count: lineCount }) }}</span>
-    <span v-else>{{ t('editor.code.linePlural', { count: lineCount }) }}</span>
-  </span>
+    <div v-if="showFold" class="code-fold" :data-fold-mode="previewMode ? 'preview' : 'expand'">
+      <button type="button" class="code-fold-btn" @click="onFoldClick"><span class="code-fold-label">{{ previewMode ? '查看全部' : '展开' }}</span><svg v-if="previewMode" class="code-fold-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><svg v-else class="code-fold-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
     </div>
+
   </div>
 </template>
 
@@ -140,16 +80,65 @@
 // 已有computed引入，无需重复
 const textareaHeight = computed(() => {
   const lines = code.value.split('\n').length
-  const lineHeight = 17.55 // px
+  const lineHeight = CODE_BLOCK.lineHeightPx // px
   const minHeight = 80 // px
-  const h = Math.max(minHeight, lines * lineHeight + 40)
+  const h = Math.max(minHeight, lines * lineHeight + 30.4)
   return h + 'px'
 })
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { usePreview } from '../composables/usePreview'
+import { CODE_BLOCK } from '@chronicle/shared/src/codeBlock'
 
 // Lazy-load mermaid only when the editor requires it (preview/download).
 let mermaidModule: any = null
+    // Resolve a CSS custom property to a concrete rgb()/rgba() string for the
+  // current colour mode. Theme tokens often use color-mix(); mermaid's colour
+  // parser (and standalone SVG viewers) cannot read that, so convert it here.
+  function resolveCssColor(name: string, fallback: string): string {
+    try {
+      const probe = document.createElement('span');
+      probe.style.display = 'none';
+      probe.style.color = 'var(' + name + ')';
+      document.body.appendChild(probe);
+      const raw = (getComputedStyle(probe).color || '').trim();
+      probe.remove();
+      const m = raw.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)$/);
+      if (m) {
+        const r = Math.round(Number(m[1]) * 255);
+        const g = Math.round(Number(m[2]) * 255);
+        const b = Math.round(Number(m[3]) * 255);
+        const a = m[4] !== undefined ? Number(m[4]) : 1;
+        return a >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${a})`;
+      }
+      return raw || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+function mermaidThemeVariables() {
+    const bg = resolveCssColor('--comp-bg-inset', '#0f0f11');
+    const fg = resolveCssColor('--comp-text-pri', '#e6e6e6');
+    const dim = resolveCssColor('--comp-text-sec', '#a0a0a0');
+    const border = resolveCssColor('--border-color', dim);
+    const node = resolveCssColor('--comp-bg-glass', bg);
+    return {
+      fontFamily: 'var(--app-font-stack)',
+      background: bg,
+      primaryColor: node, primaryTextColor: fg, primaryBorderColor: dim,
+      secondaryColor: node, secondaryTextColor: fg, secondaryBorderColor: dim,
+      tertiaryColor: bg, tertiaryTextColor: fg, tertiaryBorderColor: border,
+      mainBkg: node, nodeBorder: dim, nodeTextColor: fg,
+      textColor: fg, lineColor: fg, titleColor: fg,
+      clusterBkg: bg, clusterBorder: dim, edgeLabelBackground: bg,
+      labelBoxBkgColor: node, labelBoxBorderColor: dim, labelTextColor: fg,
+      actorBkg: node, actorBorder: dim, actorTextColor: fg, actorLineColor: dim,
+      signalColor: fg, signalTextColor: fg, labelColor: fg,
+      noteBkgColor: node, noteBorderColor: dim, noteTextColor: fg,
+    } as Record<string, string>;
+  }
+
 let mermaidInitialized = false
 async function ensureMermaidLoaded() {
   if (!mermaidModule) {
@@ -158,23 +147,7 @@ async function ensureMermaidLoaded() {
   }
   if (!mermaidInitialized) {
     try {
-      mermaidModule.initialize({
-        startOnLoad: false,
-        theme: 'base',
-        themeVariables: {
-          background: 'transparent',
-          nodeBkg: 'transparent',
-          clusterBkg: 'transparent',
-          primaryColor: 'transparent',
-          primaryTextColor: 'var(--comp-text-pri)',
-          textColor: 'var(--comp-text-pri)',
-          nodeBorder: 'var(--app-text-pri)',
-          clusterBorder: 'var(--app-text-pri)',
-          lineColor: '#ececec',
-          secondaryColor: '#0b7285',
-          fontFamily: 'var(--app-font-stack)'
-        }
-      })
+
     } catch (e) {
       console.warn('mermaid init failed', e)
     }
@@ -235,6 +208,7 @@ function onTextareaScroll(e: Event) {
 const currentLine = ref(1)
 const currentColumn = ref(1)
 const { t } = useI18n()
+const { openImagePreview, openTextPreview } = usePreview()
 
 // 计算属性
 const lineCount = computed(() => {
@@ -244,9 +218,9 @@ const lineCount = computed(() => {
 // 代码块高度自适应，最大高度 360px，最小 80px
 const editorHeight = computed(() => {
   const lines = code.value.split('\n').length
-  const lineHeight = 17.55 // px
+  const lineHeight = CODE_BLOCK.lineHeightPx // px
   const minHeight = 80 // px
-  const h = Math.max(minHeight, lines * lineHeight + 40)
+  const h = Math.max(minHeight, lines * lineHeight + 30.4)
   return h + 'px'
 })
 
@@ -659,14 +633,31 @@ onMounted(() => {
 })
 
 // mermaid 支持：模式 preview | split | code
-const mermaidMode = ref<'preview'|'split'|'code'>(props.language === 'mermaid' ? 'split' : 'code')
+const mermaidMode = ref<'preview'|'split'|'code'>(props.language === 'mermaid' ? 'preview' : 'code')
+function toggleMermaidCode() { mermaidMode.value = mermaidMode.value === 'code' ? 'preview' : 'code' }
+
+// Long code: fold at 20 lines in read-only previews; over 80 lines opens the file preview (like the site).
+const chunkRoot = ref<HTMLElement | null>(null)
+const isLongReadonly = computed(() => props.readonly && code.value.split('\n').length > CODE_BLOCK.foldAt)
+const previewMode = computed(() => code.value.split('\n').length > CODE_BLOCK.previewAt)
+const folded = ref(true)
+const showFold = computed(() => isLongReadonly.value && folded.value && (selectedLanguage.value !== 'mermaid' || mermaidMode.value === 'code'))
+function onFoldClick() {
+  if (previewMode.value) {
+    const hl = chunkRoot.value?.querySelector('.syntax-hl') as HTMLElement | null
+    const html = hl?.innerHTML || ''
+    openTextPreview((selectedLanguage.value || 'code') + '.txt', hl?.textContent || code.value, html.length <= 500000 ? html : '')
+    return
+  }
+  folded.value = false
+}
 const mermaidContainer = ref<HTMLElement | null>(null)
 const mermaidPreview = ref<HTMLElement | null>(null)
 const lastRenderedSvg = ref<string | null>(null)
 const copySuccess = ref(false)
 
-function downloadMermaid() {
-  if (!lastRenderedSvg.value) return
+function buildMermaidSvg(): string {
+  if (!lastRenderedSvg.value) return ''
   // Prepare a standalone SVG that matches page display:
   // - embed global defs (chronicle-mermaid-arrow) if present
   // - inline resolved CSS rules (resolve CSS variables to computed values)
@@ -700,16 +691,16 @@ function downloadMermaid() {
 
     // Build style rules based on computed CSS variables so standalone SVG looks same
     try {
-      const cs = getComputedStyle(document.documentElement)
       const vars = {
-        '--comp-bg-glass': cs.getPropertyValue('--comp-bg-glass') || '#ffffff',
-        '--border-color': cs.getPropertyValue('--border-color') || '#e6e6e6',
-        '--app-text-pri': cs.getPropertyValue('--app-text-pri') || '#111111',
-        '--comp-text-pri': cs.getPropertyValue('--comp-text-pri') || '#111111'
+        '--comp-bg-inset': resolveCssColor('--comp-bg-inset', '#0f0f11'),
+        '--comp-bg-glass': resolveCssColor('--comp-bg-glass', '#17171a'),
+        '--app-text-pri': resolveCssColor('--app-text-pri', '#111111'),
+        '--comp-text-pri': resolveCssColor('--comp-text-pri', '#111111'),
+        '--comp-text-sec': resolveCssColor('--comp-text-sec', '#a0a0a0')
       }
       const styleContent = `
-        svg { background: ${vars['--comp-bg-glass']}; }
-        rect { fill: ${vars['--comp-bg-glass']}; stroke: ${vars['--app-text-pri']}; }
+        svg { background: ${vars['--comp-bg-inset']}; }
+        rect { fill: ${vars['--comp-bg-glass']}; stroke: ${vars['--comp-text-sec']}; }
         path { stroke: ${vars['--comp-text-pri']}; fill: none; }
         text { fill: ${vars['--comp-text-pri']}; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif; }
       `
@@ -726,28 +717,19 @@ function downloadMermaid() {
 
     const serializer = new XMLSerializer()
     const outSvg = serializer.serializeToString(svgEl)
-    const blob = new Blob([outSvg], { type: 'image/svg+xml;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'mermaid-' + Date.now() + '.svg'
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    return outSvg
   } catch (err) {
-    // fallback to raw svg
-    const svg = lastRenderedSvg.value
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'mermaid-' + Date.now() + '.svg'
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    return lastRenderedSvg.value || ''
   }
+}
+
+function previewMermaid() {
+  const outSvg = buildMermaidSvg()
+  if (!outSvg) return
+  const blob = new Blob([outSvg], { type: 'image/svg+xml;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  openImagePreview(url, 'mermaid.svg')
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
 async function renderMermaid() {
@@ -756,6 +738,7 @@ async function renderMermaid() {
   const codeText = code.value || ''
   try {
     await ensureMermaidLoaded()
+    mermaidModule.initialize({ startOnLoad: false, theme: 'base', themeVariables: mermaidThemeVariables() })
     const id = 'mermaid_' + Date.now()
     const { svg } = await mermaidModule.render(id, codeText)
     mermaidContainer.value.innerHTML = svg
@@ -776,7 +759,7 @@ watch([code, selectedLanguage, () => mermaidMode.value], () => {
 
 // 当 props.language 初始为 mermaid 时设置模式
 watch(() => props.language, (n) => {
-  if (n === 'mermaid') mermaidMode.value = 'split'
+  if (n === 'mermaid') mermaidMode.value = 'preview'
 })
 </script>
 
@@ -785,28 +768,33 @@ watch(() => props.language, (n) => {
   background: transparent;
   color: var(--comp-text-sec);
   border: none;
-  padding: 0.1rem 0.3rem;
-  border-radius: 4px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
   cursor: pointer;
   font-size: 1rem;
   display: flex;
   align-items: center;
+  justify-content: center;
   transition: background 0.2s, color 0.2s;
 }
 .transparent-select {
   background: transparent !important;
   border: none;
-  color: var(--comp-text-pri);
-  font-size: 0.95em;
-  font-family: var(--app-font-stack);
+  color: var(--comp-text-sec);
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-family: var(--app-font-stack-mono);
   outline: none;
   box-shadow: none;
-  padding: 0 1.2em 0 0.2em;
+  padding: 0 14px 0 6px;
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
   cursor: pointer;
-  min-width: 70px;
+  min-width: 0;
 }
 .transparent-select:focus {
   outline: none;
@@ -830,30 +818,36 @@ watch(() => props.language, (n) => {
   font-family: var(--app-font-stack);
 }
 /* 代码块主体统一深灰色，降低饱和度 */
+/* 代码块：悬浮工具栏（与站点端一致） */
 .code-chunk-container {
+  position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--comp-bg-glass);
+  --code-fold-lines: 10;
+  --code-line-height: 19.575px;
+  background: var(--comp-bg-inset);
   border: 1px solid var(--border-color);
   color: var(--app-text-pri);
   font-family: var(--app-font-stack-mono);
   border-radius: 8px;
   overflow: hidden;
+  margin: 8px 0;
+  box-shadow: var(--comp-inset-shadow);
 }
 
 /* 控件沉浸式透明风格 */
-.editor-header {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 0.3rem 1rem;
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  flex-shrink: 0;
-  font-size: 0.92rem;
+.code-toolbar {
+  position: absolute; top: 6px; right: 6px; z-index: 3;
+  display: flex; align-items: center; gap: 2px;
+  padding: 1px; border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--comp-bg-inset) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; transition: opacity .16s ease;
+  font-size: 11px;
 }
+.code-chunk-container:hover .code-toolbar,
+.code-chunk-container:focus-within .code-toolbar { opacity: 1; pointer-events: auto; }
 .toolbar {
   display: flex;
   flex-direction: row;
@@ -861,46 +855,31 @@ watch(() => props.language, (n) => {
   align-items: center;
   justify-content: flex-end;
 }
-.code-textarea {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  background: transparent;
-  caret-color: var(--app-text-pri);
-  border: none;
-  outline: none;
-  resize: none;
-  font-family: inherit;
-  font-size: 13.5px;
-  line-height: 1.7em;
-  overflow: auto;
-  white-space: nowrap;
-  tab-size: 2;
-  vertical-align: top;
-}
-.icon-btn {
-  padding: 0.1rem 0.3rem;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 1rem;
-  display: flex;
-  align-items: center;
-  transition: background 0.2s, color 0.2s;
-}
 .icon-btn:hover {
+  background: var(--hover);
   color: var(--app-text-pri);
 }
 .icon-btn.active {
-  background: var(--active);
-  color: var(--app-text-pri);
+  color: var(--accent);
 }
 .mermaid-preview {
-  background: var(--comp-bg-glass);
-  border-top: 1px solid var(--border-color);
-  max-height: 420px;
+  background: transparent;
+  border-top: 0;
+  min-height: 160px;
+  max-height: 480px;
   overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1rem;
   font-family: var(--app-font-stack) !important;
+}
+.mermaid-preview > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: auto;
 }
 .mermaid-preview svg {
   background: transparent !important;
@@ -948,18 +927,12 @@ watch(() => props.language, (n) => {
   color: var(--comp-text-pri) !important;
 }
 
-.toolbar-divider {
-  width: 1px;
-  height: 20px;
-  background: var(--border-color);
-  margin: 0 0.45rem;
-}
 .mermaid-group { display:flex; gap:0.2rem; align-items:center }
 .editor-wrapper {
   display: flex;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
   width: 100%;
-  max-height: 360px;
 }
 .line-numbers {
   background: transparent;
@@ -992,14 +965,13 @@ watch(() => props.language, (n) => {
   left: 0;
   width: 100%;
   height: 100%;
-  max-height: 360px;
   margin: 0;
-  padding: 1rem 1rem 1rem 0.5rem;
+  padding: 0.9rem 1rem 1rem;
   background: transparent;
   color: var(--comp-text-pri);
   font-family: inherit;
   font-size: 13.5px;
-  line-height: 1.3em;
+  line-height: 1.45em;
   overflow-wrap: nowrap;
   overflow: auto;
   tab-size: 2;
@@ -1013,8 +985,7 @@ watch(() => props.language, (n) => {
   left: 0;
   width: 100%;
   height: 100%;
-  max-height: 360px;
-  padding: 1rem 1rem 1rem 0.5rem;
+  padding: 0.9rem 1rem 1rem;
   background: transparent;
   color: transparent;
   caret-color: var(--app-text-pri);
@@ -1023,7 +994,7 @@ watch(() => props.language, (n) => {
   resize: none;
   font-family: inherit;
   font-size: 13.5px;
-  line-height: 1.3em;
+  line-height: 1.45em;
   overflow: auto;
   white-space: nowrap;
   tab-size: 2;
@@ -1049,4 +1020,17 @@ watch(() => props.language, (n) => {
   height: 8px;
 }
 
+.code-chunk-container.is-long:not(.is-open) .editor-wrapper { max-height: calc(var(--code-fold-lines, 10) * var(--code-line-height, 19.575px) + 1rem); overflow: hidden; }
+.code-fold { display: flex; justify-content: center; }
+.code-fold-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; background: transparent; border: 0; font-family: var(--app-font-stack); font-size: 12.5px; color: var(--comp-text-sec); cursor: pointer; transition: background .16s, color .16s; }
+.code-fold-icon { width: 14px; height: 14px; flex: none; }
+.code-fold-btn:hover { color: var(--app-text-pri); background: var(--hover); }
+
+/* 工具栏（覆盖 .chr-md 共享样式里的旧 .icon-btn/.toolbar/.syntax-hl 规则） */
+.code-chunk-container .code-toolbar .icon-btn { width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 6px; background: transparent; color: var(--comp-text-sec); }
+.code-chunk-container .code-toolbar .icon-btn:hover { background: var(--hover); color: var(--app-text-pri); }
+.code-chunk-container .code-toolbar .icon-btn.active { color: var(--accent); }
+.code-chunk-container .code-toolbar .toolbar { display: flex; align-items: center; gap: 2px; min-height: 0; }
+.code-chunk-container .code-toolbar .language-label { font-family: var(--app-font-stack-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--comp-text-sec); padding: 0 6px; white-space: nowrap; }
+.code-chunk-container .syntax-hl, .code-chunk-container .code-textarea { line-height: 1.45em; }
 </style>

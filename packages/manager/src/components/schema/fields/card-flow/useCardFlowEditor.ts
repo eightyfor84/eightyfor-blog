@@ -3,7 +3,7 @@ import { Icons } from '../../../../utils/icons'
 import { resolveLocale } from '../../../../utils/resolveLocale'
 
 export type CardFlowCard = { type: string; [key: string]: unknown }
-export type CardFlowColumn = { width?: number; maxWidth?: number; cards: CardFlowCard[] }
+export type CardFlowColumn = { width?: number; maxWidth?: number; fullWidth?: boolean; cards: CardFlowCard[] }
 export type CardFlowType = {
   id: string
   label?: string | Record<string, string>
@@ -25,6 +25,10 @@ export interface UseCardFlowOptions {
   modelValue: Ref<CardFlowColumn[] | null | undefined>
   schema: Ref<Record<string, any> | undefined>
   onChange: (columns: CardFlowColumn[]) => void
+  /** Card types contributed by currently enabled plugins. */
+  pluginTypes?: Ref<CardFlowType[]>
+  /** Include the full-width leading lane as the first editor lane. */
+  leadingLane?: boolean
 }
 
 /**
@@ -33,14 +37,26 @@ export interface UseCardFlowOptions {
  * Rendering lives in CardFlowField + CardFlowLane/Tile/Menu/Dialog.
  */
 export function useCardFlowEditor(options: UseCardFlowOptions) {
+  const leadingLane = options.leadingLane === true
+  const isLeading = (columnIndex: number) => leadingLane && columnIndex === 0
   const config = computed<CardFlowConfig>(() => {
     const value = options.schema.value?.['x-card-flow']
     return value && typeof value === 'object' ? (value as CardFlowConfig) : {}
   })
 
-  const cardTypes = computed<CardFlowType[]>(() =>
-    Array.isArray(config.value.types) ? config.value.types.filter((type) => type?.id) : [],
-  )
+  const cardTypes = computed<CardFlowType[]>(() => {
+    const seen = new Set<string>()
+    const types = [
+      ...(Array.isArray(config.value.types) ? config.value.types : []),
+      ...(options.pluginTypes?.value ?? []),
+    ]
+    return types.filter((type) => {
+      const id = String(type?.id || '')
+      if (!id || seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+  })
   const cardIds = computed(() => cardTypes.value.map((type) => type.id))
   const maxColumns = computed(() => {
     const configured = Number(config.value.maxColumns)
@@ -60,24 +76,34 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
   const settingsTarget = ref<{ column: number; index: number } | null>(null)
 
   function normalize(value: CardFlowColumn[] | null | undefined): CardFlowColumn[] {
-    if (!Array.isArray(value)) return []
-    return value.slice(0, maxColumns.value).map((column) => ({
+    const source = Array.isArray(value) ? value : []
+    const leadingSource = leadingLane ? source.find((column: any) => column?.fullWidth === true) : null
+    const regularSource = leadingLane ? source.filter((column: any) => column?.fullWidth !== true) : source
+    const mapCards = (column: any): CardFlowCard[] =>
+      (Array.isArray(column?.cards) ? column.cards : [])
+        .map((card: any) =>
+          card && typeof card === 'object' && typeof card.type === 'string'
+            ? { ...(card as Record<string, unknown>), type: String(card.type) }
+            : null,
+        )
+        // Keep configured plugin card ids even while their plugin is off or
+        // the async enabled-plugin list has not loaded yet. Only the Add Card
+        // menu is gated by the currently available cardTypes.
+        .filter((card: CardFlowCard | null): card is CardFlowCard => Boolean(card))
+    const regular = regularSource.slice(0, maxColumns.value).map((column: any) => ({
       ...(Number.isFinite(Number(column?.width)) && Number(column?.width) > 0
         ? { width: Number(column.width) }
         : {}),
       ...(Number.isFinite(Number(column?.maxWidth)) && Number(column?.maxWidth) > 0
         ? { maxWidth: Number(column.maxWidth) }
         : {}),
-      cards: (Array.isArray(column?.cards) ? column.cards : [])
-        .map((card) =>
-          card && typeof card === 'object' && typeof (card as any).type === 'string'
-            ? { ...(card as Record<string, unknown>), type: String((card as any).type) }
-            : null,
-        )
-        .filter((card): card is CardFlowCard =>
-          Boolean(card) && cardIds.value.includes((card as CardFlowCard).type),
-        ),
+      cards: mapCards(column),
     }))
+    if (!leadingLane) return regular
+    // The leading lane is always visible (even while empty) so cards can be
+    // dragged into it from any regular column. It is serialized only when it
+    // actually contains cards, as fullWidth: true.
+    return [{ fullWidth: true, cards: mapCards(leadingSource) }, ...regular]
   }
 
   watch(
@@ -92,13 +118,18 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
     { deep: true },
   )
 
+  const regularColumnCount = computed(() => columns.value.length - (leadingLane ? 1 : 0))
+
   const boardStyle = computed(() => {
-    const tracks = columns.value.map((column) => {
+    const regular = leadingLane ? columns.value.slice(1) : columns.value
+    const tracks = regular.map((column) => {
       const width = Number(column.width)
       return `minmax(120px, ${Number.isFinite(width) && width > 0 ? width : 1}fr)`
     })
-    if (tracks.length === 0) return {}
-    const addLane = columns.value.length < maxColumns.value ? addColumnTrack.value : ''
+    const addLane = regular.length < maxColumns.value ? addColumnTrack.value : ''
+    if (tracks.length === 0) {
+      return leadingLane ? { gridTemplateColumns: 'minmax(0, 1fr)' } : {}
+    }
     return { gridTemplateColumns: `${tracks.join(' ')}${addLane}` }
   })
 
@@ -138,16 +169,24 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
   }
 
   function emitUpdate() {
-    options.onChange(
-      columns.value.map((column) => ({
-        ...(column.width ? { width: column.width } : {}),
-        ...(column.maxWidth ? { maxWidth: column.maxWidth } : {}),
-        cards: column.cards.map((card) => ({ ...card })),
-      })),
-    )
+    const serialized = (column: CardFlowColumn) => ({
+      ...(column.width ? { width: column.width } : {}),
+      ...(column.maxWidth ? { maxWidth: column.maxWidth } : {}),
+      cards: column.cards.map((card) => ({ ...card })),
+    })
+    if (leadingLane) {
+      const regular = columns.value.slice(1).map(serialized)
+      const leadingCards = (columns.value[0]?.cards ?? []).map((card) => ({ ...card }))
+      options.onChange(leadingCards.length
+        ? [{ fullWidth: true, cards: leadingCards }, ...regular]
+        : regular)
+      return
+    }
+    options.onChange(columns.value.map(serialized))
   }
 
   function setNumber(columnIndex: number, field: 'width' | 'maxWidth', event: Event) {
+    if (isLeading(columnIndex)) return
     const raw = Number((event.target as HTMLInputElement).value)
     const column = columns.value[columnIndex]
     if (!column) return
@@ -175,13 +214,14 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
   }
 
   function addColumn() {
-    if (columns.value.length >= maxColumns.value) return
+    if (regularColumnCount.value >= maxColumns.value) return
     const width = lastColumnWidth()
     columns.value.push({ ...(width ? { width } : {}), cards: [] })
     emitUpdate()
   }
 
   function removeColumn(columnIndex: number) {
+    if (isLeading(columnIndex)) return
     columns.value.splice(columnIndex, 1)
     openMenu.value = null
     settingsTarget.value = null
@@ -302,19 +342,22 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
     dropOnAddLane.value = false
     dropHint.value = null
     dragState.value = null
-    if (!source || columns.value.length >= maxColumns.value) return
+    if (!source || regularColumnCount.value >= maxColumns.value) return
 
     const width = lastColumnWidth()
     const sourceColumn = columns.value[source.column]
     const [card] = sourceColumn?.cards.splice(source.index, 1) ?? []
     if (!card) return
 
-    if (sourceColumn.cards.length === 0) columns.value.splice(source.column, 1)
+    if (sourceColumn.cards.length === 0 && !isLeading(source.column)) columns.value.splice(source.column, 1)
     columns.value.push({ ...(width ? { width } : {}), cards: [card] })
     emitUpdate()
   }
 
   return {
+    leadingLane,
+    isLeading,
+    regularColumnCount,
     config,
     cardTypes,
     cardIds,

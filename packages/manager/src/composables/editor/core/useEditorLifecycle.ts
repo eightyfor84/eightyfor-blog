@@ -60,6 +60,7 @@ export interface EditorSessionOptions {
   postFont: Ref<string>
   postLang: Ref<string>
   postAuthor: Ref<string>
+  postCover: Ref<string>
   postAIGenerated: Ref<boolean>
   slideshowConfig: Ref<Record<string, any>>
   localValue: Ref<string>
@@ -94,7 +95,7 @@ export function useEditorSession(options: EditorSessionOptions) {
   const {
     editorType, editorQueryId, editorBasePath, route, router, t, showToast,
     postId, postTitle, isDefaultTitle, postStatus, postDate, postUpdated,
-    postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated, slideshowConfig,
+    postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postCover, postAIGenerated, slideshowConfig,
     localValue, savedContent, savedFm, buildSavedFm,
     readAuthorFromDetail, readAiGeneratedFromDetail,
     currentFileHandle, currentFilePath,
@@ -143,6 +144,7 @@ export function useEditorSession(options: EditorSessionOptions) {
     postDate.value = ''
     postUpdated.value = ''
     postAuthor.value = ''
+    postCover.value = ''
     postAIGenerated.value = false
     localValue.value = ''
     savedContent.value = ''
@@ -194,6 +196,7 @@ export function useEditorSession(options: EditorSessionOptions) {
     metadata: {
       title: string; date: string; tags: string[]; author: string
       aiGenerated: boolean; font: string; type: 'article' | 'slides'
+      cover?: string
       lang?: string
       slideshow: Record<string, any>
       postId: string | null; postStatus: string
@@ -221,6 +224,7 @@ export function useEditorSession(options: EditorSessionOptions) {
     postFont.value = metadata.type === 'slides' ? 'sans' : (metadata.font || 'sans')
     postLang.value = metadata.type === 'slides' ? '' : (metadata.lang || '')
     postAuthor.value = metadata.author || ''
+    postCover.value = metadata.cover || ''
     postAIGenerated.value = metadata.aiGenerated || false
     try {
       slideshowConfig.value = typeof metadata.slideshow === 'object'
@@ -258,7 +262,7 @@ export function useEditorSession(options: EditorSessionOptions) {
       ? '---\nmarp: true\n\n---\n\n# Slide 1\n'
       : ''
     initEditor({
-      title: '', date: '', tags: [], author: '', aiGenerated: false,
+      title: '', date: '', tags: [], author: '', cover: '', aiGenerated: false,
       font: 'sans', type: params.type, slideshow: {},
       lang: '',
       postId: pid, postStatus: pstatus,
@@ -392,6 +396,7 @@ export function useEditorSession(options: EditorSessionOptions) {
         title: detail.title, tags: detail.tags || [],
         author: readAuthorFromDetail(detail),
         aiGenerated: readAiGeneratedFromDetail(detail),
+        cover: apiPost.cover || '',
         date: detail.date, font: detail.font,
         slideshow: apiPost.slideshow,
       })

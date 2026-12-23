@@ -17,7 +17,7 @@ import YAML from 'yaml'
 
 export interface DraftMeta {
   title: string; tags: string[]; author: string; date?: string
-  aiGenerated: boolean; font?: string; slideshow?: Record<string, any>
+  aiGenerated: boolean; cover?: string; font?: string; slideshow?: Record<string, any>
 }
 
 export interface ServerFile { name: string; url: string; path: string; thumb: string }

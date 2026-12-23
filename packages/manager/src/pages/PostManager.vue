@@ -94,14 +94,6 @@
                 <span v-if="post.type === 'slides'" class="slides-icon" title="Slideshow" v-html="Icons.slideshow"></span> {{ post.title }}
               </div>
 
-              <!-- Collections (many-to-many) -->
-              <div v-if="post.extensions?.collections?.length" class="post-collections">
-                <span v-for="membership in post.extensions.collections" :key="membership.slug || membership.name"
-                  class="collection-chip" :class="{ primary: membership.primary }">
-                  {{ membership.path || membership.name }}
-                </span>
-              </div>
-
               <!-- Tags (featured is a virtual first tag derived from the flag) -->
               <div v-if="post.featured || (post.tags && post.tags.length)" class="post-tags">
                 <span v-if="post.featured" class="tag-badge featured">{{ $t('tag.featured') }}</span>
@@ -697,24 +689,6 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-.post-collections {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-.collection-chip {
-  font-size: 0.72rem;
-  padding: 2px 7px;
-  border-radius: 999px;
-  color: var(--comp-text-sec);
-  background: transparent;
-  border: 1px solid var(--border-color);
-}
-.collection-chip.primary {
-  color: var(--accent);
-  border-color: var(--accent);
-}
 .post-tags {
   display: flex;
   gap: 4px;
@@ -899,4 +873,3 @@ onUnmounted(() => {
   height: 18px;
 }
 </style>
-

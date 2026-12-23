@@ -452,3 +452,108 @@ export async function uploadFile(relPath: string, file: File): Promise<boolean> 
     return false
   }
 }
+
+export interface LanguagePackInfo {
+  code: string
+  segment: string
+  label: string
+  builtin?: boolean
+  packageName?: string
+  version?: string
+}
+
+export interface InstalledPluginInfo {
+  type: 'plugin'
+  key: string
+  name: string
+  description?: string
+  featureFlag?: string | null
+  schemaId?: string
+  filePath: string
+  format?: string
+  storage?: string
+  builtin?: boolean
+  packageName?: string
+  version?: string
+}
+
+export interface PackageInstallResult {
+  ok: boolean
+  type?: 'plugin' | 'language'
+  key?: string
+  code?: string
+  name?: string
+  label?: string
+  segment?: string
+  packageName?: string
+  version?: string
+  error?: string
+  errorCode?: string
+  [key: string]: any
+}
+
+async function packageResponse(resp: Response): Promise<PackageInstallResult> {
+  const data = await resp.json().catch(() => null)
+  if (data && typeof data === 'object') {
+    if (resp.ok) return data as PackageInstallResult
+    return { ...(data as PackageInstallResult), ok: false }
+  }
+  return { ok: false, error: `${resp.status} ${resp.statusText}`.trim(), errorCode: 'request-failed' }
+}
+
+/** Install a plugin or language pack from an npm package name. */
+export async function installPackage(
+  spec: string,
+  kind?: 'plugin' | 'language',
+  registry?: string,
+): Promise<PackageInstallResult> {
+  if (isElectron) {
+    try {
+      return await getBridge()!.invoke('packages:install', spec, kind, registry || '')
+    } catch (e: any) {
+      return { ok: false, error: e?.message || String(e), errorCode: 'install-failed' }
+    }
+  }
+  try {
+    const resp = await fetch('/api/packages/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spec, kind, registry: registry || '' }),
+    })
+    return await packageResponse(resp)
+  } catch (e: any) {
+    return { ok: false, error: e?.message || String(e), errorCode: 'request-failed' }
+  }
+}
+
+/** List built-in and installed language packs. */
+export async function listLanguagePacks(): Promise<LanguagePackInfo[]> {
+  if (isElectron) {
+    try {
+      const rows = await getBridge()!.invoke('packages:listLanguages')
+      return Array.isArray(rows) ? rows : []
+    } catch { return [] }
+  }
+  try {
+    const resp = await fetch('/api/language-packs')
+    if (!resp.ok) return []
+    const data = await resp.json()
+    return Array.isArray(data) ? data : []
+  } catch { return [] }
+}
+
+/** List plugins installed from packages (built-ins are in TEMPLATE_MANIFEST). */
+export async function listInstalledPlugins(): Promise<InstalledPluginInfo[]> {
+  if (isElectron) {
+    try {
+      const rows = await getBridge()!.invoke('packages:listPlugins')
+      return Array.isArray(rows) ? rows : []
+    } catch { return [] }
+  }
+  try {
+    const resp = await fetch('/api/installed-plugins')
+    if (!resp.ok) return []
+    const data = await resp.json()
+    return Array.isArray(data) ? data : []
+  } catch { return [] }
+}

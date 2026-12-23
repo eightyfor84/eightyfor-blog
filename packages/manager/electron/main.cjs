@@ -7,6 +7,7 @@
 const { app, BrowserWindow, shell, Menu, dialog, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { pathToFileURL } = require('node:url');
 const yaml = require('js-yaml');
 const { convertBackgroundVideo } = require('./video-convert.cjs');
 
@@ -481,6 +482,44 @@ ipcMain.handle('fs:deletePlugin', async (_event, pluginKey) => {
     } catch { return false }
     return false
   })
+  async function loadPackageService() {
+    const moduleUrl = pathToFileURL(path.join(REPO_ROOT, 'packages', 'gen', 'src', 'packages', 'index.mjs')).href
+    return import(moduleUrl)
+  }
+
+  ipcMain.handle('packages:install', async (_event, spec, kind, registry) => {
+    try {
+      const service = await loadPackageService()
+      return await service.installPackage({
+        spec,
+        kind,
+        registry: registry || undefined,
+        codeDir: path.join(REPO_ROOT, 'packages', 'template-astro'),
+        allowLocal: false,
+      })
+    } catch (e) {
+      return { ok: false, error: e?.message || String(e), errorCode: e?.code || 'install-failed' }
+    }
+  })
+
+  ipcMain.handle('packages:listLanguages', async () => {
+    try {
+      const service = await loadPackageService()
+      return service.listLanguagePacks(path.join(REPO_ROOT, 'packages', 'template-astro'))
+    } catch {
+      return []
+    }
+  })
+
+  ipcMain.handle('packages:listPlugins', async () => {
+    try {
+      const service = await loadPackageService()
+      return service.listInstalledPlugins(path.join(REPO_ROOT, 'packages', 'template-astro'))
+    } catch {
+      return []
+    }
+  })
+
   ipcMain.handle('fs:mkdir', async (_event, relativePath) => {
   try {
     const absPath = resolveRepoPath(relativePath)
@@ -975,25 +1014,90 @@ ipcMain.handle('video:convert-background', async (_event, options) => {
 
 // ── Build trigger ──────────────────────────────────────────
 
-ipcMain.handle('build:astro', async (_event, options) => {
+ipcMain.handle('build:astro', async (event, options) => {
   const { codeDir, granularity } = options || {}
   const buildDir = codeDir || path.join(REPO_ROOT, 'packages', 'template-astro')
 
   console.log('[chronicle] Build triggered:', buildDir, granularity || 'full')
 
   try {
-    const { execSync } = require('child_process')
-    const result = execSync('npx astro build', {
-      cwd: buildDir,
-      stdio: 'pipe',
-      env: process.env,
-      timeout: 300000, // 5 min timeout
+    const { spawn } = require('child_process')
+    const genCli = path.join(REPO_ROOT, 'packages', 'gen', 'bin', 'cli.mjs')
+    const result = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [
+        genCli,
+        'build',
+        '--dataDir', DATA_DIR,
+        '--codeDir', buildDir,
+        '--targetDir', path.join(buildDir, 'dist'),
+        '--granularity', granularity || 'full',
+      ], {
+        cwd: REPO_ROOT,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      })
+      let stdout = ''
+      let stderr = ''
+      let pendingOut = ''
+      let pendingErr = ''
+      let settled = false
+      const sendProgress = (progress) => {
+        try {
+          if (!event.sender.isDestroyed()) event.sender.send('build:progress', progress)
+        } catch (_) {}
+      }
+      const finish = (error, output) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeout)
+        if (error) reject(error)
+        else resolve(output)
+      }
+      const consume = (chunk, stream) => {
+        const text = String(chunk)
+        if (stream === 'stdout') stdout += text
+        else stderr += text
+        let pending = (stream === 'stdout' ? pendingOut : pendingErr) + text
+        const lines = pending.split(/\r?\n/)
+        pending = lines.pop() || ''
+        if (stream === 'stdout') pendingOut = pending
+        else pendingErr = pending
+        for (const line of lines) {
+          const plain = line.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').trim()
+          const match = /\[chronicle-gen\]\s*▸\s*(\d+)\s*\/\s*(\d+)\s+(.+?)\s*$/.exec(plain)
+          if (!match) continue
+          const progress = { current: Number(match[1]), total: Number(match[2]), label: match[3].trim() }
+          if (Number.isFinite(progress.current) && Number.isFinite(progress.total) && progress.total > 0) sendProgress(progress)
+        }
+      }
+      child.stdout?.on('data', (chunk) => consume(chunk, 'stdout'))
+      child.stderr?.on('data', (chunk) => consume(chunk, 'stderr'))
+      child.on('error', (error) => finish(error))
+      child.on('close', (code) => {
+        for (const pending of [pendingOut, pendingErr]) {
+          const plain = pending.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').trim()
+          const match = /\[chronicle-gen\]\s*▸\s*(\d+)\s*\/\s*(\d+)\s+(.+?)\s*$/.exec(plain)
+          if (match) sendProgress({ current: Number(match[1]), total: Number(match[2]), label: match[3].trim() })
+        }
+        if (code === 0) finish(null, stdout)
+        else {
+          const error = new Error(`generator build exited with code ${code ?? 'unknown'}`)
+          error.stderr = stderr
+          error.stdout = stdout
+          finish(error)
+        }
+      })
+      const timeout = setTimeout(() => {
+        try { child.kill() } catch (_) {}
+        finish(new Error('Build timed out after 600000 ms'))
+      }, 600000)
     })
     console.log('[chronicle] Build completed successfully')
-    return { success: true, output: result.toString() }
+    return { success: true, output: String(result || '') }
   } catch (e) {
     console.error('[chronicle] Build failed:', e.message)
-    return { success: false, error: e.message, stderr: e.stderr?.toString() ?? '' }
+    return { success: false, error: e.message, stderr: e.stderr?.toString() ?? '', output: e.stdout?.toString() ?? '' }
   }
 })
 

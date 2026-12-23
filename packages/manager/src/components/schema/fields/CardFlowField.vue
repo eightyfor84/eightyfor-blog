@@ -6,11 +6,11 @@
         <p v-if="hint" class="form-hint">{{ hint }}</p>
       </div>
       <div class="hp-head-actions">
-        <span class="hp-counter">{{ columns.length }} / {{ maxColumns }}</span>
+        <span class="hp-counter">{{ regularColumnCount }} / {{ maxColumns }}</span>
         <button
           type="button"
           class="hp-ghost-btn"
-          :disabled="disabled || columns.length >= maxColumns"
+          :disabled="disabled || regularColumnCount >= maxColumns"
           @click="addColumn"
         >
           <span class="hp-btn-icon" v-html="Icons.plus"></span>
@@ -19,7 +19,7 @@
       </div>
     </div>
 
-    <div v-if="columns.length === 0" class="hp-empty">
+    <div v-if="!leadingLane && columns.length === 0" class="hp-empty">
       <p class="hp-empty-title">{{ t('cardFlow.emptyBoard') }}</p>
       <div class="hp-empty-actions">
         <button type="button" class="secondary" :disabled="disabled" @click="seedDefault">
@@ -42,7 +42,7 @@
       />
 
       <button
-        v-if="columns.length < maxColumns"
+        v-if="regularColumnCount < maxColumns"
         type="button"
         class="hp-lane hp-lane--add"
         :class="{ 'is-drop-target': dropOnAddLane }"
@@ -56,7 +56,7 @@
       </button>
     </div>
 
-    <p v-if="columns.length >= maxColumns" class="form-hint hp-limit">
+    <p v-if="regularColumnCount >= maxColumns" class="form-hint hp-limit">
       {{ t('cardFlow.limit', { n: maxColumns }) }}
     </p>
 
@@ -66,11 +66,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide } from 'vue'
+import { computed, onMounted, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icons } from '../../../utils/icons'
 import { cardFlowKey } from './card-flow/context'
-import { useCardFlowEditor, type CardFlowColumn } from './card-flow/useCardFlowEditor'
+import { useCardFlowEditor, type CardFlowColumn, type CardFlowType } from './card-flow/useCardFlowEditor'
+import { loadEnabledPluginCardTypes } from '../../../utils/pluginCardTypes'
 import CardFlowLane from './card-flow/CardFlowLane.vue'
 import CardFlowTypeMenu from './card-flow/CardFlowTypeMenu.vue'
 import CardFlowSettingsDialog from './card-flow/CardFlowSettingsDialog.vue'
@@ -88,15 +89,24 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const leadingLane = computed(() => props.schema?.['x-card-flow']?.leading === true)
+const pluginTypes = ref<CardFlowType[]>([])
 
 const flow = useCardFlowEditor({
   modelValue: computed(() => props.modelValue),
   schema: computed(() => props.schema),
+  pluginTypes,
+  leadingLane: leadingLane.value,
   onChange: (value) => emit('update:modelValue', value),
 })
 provide(cardFlowKey, flow)
 
+onMounted(async () => {
+  pluginTypes.value = await loadEnabledPluginCardTypes()
+})
+
 const columns = flow.columns
+const regularColumnCount = flow.regularColumnCount
 const maxColumns = flow.maxColumns
 const boardStyle = flow.boardStyle
 const dropOnAddLane = flow.dropOnAddLane

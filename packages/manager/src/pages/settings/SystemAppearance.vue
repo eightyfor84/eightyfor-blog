@@ -204,8 +204,11 @@ async function clearBackground() {
 // Aurora: no background compression — CI/CD handles it for frontend; the UI is local
 
 function applyBackgroundToDom() {
-  const backgroundUrl = uiBackground.value
   const backgroundMeta = uiBackgroundMeta.value
+  const explicitLayerStack = Array.isArray(backgroundMeta?.layers)
+  // Background Studio owns the image when it saved a layer stack. Never paint
+  // the legacy uiBackground URL over it (or over an intentionally empty stack).
+  const backgroundUrl = explicitLayerStack ? '' : uiBackground.value
 
   try {
     if (backgroundUrl) document.documentElement.style.setProperty('--backend-bg-image', `url(${resolveMediaUrl(backgroundUrl)})`)
@@ -253,6 +256,7 @@ function applyBackgroundToDom() {
       imgEl.style.backgroundPosition = `${m.posX || 50}% ${m.posY || 50}%`
       imgEl.style.backgroundSize = `${m.size || 100}%`
       imgEl.style.filter = `blur(${m.blur || 0}px)`
+      if (explicitLayerStack && !m.layers.length) layer.classList.remove('is-ready')
     }
     if (overlayEl) {
       overlayEl.style.background = activeOverlay

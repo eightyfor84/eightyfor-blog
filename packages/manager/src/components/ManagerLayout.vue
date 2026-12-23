@@ -18,6 +18,8 @@ import useToast from '../composables/useToast'
 import { getNotificationCenter, registerToastEmitter } from '../composables/useNotificationCenter'
 import { triggerBuild } from '../composables/useAstroBuild'
 import { usePreferences } from '../composables/usePreferences'
+import { usePreviewStatus } from '../composables/usePreviewStatus'
+import { useGalleryStatus } from '../composables/useGalleryStatus'
 import { UI_LOCALES } from '../data/uiLocales'
 import { getLanguageLabel } from '../data/languages'
 import { useI18n } from 'vue-i18n'
@@ -258,8 +260,27 @@ async function stageBackgroundLayer(
     // ── Layer background (Background Studio) ─────────────────────────────
     // When the studio saved a layer list, render it the same way the Astro
     // shell does instead of collapsing it into one `--backend-bg-image`.
+    const explicitLayerStack = Array.isArray(meta?.layers)
     const layers = Array.isArray(meta?.layers) ? meta.layers.filter(Boolean) : []
     layer.querySelectorAll('[data-cms-bg-layer]').forEach((el) => el.remove())
+    // An explicit stack (including []) always replaces the legacy mode. The
+    // old blob URL / is-ready class must never leak through an empty stack.
+    if (explicitLayerStack) {
+      if (imgEl) {
+        imgEl.style.backgroundImage = 'none'
+        imgEl.style.filter = 'none'
+      }
+      if (overlayEl) overlayEl.style.background = overlayValue || 'transparent'
+      if (!layers.length) {
+        layer.classList.remove('is-ready')
+        currentBackgroundUrl = ''
+        backgroundObjectUrls.forEach((u) => {
+          try { URL.revokeObjectURL(u) } catch (e) { }
+        })
+        backgroundObjectUrls.clear()
+        return
+      }
+    }
     if (layers.length) {
       console.debug('[cms-bg] rendering layers', layers.length, layers.map((l: any) => l.type + ':' + (l.mode || 'cover')))
       if (imgEl) imgEl.style.backgroundImage = 'none'
@@ -727,7 +748,7 @@ function applySettingsFromStore(s: Record<string, any>) {
     // Apply Theme & Accent from server settings only
     try {
       // Site theme from server settings.
-      const siteTheme = s.theme || s.frontendTheme
+      const siteTheme = s.colorScheme || s.appearance?.colorScheme || s.theme || s.frontendTheme
       if (siteTheme) {
         if (siteTheme === 'follow' || siteTheme === 'system') {
           document.documentElement.removeAttribute('data-theme')
@@ -770,10 +791,15 @@ function applySettingsFromStore(s: Record<string, any>) {
       try {
         const bb = s.uiBackground
         const backendBgUrl = resolveBackgroundUrl(bb, 'backend')
+        const bm = parseBackgroundMeta(s.uiBackgroundMeta)
+        const explicitLayerStack = Array.isArray(bm?.layers)
+        // A saved Background Studio stack owns the background. Its legacy
+        // uiBackground URL is ignored even when the stack is empty.
+        const activeUrl = explicitLayerStack ? '' : backendBgUrl
 
         // Preload in advance so reveal can happen immediately once LCP is also ready.
         try {
-          if (backendBgUrl) void ensureBackgroundImagePrepared(backendBgUrl)
+          if (activeUrl) void ensureBackgroundImagePrepared(activeUrl)
         } catch (e) { }
 
         // Disable pseudo-element media rendering path; we render media only in #chr-bg-layer.
@@ -789,11 +815,7 @@ function applySettingsFromStore(s: Record<string, any>) {
         } else {
           try { ensureBackgroundLayer() } catch (e) { }
 
-          const bm = parseBackgroundMeta(s.uiBackgroundMeta)
-
           try { writeBackgroundMetaVars('backend', bm) } catch (e) { }
-
-          const activeUrl = backendBgUrl
 
           let activeOverlay = 'transparent'
           try {
@@ -1074,8 +1096,18 @@ async function cycleAndSaveTheme() {
 }
 const isRebuilding = ref(false)
 const isAvailable = ref(true)
-const previewRunning = ref(false)
-const previewUrl = ref('')
+const {
+  running: previewRunning,
+  previewUrl,
+  building: previewServerBuilding,
+  refreshPreviewStatus,
+} = usePreviewStatus()
+// Keep Gallery status polling alive across every CMS page, like preview status.
+useGalleryStatus()
+const previewBuildBusy = computed(() => previewServerBuilding.value || isRebuilding.value)
+const previewReady = computed(() => !previewBuildBusy.value && previewRunning.value && Boolean(previewUrl.value))
+const previewPlayIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.54.84l10.9-7.2a1 1 0 0 0 0-1.68L8.54 3.96A1 1 0 0 0 7 4.8Z"></path></svg>'
+const previewStopIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5"></rect></svg>'
 const quickOpen = ref(false)
 const syncing = ref(false)
 const { setLocale: setUiLocale } = usePreferences()
@@ -1137,25 +1169,36 @@ async function rebuildFrontend() {
 }
 
 async function previewSite() {
+  if (previewBuildBusy.value) return
+  if (previewReady.value && previewUrl.value) {
+    window.open(previewUrl.value, '_blank', 'noopener')
+    return
+  }
   isRebuilding.value = true
   isAvailable.value = false
   try {
-    const resp = await fetch('/api/build/preview', { method: 'POST' })
-    const data = await resp.json()
-    if (data.previewUrl) {
-      previewUrl.value = data.previewUrl; previewRunning.value = true
-      window.open(data.previewUrl, '_blank', 'noopener')
+    const result = await triggerBuild({
+      source: t('notification.source.localPreview') as string,
+      reason: 'preview',
+      preview: true,
+      t: (k: string) => t(k) as string,
+    })
+    if (!result) {
+      await refreshPreviewStatus()
+      return
     }
-  } catch {} finally {
+    await refreshPreviewStatus()
+  } catch {
+    // triggerBuild already records the persistent failure notification.
+  } finally {
     isRebuilding.value = false
     isAvailable.value = true
   }
 }
 
 async function stopPreview() {
-  try { await fetch('/api/build/preview/stop', { method: 'POST' }) } catch {}
-  previewRunning.value = false
-  previewUrl.value = ''
+  try { await fetch('/api/preview/stop', { method: 'POST' }) } catch {}
+  await refreshPreviewStatus()
 }
 
 async function syncNow() {
@@ -1193,7 +1236,7 @@ async function syncNow() {
 
       <div class="sidebar-nav">
         <RouterLink to="/dashboard" class="sidebar-items nav-link backend-nav-link" @click="isMenuOpen = false">
-          <span class="nav-label"><i class="nav-icon" v-html="ShellIcons.columns"></i>{{ $t('nav.dashboard') }}</span></RouterLink>
+          <span class="nav-label"><i class="nav-icon" v-html="ShellIcons.home"></i>{{ $t('nav.dashboard') }}</span></RouterLink>
         <RouterLink to="/files" class="sidebar-items nav-link backend-nav-link" @click="isMenuOpen = false">
           <span class="nav-label"><i class="nav-icon" v-html="ShellIcons.folder"></i>{{ $t('nav.files') }}</span></RouterLink>
         <RouterLink to="/manage" class="sidebar-items nav-link backend-nav-link" @click="isMenuOpen = false">
@@ -1239,9 +1282,9 @@ async function syncNow() {
         </button>
         <div class="quick-menu" tabindex="-1" @focusout="onQuickMenuFocusOut">
           <button class="sidebar-footer-item sidebar-footer-link quick-btn"
-            @click="quickOpen = !quickOpen" :title="$t('nav.quickActions')">
+            @click="quickOpen = !quickOpen" :title="$t('nav.shortcuts')">
             <span class="icon-svg footer-icon" v-html="ShellIcons.zap"></span>
-            <span class="footer-label">{{t('nav.quickActions')}}</span>
+            <span class="footer-label">{{t('nav.shortcuts')}}</span>
             <span class="quick-chevron" :class="{ open: quickOpen }" v-html="ShellIcons.chevron" style="transform:rotate(-90deg)"></span>
           </button>
           <div v-if="quickOpen" class="quick-popover">
@@ -1275,13 +1318,15 @@ async function syncNow() {
                 <span class="icon-svg" v-html="ShellIcons.sync"></span>
                 {{ syncing ? (t('nav.syncing') || 'Syncing…') : t('nav.syncNow') }}
               </button>
-              <button @click="quickOpen = false; previewSite()" :disabled="!isAvailable || nc.isBuilding.value"
-                :class="{ inprogress: isRebuilding || nc.isBuilding.value }">
-                <span class="icon-svg" v-html="ShellIcons.link"></span>
-                {{isRebuilding ? t('settings.building') : t('nav.previewSite')}}
+              <button type="button" class="quick-preview-action" @click="previewSite()"
+                :disabled="previewBuildBusy">
+                <span class="icon-svg" v-html="previewPlayIcon"></span>
+                <span class="quick-preview-copy">
+                  <span class="quick-preview-title">{{ previewBuildBusy ? t('dashboard.previewStarting') : previewReady ? t('dashboard.previewOpen') : t('dashboard.previewServer') }}</span>
+                </span>
               </button>
-              <button v-if="previewRunning" @click="quickOpen = false; stopPreview()">
-                <span class="icon-svg" v-html="ShellIcons.cross"></span>
+              <button v-if="previewReady" type="button" class="quick-preview-stop" @click="quickOpen = false; stopPreview()">
+                <span class="icon-svg" v-html="previewStopIcon"></span>
                 {{ t('nav.stopPreview') || 'Stop Preview' }}
               </button>
             </div>
@@ -1723,6 +1768,9 @@ body.is-electron .main-content.print-preview {
 .quick-popover button:hover { background: var(--hover); }
 .quick-popover button:disabled { opacity: .4; cursor: not-allowed; }
 .quick-popover .icon-svg { width: .95rem; height: .95rem; display: flex; align-items: center; }
+.quick-popover .quick-preview-action { align-items: center; }
+.quick-preview-copy { display: grid; gap: 1px; min-width: 0; }
+.quick-preview-title { line-height: 1.25; }
 .quick-sep { height: 1px; background: var(--border-color); margin: 3px 0; }
 .quick-logout { color: var(--status-error) !important; }
 .quick-logout:hover { background: color-mix(in srgb, var(--status-error) 15%, transparent) !important; }

@@ -46,10 +46,13 @@ contextBridge.exposeInMainWorld('chronicleElectron', {
     }
   },
   on(channel, callback) {
-    const allowed = ['file-opened', 'file-saved'];
+    const allowed = ['file-opened', 'file-saved', 'build:progress'];
     if (allowed.includes(channel)) {
-      ipcRenderer.on(channel, (_event, ...args) => callback(...args));
+      const listener = (_event, ...args) => callback(...args);
+      ipcRenderer.on(channel, listener);
+      return () => ipcRenderer.removeListener(channel, listener);
     }
+    return () => {};
   },
 
   // Browser login for Passkey 2FA (WebAuthn not available in Electron)

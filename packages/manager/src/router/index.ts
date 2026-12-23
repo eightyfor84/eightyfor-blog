@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router
 // Import locale messages so we can translate route meta titles without
 // depending on the app instance. We pick locale from localStorage or navigator.
 import { TEMPLATE_MANIFEST } from '../data/schemaRegistry'
+import { rememberRecentSetting } from '../utils/recentSettings'
 import en from '../locales/en.json'
 import zh from '../locales/zh-CN.json'
 
@@ -65,6 +66,7 @@ const routes = [
   { path: '/', name: 'Welcome', component: Welcome, meta: { layout: 'blank', title: 'welcome.title' } },
   {
     path: '/dashboard',
+    alias: '/home',
     name: 'Dashboard',
     component: Dashboard,
     meta: { layout: 'manager', title: 'nav.dashboard' }
@@ -201,6 +203,16 @@ router.afterEach((to) => {
     document.title = `${titleText} - ${appName}`
   } else {
     document.title = appName
+  }
+
+  if (to.path.startsWith('/settings/')) {
+    const titleKey = typeof to.meta?.title === 'string' ? to.meta.title : undefined
+    rememberRecentSetting({
+      path: to.path,
+      titleKey,
+      title: titleKey ? resolveMessage(titleKey) : undefined,
+      visitedAt: Date.now(),
+    })
   }
 })
 

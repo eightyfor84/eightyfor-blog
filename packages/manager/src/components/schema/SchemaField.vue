@@ -48,7 +48,9 @@ import LinkListField from './fields/LinkListField.vue'
 import BackgroundStudioField from './fields/BackgroundStudioField.vue'
 import BrandingEditorField from './fields/BrandingEditorField.vue'
 import FontSourcesField from './fields/FontSourcesField.vue'
+import LanguageManagerField from './fields/LanguageManagerField.vue'
 import CardListField from './fields/CardListField.vue'
+import CoverDeckField from './fields/CoverDeckField.vue'
 import { getSchemaField } from '../../data/schemaFields'
 import FooterSettings from '../../pages/FooterSettings.vue'
 import WalineAdminLink from './fields/WalineAdminLink.vue'
@@ -71,7 +73,9 @@ const COMPONENT_MAP: Record<string, any> = {
   'background-editor':   BackgroundStudioField,
   'branding-editor':     BrandingEditorField,
   'font-sources':        FontSourcesField,
+  'language-manager':    LanguageManagerField,
   'card-list':           CardListField,
+  'cover-deck':          CoverDeckField,
   'footer-links':        FooterSettings,
   'waline-admin-link':   WalineAdminLink,
 }
@@ -132,7 +136,9 @@ const resolvedComponent = computed(() => {
     'background-editor':BackgroundStudioField,
     'branding-editor':  BrandingEditorField,
     'font-sources':     FontSourcesField,
+    'language-manager': LanguageManagerField,
     'card-list':        CardListField,
+    'cover-deck':       CoverDeckField,
   }
   return fallbackMap[widget] || NativeInput
 })

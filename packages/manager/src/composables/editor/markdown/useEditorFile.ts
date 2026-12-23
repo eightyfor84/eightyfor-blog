@@ -58,6 +58,7 @@ export interface EditorFileOptions {
   postFont: Ref<string>
   postLang?: Ref<string>
   postAuthor: Ref<string>
+  postCover: Ref<string>
   postAIGenerated: Ref<boolean>
   slideshowConfig: Ref<Record<string, any>>
   // ── 编辑模式 ──
@@ -100,7 +101,7 @@ export interface EditorFileOptions {
 export function useEditorFile(options: EditorFileOptions) {
   const {
     editorType, editorBasePath, localValue, postTitle, isDefaultTitle, postId, postStatus,
-    postDate, postUpdated, postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated,
+    postDate, postUpdated, postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postCover, postAIGenerated,
     slideshowConfig, isCloudEditing, isAboutMode, isPageMode,
     buildSavedFm, normalizeBody, activeModal, showToast, t, currentFileHandle, currentFilePath, savedContent, savedFm,
     route, router, locale, assetMap,
@@ -146,6 +147,7 @@ export function useEditorFile(options: EditorFileOptions) {
       aiGenerated: postAIGenerated.value || false,
       status: postStatus.value === 'local' ? 'draft' : postStatus.value,
       ...(postFeatured.value ? { featured: true } : {}),
+      ...(postCover.value.trim() ? { cover: postCover.value.trim() } : {}),
     }
     if (editorType.value !== 'slides') {
       fm.font = postFont.value || 'sans'
@@ -537,6 +539,7 @@ export function useEditorFile(options: EditorFileOptions) {
           draftMeta: {
             title: postTitle.value, tags: postTags.value, author: postAuthor.value,
             aiGenerated: postAIGenerated.value,
+            cover: postCover.value,
             date: postDate.value || undefined,
             font: postFont.value,
             slideshow: slideshowConfig.value,
@@ -613,7 +616,7 @@ export function useEditorFile(options: EditorFileOptions) {
       title: postTitle.value, content: localValue.value, font: postFont.value,
       assetMap: assetMap.value, postId: postId.value, postStatus: postStatus.value,
       postDate: postDate.value, postUpdated: postUpdated.value,
-      tags: postTags.value, author: postAuthor.value, aiGenerated: postAIGenerated.value,
+      tags: postTags.value, author: postAuthor.value, cover: postCover.value, aiGenerated: postAIGenerated.value,
       locale: locale.value, createdAt: Date.now(),
       editorType: editorType.value,
     }

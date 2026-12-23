@@ -15,6 +15,7 @@ import { slidesMeta } from '../../../template-astro/src/plugins/slides/meta'
 import { searchMeta } from '../../../template-astro/src/plugins/search/meta'
 import { readingExperienceMeta } from '../../../template-astro/src/plugins/reading-experience/meta'
 import { aiEnhanceMeta } from '../../../template-astro/src/plugins/ai-enhance/meta'
+import { carouselMeta } from '../../../template-astro/src/plugins/carousel/meta'
 import '../plugins/collections'
 import '../plugins/cardFlow'
 
@@ -71,6 +72,10 @@ export interface PluginMapping {
   featureFlag?: string
   /** 内容编辑类插件（合集树/友链卡片等重 UI）——总览页标注，编辑在详情页 */
   contentEditor?: boolean
+  /** Whether this plugin can be selected as a homepage cover deck source. */
+  coverDeck?: boolean
+  /** Plugin-provided homepage card-flow types; only offered while the plugin is enabled. */
+  homeCardTypes?: Array<{ id: string; label?: unknown; icon?: string; tone?: string }>
   /** 跳转入口：在 target schema 的设置页顶部注入「相关插件」链接（→ plugins/<key> 详情） */
   entries?: { target: string; label?: string }[]
   /** Plugin-owned content file (friends/collections), separate from config. */
@@ -264,6 +269,22 @@ const plugins: Record<string, PluginMapping> = {
     builtin: aiEnhanceMeta.builtin,
     storage: aiEnhanceMeta.storage,
     entries: aiEnhanceMeta.entries,
+  },
+  carousel: {
+    key: carouselMeta.key,
+    schemaId: carouselMeta.schemaId,
+    filePath: carouselMeta.filePath,
+    format: carouselMeta.format,
+    name: carouselMeta.name,
+    description: carouselMeta.description,
+    featureFlag: carouselMeta.featureFlag,
+    builtin: carouselMeta.builtin,
+    coverDeck: carouselMeta.coverDeck,
+    homeCardTypes: carouselMeta.homeCardTypes,
+    storage: carouselMeta.storage,
+    contentEditor: carouselMeta.contentEditor,
+    contentFile: carouselMeta.contentFile,
+    contentKeys: carouselMeta.contentKeys,
   },
 }
 

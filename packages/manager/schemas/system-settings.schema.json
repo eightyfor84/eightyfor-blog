@@ -175,8 +175,8 @@
       "x-group": "background",
       "x-order": 1,
       "title": {
-        "en": "Background",
-        "zh": "背景"
+        "en": "Background Layers",
+        "zh": "背景层"
       },
       "x-meta": true
     },

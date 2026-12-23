@@ -46,6 +46,7 @@ export interface FileMenuOptions {
   postSlug: Ref<string>
   postFont: Ref<string>
   postAuthor: Ref<string>
+  postCover: Ref<string>
   postAIGenerated: Ref<boolean>
   localValue: Ref<string>
   savedContent: Ref<string>
@@ -73,7 +74,7 @@ export function useFileMenu(options: FileMenuOptions) {
     isDirty, t,
     router, route,
     postId, postTitle, isDefaultTitle, postStatus, postDate, postUpdated,
-    postTags, postSlug, postFont, postAuthor, postAIGenerated,
+    postTags, postSlug, postFont, postAuthor, postCover, postAIGenerated,
     localValue, savedContent, savedFm, buildSavedFm,
     currentFileHandle, currentFilePath,
     createPost, openPost, resetEditor,
@@ -212,7 +213,7 @@ export function useFileMenu(options: FileMenuOptions) {
     postStatus.value = 'local'
     postDate.value = ''; postUpdated.value = ''
     postTags.value = []; postFont.value = 'sans'
-    postAuthor.value = ''; postAIGenerated.value = false; postSlug.value = ''
+    postAuthor.value = ''; postCover.value = ''; postAIGenerated.value = false; postSlug.value = ''
     localValue.value = ''; savedContent.value = ''
     savedFm.value = buildSavedFm()
   }

@@ -391,6 +391,12 @@
                     <label>{{ t('editor.postTitle') }}</label>
                     <input v-model="postTitle" class="modal-input" :placeholder="t('editor.titlePlaceholder')" />
                 </div>
+                <ImagePickerField
+                    v-model="postCover"
+                    :schema="{}"
+                    :label="t('editor.coverLabel')"
+                    :placeholder="t('editor.coverPlaceholder')"
+                />
                 <div class="form-group">
                     <label>{{ t('editor.languageLabel') }}</label>
                     <LanguageSelect v-model="postLang" :placeholder="t('editor.languagePlaceholder')" />
@@ -513,6 +519,12 @@
                     <input v-model="tempTitle" class="modal-input" :placeholder="t('editor.titlePlaceholder')"
                         @keyup.enter="doImport()" autofocus />
                 </div>
+                <ImagePickerField
+                    v-model="postCover"
+                    :schema="{}"
+                    :label="t('editor.coverLabel')"
+                    :placeholder="t('editor.coverPlaceholder')"
+                />
                 <div class="form-group">
                     <label>{{ t('editor.languageLabel') }}</label>
                     <LanguageSelect v-model="postLang" :placeholder="t('editor.languagePlaceholder')" />
@@ -757,6 +769,7 @@ import { triggerBuild } from '../composables/useAstroBuild.ts'
 
 import CheckRow from './ui/CheckRow.vue'
 import LanguageSelect from './ui/LanguageSelect.vue'
+import ImagePickerField from './schema/fields/ImagePickerField.vue'
 import FilePicker from './FilePicker.vue'
 import FilePreviewModal from './FilePreviewModal.vue'
 import EditorDocumentWorkspace from './editor/EditorDocumentWorkspace.vue'
@@ -842,6 +855,7 @@ async function revertSourceFromDisk() {
   postFont.value = String(parsed.meta.font || 'sans')
   postLang.value = String(parsed.meta.lang || '')
   postAuthor.value = String(parsed.meta.author || '')
+  postCover.value = String(parsed.meta.cover || '')
   savedContent.value = normalizeBody(parsed.content)
   savedFm.value = buildSavedFm()
 }
@@ -900,7 +914,7 @@ provide('skeletonShowDirectEntry', skeletonShowDirectEntry)
 // ══════════════════════════════════════════════════════
 const {
   postTitle, isDefaultTitle, postDate, postUpdated,
-  postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated, slideshowConfig,
+  postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postCover, postAIGenerated, slideshowConfig,
   tagInput, postId, postStatus,
   savedContent, savedFm, fmChanged,
   buildSavedFm, addTag, removeTag, toggleFeatured,
@@ -1136,7 +1150,7 @@ const {
 } = useEditorFile({
   editorType, editorBasePath, localValue,
   postTitle, isDefaultTitle, postId, postStatus: postStatus as any,
-  postDate, postUpdated, postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated,
+  postDate, postUpdated, postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postCover, postAIGenerated,
   slideshowConfig,
   isCloudEditing, isAboutMode,
   isPageMode,
@@ -1173,7 +1187,7 @@ const {
   editorType, editorQueryId, editorBasePath, route, router, t, showToast,
   postId, postTitle, isDefaultTitle,
   postStatus: postStatus as any, postDate, postUpdated,
-  postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postAIGenerated, slideshowConfig,
+  postTags, postFeatured, postSlug, postFont, postLang, postAuthor, postCover, postAIGenerated, slideshowConfig,
   localValue, savedContent, savedFm,
   buildSavedFm, readAuthorFromDetail, readAiGeneratedFromDetail,
   currentFileHandle, currentFilePath,
@@ -1222,7 +1236,7 @@ const {
   router, route,
   postId, postTitle, isDefaultTitle,
   postStatus, postDate, postUpdated,
-  postTags, postSlug, postFont, postAuthor, postAIGenerated,
+  postTags, postSlug, postFont, postAuthor, postCover, postAIGenerated,
   localValue, savedContent, savedFm, buildSavedFm,
   currentFileHandle, currentFilePath,
   createPost, openPost, resetEditor,

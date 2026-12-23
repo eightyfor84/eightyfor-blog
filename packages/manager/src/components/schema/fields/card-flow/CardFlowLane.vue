@@ -1,14 +1,15 @@
 <template>
   <section
     class="hp-lane"
-    :class="{ 'is-drop-target': dropHint?.column === columnIndex }"
+    :class="{ 'is-drop-target': dropHint?.column === columnIndex, 'hp-lane--leading': flow.isLeading(columnIndex) }"
     @dragover.prevent="flow.onDragOver(columnIndex)"
     @dragleave="flow.onDragLeave(columnIndex, $event)"
     @drop.prevent="flow.onDrop(columnIndex, column.cards.length)"
   >
     <header class="hp-lane-head">
-      <span class="hp-lane-name font-semibold">{{ t('cardFlow.column', { n: columnIndex + 1 }) }}</span>
+      <span class="hp-lane-name font-semibold">{{ flow.isLeading(columnIndex) ? t('cardFlow.leadingColumn') : t('cardFlow.column', { n: flow.leadingLane ? columnIndex : columnIndex + 1 }) }}</span>
       <button
+        v-if="!flow.isLeading(columnIndex)"
         type="button"
         class="hp-icon-btn"
         :disabled="disabled"
@@ -18,7 +19,7 @@
       ></button>
     </header>
 
-    <div class="hp-lane-metrics">
+    <div v-if="!flow.isLeading(columnIndex)" class="hp-lane-metrics">
       <label class="hp-metric" :title="t('cardFlow.widthHint')">
         <span>W</span>
         <input

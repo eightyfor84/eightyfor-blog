@@ -39,6 +39,8 @@ export interface ApiPost {
   author: string
   aiGenerated: boolean
   status: 'local' | 'draft' | 'published'
+  /** Editorial cover image (frontmatter `cover`). */
+  cover?: string
   type?: string
   slideshow?: Record<string, any>
   /** Marp 透传键（theme, size, paginate 等），不含 marp:true（Chronicle 层管） */
@@ -95,6 +97,7 @@ export function localFileToApiFormat(
     author: meta.author || '',
     aiGenerated: meta.aiGenerated === true,
     status: 'local',
+    cover: meta.cover ? String(meta.cover) : '',
     type,
     slideshow: meta.slideshow || {},
     marp,
@@ -166,6 +169,7 @@ export function cloudDetailToApiPost(detail: Record<string, any>): ApiPost {
     aiGenerated: fmParsed.aiGenerated === true ||
       detail.aiGenerated === true || detail.aiGenerated === 'true' || detail.aiGenerated === '1',
     status: fmParsed.status || detail.status || 'draft',
+    cover: fmParsed.cover || detail.cover || detail.meta?.cover || '',
     type,
     slideshow: detail.slideshow || {},
     marp,
@@ -197,6 +201,7 @@ export function aboutToApiPost(data: { content?: string; lastModified?: string }
     author: meta.author || '',
     aiGenerated: meta.aiGenerated === true,
     status: meta.status || 'published',
+    cover: meta.cover ? String(meta.cover) : '',
     // Pages carry their source language in frontmatter. Without it here the
     // editor baselines `lang` as empty, then the postId watcher fills it in —
     // which flips fmChanged on and keeps the page "dirty" forever.
@@ -223,6 +228,7 @@ export function resolveEditorPayload(apiPost: ApiPost): {
   metadata: {
     title: string; date: string; tags: string[]; author: string
     aiGenerated: boolean; font: string; type: 'article' | 'slides'
+    cover?: string
     lang?: string
     slideshow: Record<string, any>
     postId: string | null; postStatus: ApiPost['status']
@@ -246,6 +252,7 @@ export function resolveEditorPayload(apiPost: ApiPost): {
       tags: apiPost.tags,
       author: apiPost.author,
       aiGenerated: apiPost.aiGenerated,
+      cover: apiPost.cover || '',
       font: apiPost.font,
       lang: apiPost.lang || '',
       type: apiPost.type as 'article' | 'slides',
@@ -274,6 +281,7 @@ export interface EditorFm {
   tags: string[]
   author: string
   aiGenerated: boolean
+  cover?: string
   font: string
   slideshow: Record<string, any>
   /** Marp 专属配置（theme, size, paginate 等），仅 slides 类型有值 */
@@ -286,6 +294,7 @@ export interface SavedFm {
   tags: string[]
   author: string
   aiGenerated: boolean
+  cover?: string
   featured?: boolean
   font?: string
   lang?: string
@@ -301,7 +310,7 @@ export interface SavedFm {
 export const CHRONICLE_FM_KEYS = new Set([
   'title', 'date', 'updatedAt', 'tags', 'font', 'author',
   'aiGenerated', 'featured', 'type', 'slideshow',
-  'summary', 'status',
+  'summary', 'status', 'cover',
 ])
 
 /** 既非 Chronicle FM 也非 Marp FM 的元数据键——解析时直接丢弃，不进入 marp 记录 */
@@ -370,6 +379,7 @@ export function extractEditorFm(api: ApiPost): EditorFm {
     tags: api.tags || [],
     author: api.author || '',
     aiGenerated: api.aiGenerated || false,
+    cover: api.cover || '',
     font: type === 'slides' ? 'sans' : (api.font || 'sans'),
     slideshow: api.slideshow || {},
     marp,
@@ -494,6 +504,7 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
   const postFont = ref<string>('sans')
   const postLang = ref<string>('')
   const postAuthor = ref<string>('')
+  const postCover = ref<string>('')
   const slideshowConfig = ref<Record<string, any>>({})
   const postAIGenerated = ref<boolean>(false)
   const postFeatured = ref<boolean>(false)
@@ -536,6 +547,7 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
       tags: [...postTags.value],
       author: postAuthor.value,
       aiGenerated: postAIGenerated.value,
+      cover: postCover.value,
       featured: postFeatured.value,
       font: editorType.value === 'slides' ? undefined : postFont.value,
       lang: editorType.value === 'slides' ? undefined : postLang.value,
@@ -555,6 +567,7 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
       JSON.stringify(postTags.value.slice().sort()) !== JSON.stringify((s.tags || []).slice().sort()) ||
       postAuthor.value !== s.author ||
       postAIGenerated.value !== s.aiGenerated ||
+      postCover.value !== (s.cover || '') ||
       postFeatured.value !== (s.featured === true) ||
       (!isSlides && postFont.value !== (s.font || 'sans')) ||
       (!isSlides && postLang.value !== (s.lang || '')) ||
@@ -565,7 +578,7 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
 
   return {
     postTitle, isDefaultTitle, postDate, postUpdated,
-    postTags, postSlug, postFont, postLang, postAuthor, postAIGenerated, postFeatured,
+    postTags, postSlug, postFont, postLang, postAuthor, postCover, postAIGenerated, postFeatured,
     slideshowConfig, tagInput,
     postId, postStatus,
     savedContent, savedFm,
@@ -580,4 +593,3 @@ export function useEditorFrontmatter(options: EditorFrontmatterOptions) {
     CHRONICLE_FM_KEYS,
   }
 }
-

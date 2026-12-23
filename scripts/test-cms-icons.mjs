@@ -91,8 +91,20 @@ function build() {
   assert(res.status === 0, `build succeeded (exit ${res.status})`)
 }
 
+function builtLocaleDir() {
+  if (fs.existsSync(path.join(DIST, 'index.html'))) return { dir: DIST, prefix: '' }
+  const dirs = fs.existsSync(DIST)
+    ? fs.readdirSync(DIST, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+    : []
+  const locale = dirs.find((entry) => entry.name === 'en')
+    || dirs.find((entry) => fs.existsSync(path.join(DIST, entry.name, 'index.html')))
+  return locale
+    ? { dir: path.join(DIST, locale.name), prefix: `/${locale.name}` }
+    : { dir: DIST, prefix: '' }
+}
+
 function headIcon() {
-  const file = path.join(DIST, 'en/index.html')
+  const file = path.join(builtLocaleDir().dir, 'index.html')
   if (!fs.existsSync(file)) return ''
   const match = fs.readFileSync(file, 'utf-8').match(/<link rel="icon" href="([^"]+)"/)
   return match ? match[1] : ''
@@ -192,6 +204,21 @@ async function main() {
     await cdp.send('Page.navigate', { url: `http://localhost:${PORT}/settings/appearance` })
     await sleep(3000)
 
+    console.log('\n0) check the 4.1.0 appearance schema in the browser')
+    const schemaState = await cdp.evaluate(`JSON.stringify({
+      selects: [...document.querySelectorAll('.schema-settings-page select')].map((el) => [...el.options].map((option) => option.value)),
+      bodyText: document.body.innerText,
+    })`)
+    const appearance = JSON.parse(schemaState)
+    assert(
+      appearance.selects.some((options) => ['light', 'dark', 'follow'].every((value) => options.includes(value))),
+      'appearance colorScheme select (light/dark/follow) is present',
+    )
+    assert(
+      !/Default Language|默认语言|默认語言/.test(appearance.bodyText),
+      'removed appearance.locale field is not rendered',
+    )
+
     console.log('\n1) upload an avatar through the CMS API')
     const upload = await cdp.evaluate(`(async () => {
       const bytes = Uint8Array.from(atob('${png}'), (c) => c.charCodeAt(0));
@@ -207,10 +234,12 @@ async function main() {
 
     console.log('\n2) toggle "Use Avatar as Icon" and save')
     const on = await cdp.evaluate(`(async () => {
-      const cb = document.querySelector('input[type=checkbox]');
+      const cb = [...document.querySelectorAll('.schema-settings-page label')]
+        .find((el) => /Use Avatar as Icon|用头像作为站点图标/.test(el.textContent || ''))
+        ?.querySelector('input[type=checkbox]');
       cb.click();
       await new Promise((r) => setTimeout(r, 200));
-      [...document.querySelectorAll('button')].find((b) => (b.innerText || '').trim() === 'Save').click();
+      document.querySelector('.schema-settings-page .actions button.primary').click();
       await new Promise((r) => setTimeout(r, 1500));
       return JSON.stringify({ checked: cb.checked });
     })()`)
@@ -219,17 +248,20 @@ async function main() {
 
     console.log('\n3) build and check what lands in dist')
     build()
-    const avatarDist = fs.existsSync(path.join(DIST, 'data/avatar')) ? fs.readdirSync(path.join(DIST, 'data/avatar')) : []
+    const builtLocale = builtLocaleDir()
+    const avatarDist = fs.existsSync(path.join(builtLocale.dir, 'data/avatar')) ? fs.readdirSync(path.join(builtLocale.dir, 'data/avatar')) : []
     assert(avatarDist.some((file) => file.startsWith('site')), `avatar copied to dist (${avatarDist.join(', ')})`)
-    assert(headIcon() === `/data/avatar/${AVATAR_NAME}`, `<head> icon points at the avatar (${headIcon()})`)
+    assert(headIcon() === `${builtLocale.prefix}/data/avatar/${AVATAR_NAME}`, `<head> icon points at the avatar (${headIcon()})`)
     assert(manifestIcons().includes(`data/avatar/${AVATAR_NAME}`), `manifest points at the avatar (${manifestIcons().join(', ')})`)
 
     console.log('\n4) toggle back off and save')
     const off = await cdp.evaluate(`(async () => {
-      const cb = document.querySelector('input[type=checkbox]');
+      const cb = [...document.querySelectorAll('.schema-settings-page label')]
+        .find((el) => /Use Avatar as Icon|用头像作为站点图标/.test(el.textContent || ''))
+        ?.querySelector('input[type=checkbox]');
       cb.click();
       await new Promise((r) => setTimeout(r, 200));
-      [...document.querySelectorAll('button')].find((b) => (b.innerText || '').trim() === 'Save').click();
+      document.querySelector('.schema-settings-page .actions button.primary').click();
       await new Promise((r) => setTimeout(r, 1500));
       return JSON.stringify({ checked: cb.checked });
     })()`)
@@ -238,7 +270,8 @@ async function main() {
 
     console.log('\n5) rebuild and confirm the default icons are back')
     build()
-    assert(headIcon() === '/favicon.svg', `<head> icon is the default (${headIcon()})`)
+    const defaultLocale = builtLocaleDir()
+    assert(headIcon() === `${defaultLocale.prefix}/favicon.svg`, `<head> icon is the default (${headIcon()})`)
     assert(manifestIcons().join(',') === 'favicon-192.png,favicon-512.png', `manifest is the default (${manifestIcons().join(', ')})`)
 
     console.log('\nPASS — CMS browser mode writes the icon setting and the avatar file, and the build follows it.')
