@@ -8,6 +8,11 @@
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
 }
 
+.post-rail--left[data-state="pinned"] .cn-panel,
+.post-rail--left[data-state="pinned"] .cn-panel[data-cn-variant="sidebar"] {
+  background: transparent; border: 0; box-shadow: none; backdrop-filter: none;
+}
+
 /* header/正文/树图标布局（与全量同值——首帧锁定，防异步 CSS 到达时跳变） */
 .cn-header { display:flex; align-items:center; justify-content:space-between; min-height:32px; border-bottom:1px solid var(--border-color-blur); }
 .cn-header-title { display:inline-flex; align-items:center; gap:8px; }

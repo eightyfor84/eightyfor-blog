@@ -605,7 +605,7 @@
     "coverDeckUnavailable": "unavailable",
     "coverDeckUnavailableHint": "The selected cover plugin is disabled or not installed; the auto fallback is used.",
     "coverDeckDisabledHint": "This plugin is disabled. Choose another source or enable it in Plugins.",
-    "coverDeckNoSlidesHint": "This plugin is enabled but has no slides yet. Add slides in Plugins → Carousel.",
+    "coverDeckNoSlidesHint": "This plugin is enabled but has no manual slides yet. Use Configure carousel below to set up the cover instance.",
     "coverDeckCustomMissingHint": "data/homepage-cover.html does not exist yet. Saving the editor below creates it; otherwise the theme default is used.",
     "coverDeckHtmlTitle": "Custom cover HTML",
     "coverDeckHtmlPresent": "File present",
@@ -630,7 +630,12 @@
     "slideChooseLanguage": "Choose a language",
     "slideAddTranslation": "Add translation",
     "slideRemoveTranslation": "Remove translation",
-    "slideNoTranslations": "No translations yet."
+    "slideNoTranslations": "No translations yet.",
+    "coverCarouselTitle": "Cover carousel",
+    "coverCarouselEntryHint": "Slides, source, playback and layout are stored only for the cover deck.",
+    "coverCarouselStaged": "Carousel settings staged in this form. Click Save to write them to site.yml.",
+    "instanceConfigure": "Configure",
+    "instanceConfirm": "Confirm"
   },
   "postPicker": {
     "inputPlaceholder": "Search and select a published post",
@@ -1136,6 +1141,7 @@
     "color": "Color 1",
     "color2": "Color 2",
     "transparent": "Transparent",
+    "randomTimeSeed": "Random (time seed)",
     "clearColor": "Clear color",
     "overlay": "Overlay",
     "effects": "Effects",

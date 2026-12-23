@@ -42,9 +42,11 @@ export interface BackgroundLayer {
 
 export interface BackgroundPresetParam {
   key: string
-  type: 'color' | 'range' | 'toggle'
+  type: 'color' | 'range' | 'toggle' | 'number'
   label: { en: string; 'zh-CN': string }
   default: string | number | boolean
+  /** A numeric value that can also be set to the `time` sentinel. */
+  randomizable?: boolean
   min?: number
   max?: number
   step?: number
@@ -75,6 +77,18 @@ export const HTML_PRESETS: BackgroundPreset[] = [
       { key: 'color1', type: 'color', label: { en: 'Main glow', 'zh-CN': '主光晕' }, default: '#ff9664' },
       { key: 'color2', type: 'color', label: { en: 'Secondary glow', 'zh-CN': '次光晕' }, default: '#dd406e' },
       { key: 'color3', type: 'color', label: { en: 'Accent glow', 'zh-CN': '点缀光' }, default: '#ffc56e' },
+    ],
+  },
+  {
+    id: 'starfield',
+    label: { en: 'Starfield', 'zh-CN': '星点' },
+    params: [
+      { key: 'color', type: 'color', label: { en: 'Star color', 'zh-CN': '星点颜色' }, default: '#ffffff' },
+      { key: 'density', type: 'range', label: { en: 'Density', 'zh-CN': '密度' }, default: 140, min: 20, max: 360, step: 10 },
+      { key: 'size', type: 'range', label: { en: 'Star size', 'zh-CN': '星点大小' }, default: 1.6, min: 0.5, max: 6, step: 0.1, unit: 'px' },
+      { key: 'twinkleSpeed', type: 'range', label: { en: 'Twinkle speed', 'zh-CN': '闪烁速度' }, default: 1, min: 0.25, max: 4, step: 0.25, unit: '×' },
+      { key: 'twinkleDensity', type: 'range', label: { en: 'Twinkle density', 'zh-CN': '闪烁密度' }, default: 60, min: 0, max: 100, step: 5, unit: '%' },
+      { key: 'seed', type: 'number', label: { en: 'Twinkle seed', 'zh-CN': '闪烁种子' }, default: 2026, min: 1, max: 999999, step: 1, randomizable: true },
     ],
   },
   {
@@ -151,6 +165,77 @@ export const HTML_TYPES: { id: BackgroundHtmlType; label: { en: string; 'zh-CN':
 export function resolvePresetParams(presetId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number | boolean> {
   const preset = HTML_PRESETS.find(item => item.id === (presetId || 'none'))
   return resolveParams(preset?.params || [], params)
+}
+
+export interface StarfieldStar {
+  x: number
+  y: number
+  size: number
+  opacity: number
+  twinkle: boolean
+  duration: number
+  delay: number
+}
+
+/**
+ * Deterministic star positions and twinkle phases for the Starfield FX. The
+ * same seed always paints the same sky; changing density reveals more stars
+ * without reshuffling the existing ones (the PRNG stream is sequential).
+ */
+export function starfieldStars(params: Record<string, unknown> = {}, options: { now?: number } = {}): StarfieldStar[] {
+  const resolved = resolvePresetParams('starfield', params)
+  const number = (key: string, fallback: number, min: number, max: number) => {
+    const value = Number(resolved[key])
+    return Math.min(max, Math.max(min, Number.isFinite(value) ? value : fallback))
+  }
+  const count = Math.round(number('density', 140, 20, 360))
+  const baseSize = number('size', 1.6, 0.5, 6)
+  const speed = number('twinkleSpeed', 1, 0.25, 4)
+  const twinklePercent = number('twinkleDensity', 60, 0, 100)
+  const timeSeed = resolved.seed === 'time' || resolved.seed === 'random'
+  const rawSeed = timeSeed ? options.now ?? Date.now() : number('seed', 2026, 1, 999999)
+  let state = ((Math.floor(Number.isFinite(Number(rawSeed)) ? Number(rawSeed) : Date.now()) >>> 0) ^ 0x9e3779b9) >>> 0
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let value = state
+    value = Math.imul(value ^ (value >>> 15), value | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+  }
+  const round = (value: number, places: number) => Number(value.toFixed(places))
+  return Array.from({ length: count }, () => {
+    const x = round(random() * 100, 3)
+    const y = round(random() * 100, 3)
+    const size = round(Math.max(0.5, baseSize * (0.42 + random() ** 2 * 1.28)), 2)
+    const opacity = round(0.28 + random() * 0.68, 2)
+    const twinkle = random() * 100 < twinklePercent
+    const duration = round((1.8 + random() * 3.2) / speed, 2)
+    const delay = round(-random() * duration, 2)
+    return { x, y, size, opacity, twinkle, duration, delay }
+  })
+}
+
+/**
+ * Derived Ribbon Drift paint tokens. Every value is anchored to the three
+ * editable colors and becomes transparent when those colors are cleared, so
+ * the original layered artwork never leaves an immutable base tint behind.
+ */
+export function resolveRibbonDriftTokens(colors: { color1?: unknown; color2?: unknown; color3?: unknown }): Record<string, string> {
+  const color = (value: unknown) => {
+    const text = typeof value === 'string' ? value.trim() : ''
+    return text && text.toLowerCase() !== 'transparent' ? text : ''
+  }
+  const c1 = color(colors.color1)
+  const c2 = color(colors.color2) || c1
+  const c3 = color(colors.color3) || c2
+  const dark = c2 || c3
+  return {
+    '--bg-ribbon-base1': c1 ? `color-mix(in srgb, ${c1} 22%, #140a17)` : 'transparent',
+    '--bg-ribbon-base2': dark ? `color-mix(in srgb, ${dark} 28%, #2b1520)` : 'transparent',
+    '--bg-ribbon-haze': c3 || 'transparent',
+    '--bg-ribbon-light1': c1 ? `color-mix(in srgb, ${c1} 86%, #fff4ea)` : 'transparent',
+    '--bg-ribbon-light2': c2 ? `color-mix(in srgb, ${c2} 84%, #fff1f4)` : 'transparent',
+  }
 }
 
 export function resolveTextureParams(textureId: string | undefined, params: Record<string, unknown> = {}): Record<string, string | number | boolean> {

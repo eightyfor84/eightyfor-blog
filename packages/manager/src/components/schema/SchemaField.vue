@@ -19,6 +19,7 @@
     :allow-video="fieldSchema['x-allow-video'] === true"
     @update:model-value="(v: any) => emit('update:modelValue', v)"
     @update:meta="(v: any) => emit('update:meta', v)"
+    @update:data="(v: any) => emit('update:data', v)"
   >
     <template v-for="(_, name) in $slots" :key="name" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps || {}" />
@@ -101,6 +102,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: any]
   'update:meta': [value: any]
+  /** Fields that own a nested config (cover deck modal) can replace the form data. */
+  'update:data': [value: Record<string, any>]
 }>()
 
 // ── Resolve which component to render ──

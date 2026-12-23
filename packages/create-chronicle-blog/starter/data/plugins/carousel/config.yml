@@ -1,4 +1,5 @@
-# Built-in carousel plugin. The cover source is selected in Site → Home → Cover deck.
+# Built-in carousel plugin-wide defaults. Slides belong to each homepage
+# instance (coverCarousel or a carousel card), not to this plugin.
 enabled: true
 source: slides
 autoplay: true

@@ -22,13 +22,23 @@ export async function loadEnabledPluginCardTypes(): Promise<CardFlowType[]> {
   const types: CardFlowType[] = []
   for (const plugin of rows) {
     let enabled = true
+    let pluginConfig: Record<string, any> = {}
     try {
-      const config = (await readYaml<Record<string, any>>(plugin.filePath)) || {}
-      enabled = !plugin.featureFlag || config[plugin.featureFlag] !== false
+      pluginConfig = (await readYaml<Record<string, any>>(plugin.filePath)) || {}
+      enabled = !plugin.featureFlag || pluginConfig[plugin.featureFlag] !== false
     } catch { /* default to enabled when config cannot be read */ }
     if (!enabled) continue
     for (const type of plugin.homeCardTypes ?? []) {
-      if (type && typeof type.id === 'string' && type.id) types.push(type as CardFlowType)
+      if (type && typeof type.id === 'string' && type.id) {
+        const defaults = Array.isArray(type.defaultsKeys)
+          ? Object.fromEntries(
+              type.defaultsKeys
+                .filter((key: unknown) => typeof key === 'string' && pluginConfig[key] !== undefined)
+                .map((key: string) => [key, pluginConfig[key]]),
+            )
+          : undefined
+        types.push({ ...type, ...(defaults && Object.keys(defaults).length ? { instanceDefaults: defaults } : {}) } as CardFlowType)
+      }
     }
   }
   return types

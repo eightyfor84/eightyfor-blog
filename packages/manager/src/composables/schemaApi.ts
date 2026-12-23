@@ -26,6 +26,7 @@ import readingExperience from '../../../template-astro/src/plugins/reading-exper
 import ai from '../../../template-astro/src/plugins/ai-enhance/schema.json'
 import magazine from '../../../template-astro/src/plugins/magazine/schema.json'
 import carousel from '../../../template-astro/src/plugins/carousel/schema.json'
+import carouselInstance from '../../../template-astro/src/plugins/carousel/instance.schema.json'
 
 // Reactive schema store — populated with bundled schemas on first access
 export const schemaStore = reactive<Record<string, any>>({
@@ -44,6 +45,7 @@ export const schemaStore = reactive<Record<string, any>>({
   'chronicle:ai-enhance': ai,
   'chronicle:magazine': magazine,
   'chronicle:carousel': carousel,
+  'chronicle:carousel-instance': carouselInstance,
 })
 
 /**

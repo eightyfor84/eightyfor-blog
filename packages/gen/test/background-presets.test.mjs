@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { HTML_PRESETS, resolvePresetParams } from '../../shared/src/background.ts'
+import { HTML_PRESETS, resolvePresetParams, resolveRibbonDriftTokens } from '../../shared/src/background.ts'
 
 const composition = 'ribbon-drift'
 const root = new URL('../../', import.meta.url)
@@ -37,6 +37,7 @@ test('Ribbon Drift is painted in both the site and CMS preview styles with both 
   assert.match(layout, /type === 'fx' && layer\.preset === 'ribbon-drift'/)
   assert.match(layout, /withBase\('\/carousel\/ribbon-drift-mask-a\.png'\)/)
   assert.match(layout, /withBase\('\/carousel\/ribbon-drift-mask-b\.png'\)/)
+  assert.match(layout, /'--bg-preset-color1': color1 \|\| 'transparent'/, 'cleared color tokens resolve to transparent at runtime')
   for (const name of ['a', 'b']) {
     const png = fs.readFileSync(new URL(`template-astro/public/carousel/ribbon-drift-mask-${name}.png`, root))
     assert.equal(png.subarray(1, 4).toString(), 'PNG')
@@ -47,9 +48,27 @@ test('Ribbon Drift is painted in both the site and CMS preview styles with both 
   assert.match(studio, /mask-image: url\("data:image\/png;base64,/)
   for (const css of [runtimeCss, studio]) {
     assert.match(css, /opacity: \.38;[\s\S]*opacity: \.22;/)
+    const paint = css.slice(css.indexOf('.bg-preset-ribbon-drift{'), css.indexOf('::before', css.indexOf('.bg-preset-ribbon-drift')))
+    assert.doesNotMatch(paint, /#[0-9a-f]{3,8}\b/i, 'Ribbon Drift paint must not contain hard-coded base colors')
+    assert.match(paint, /radial-gradient\(60% 60% at 21% 16%, color-mix\(in srgb, var\(--bg-ribbon-haze, transparent\) 24%, transparent\)/)
+    assert.match(paint, /linear-gradient\(180deg, var\(--bg-ribbon-base1, transparent\) 0%, var\(--bg-ribbon-base2, transparent\) 100%\)/)
+    assert.match(paint, /background-blend-mode: screen, screen, screen, screen, normal;/)
+    assert.match(css, /background-color: var\(--bg-ribbon-light1, var\(--bg-preset-color1\)\);\s*opacity: \.38;/)
+    assert.match(css, /background-color: var\(--bg-ribbon-light2, var\(--bg-preset-color2\)\);\s*opacity: \.22;/)
     assert.doesNotMatch(css, /has-ribbons/)
     assert.doesNotMatch(css, /bg-preset-(?:aurora-night|ember-dawn|violet-tide)/)
   }
+})
+
+test('Ribbon Drift derived paint tokens vanish when the editable palette is cleared', () => {
+  const empty = resolveRibbonDriftTokens({ color1: '', color2: '', color3: '' })
+  for (const value of Object.values(empty)) assert.equal(value, 'transparent')
+  const custom = resolveRibbonDriftTokens({ color1: '#112233', color2: '#445566', color3: '#778899' })
+  assert.match(custom['--bg-ribbon-light1'], /#112233 86%, #fff4ea/, 'set colors keep the original softened ribbon highlight')
+  assert.match(custom['--bg-ribbon-light2'], /#445566 84%, #fff1f4/)
+  assert.match(custom['--bg-ribbon-base1'], /#112233 22%, #140a17/, 'set colors keep the dark layered base')
+  assert.match(custom['--bg-ribbon-base2'], /#445566 28%, #2b1520/)
+  assert.equal(custom['--bg-ribbon-haze'], '#778899')
 })
 
 test('CMS treats an explicit empty layer stack as authoritative over the legacy image', () => {
