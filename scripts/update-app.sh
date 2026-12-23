@@ -378,6 +378,16 @@ fi
 git commit --amend --no-edit >/dev/null 2>&1 || warn "Could not amend the merge commit; review git status."
 
 say ""
+say "-> Installing refreshed dependencies..."
+if npm install; then
+  success "dependencies installed; restart services normally"
+else
+  warn "Partial success: framework update, migrations and git commit completed, but npm install failed."
+  say "-> Git state is updated; dependencies were not refreshed. Fix the npm error and run npm install before restarting services."
+  exit 2
+fi
+
+say ""
 say "+------------------------------------------+" "$GREEN"
 say "| Update complete                          |" "$GREEN"
 say "+------------------------------------------+" "$GREEN"
@@ -387,4 +397,3 @@ say "data/ and .chronicle/ are your local versions."
 say ""
 say "Review framework changes:"
 say "  git log ${PRE_MERGE_REF}..HEAD --oneline -- . ':!data' ':!.chronicle'"
-

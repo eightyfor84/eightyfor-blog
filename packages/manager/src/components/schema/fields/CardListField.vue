@@ -150,8 +150,8 @@
       </div>
 
       <template #footer>
-        <button type="button" class="chr-fb-btn" @click="closeModal">Cancel</button>
-        <button type="button" class="chr-fb-btn primary" @click="saveDraft">Save</button>
+        <button type="button" class="chr-fb-btn" @click="closeModal">{{ t('settings.cancel') }}</button>
+        <button type="button" class="chr-fb-btn primary" @click="saveDraft">{{ t('settings.save') }}</button>
       </template>
     </ModalShell>
   </div>

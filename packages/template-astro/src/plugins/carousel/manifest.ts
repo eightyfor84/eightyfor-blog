@@ -28,7 +28,12 @@ export const carousel: PluginManifest = {
     if (page !== 'home' || settings?.coverDeck !== 'plugin:carousel') return [];
     const mode = settings?.homepageMode || 'cover';
     if (mode === 'cards') return [];
-    const options = await resolveCarouselOptions(settings, locale, (key: string) => key);
+    const options = await resolveCarouselOptions(
+      settings,
+      locale,
+      (key: string) => key,
+      settings?.coverCarousel,
+    );
     const first = options.slides[0];
     if (!first) return [];
     const src = resolveCarouselImage(first.image);

@@ -74,8 +74,11 @@ export interface PluginMapping {
   contentEditor?: boolean
   /** Whether this plugin can be selected as a homepage cover deck source. */
   coverDeck?: boolean
+  /** Optional cover-deck instance field in homepage settings and its schema editor. */
+  coverDeckSettingsKey?: string
+  coverDeckSettingsEditor?: string
   /** Plugin-provided homepage card-flow types; only offered while the plugin is enabled. */
-  homeCardTypes?: Array<{ id: string; label?: unknown; icon?: string; tone?: string }>
+  homeCardTypes?: Array<{ id: string; label?: unknown; icon?: string; tone?: string; settingsKey?: string; settingsEditor?: string; defaultsKeys?: string[] }>
   /** 跳转入口：在 target schema 的设置页顶部注入「相关插件」链接（→ plugins/<key> 详情） */
   entries?: { target: string; label?: string }[]
   /** Plugin-owned content file (friends/collections), separate from config. */
@@ -280,11 +283,11 @@ const plugins: Record<string, PluginMapping> = {
     featureFlag: carouselMeta.featureFlag,
     builtin: carouselMeta.builtin,
     coverDeck: carouselMeta.coverDeck,
+    coverDeckSettingsKey: carouselMeta.coverDeckSettingsKey,
+    coverDeckSettingsEditor: carouselMeta.coverDeckSettingsEditor,
+    entries: carouselMeta.entries,
     homeCardTypes: carouselMeta.homeCardTypes,
     storage: carouselMeta.storage,
-    contentEditor: carouselMeta.contentEditor,
-    contentFile: carouselMeta.contentFile,
-    contentKeys: carouselMeta.contentKeys,
   },
 }
 

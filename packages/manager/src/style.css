@@ -1767,12 +1767,14 @@ input[type="radio"]:focus-visible {
 }
 .modal-actions .primary-btn,
 .modal-footer .primary-btn,
+.modal-footer .primary,
 .picker-actions .primary {
   background: var(--accent);
   color: #fff;
 }
 .modal-actions .primary-btn:hover,
 .modal-footer .primary-btn:hover,
+.modal-footer .primary:hover,
 .picker-actions .primary:hover {
   background: var(--accent-hvr);
 }
@@ -1808,4 +1810,3 @@ input[type="radio"]:focus-visible {
   border-radius: 4px;
   transition: background 1.6s ease-out;
 }
-

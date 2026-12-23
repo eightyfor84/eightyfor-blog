@@ -233,7 +233,8 @@ function chronicleAlerts(state: any) {
 md.core.ruler.push('chronicle_alerts', chronicleAlerts);
 
 // ── post:// links: open in new tab ──────────────────────
-// post://<slug> normalizes to /post/<slug> (cross-post detail page).
+// post://<slug> normalizes to /{locale}/post/<slug> or /post/<slug> in
+// single-language mode (cross-post detail page).
 // Distinguish from post attachments (/post_attachment/…) and assets.
 const _astroLinkOpen = md.renderer.rules.link_open || function(tokens: any, idx: number, options: any, _env: any, self: any) {
   return self.renderToken(tokens, idx, options);
@@ -243,8 +244,8 @@ md.renderer.rules.link_open = function(tokens: any, idx: number, options: any, e
   const hrefIndex = token.attrIndex('href');
   if (hrefIndex >= 0) {
     const href = token.attrs![hrefIndex][1];
-    // /{lang}/post/<slug> = cross-post link, NOT /post_attachment/…
-    if (/^\/[a-z]{2}\/post\/[^/]+$/.test(href)) {
+    // /{lang}/post/<slug> and /post/<slug> = cross-post links, NOT /post_attachment/…
+    if (/^(?:\/[a-z]{2}(?:-[A-Za-z]{2})?)?\/post\/[^/]+$/.test(href)) {
       token.attrSet('target', '_blank');
       token.attrSet('rel', 'noopener');
       token.attrSet('data-post-link', '');

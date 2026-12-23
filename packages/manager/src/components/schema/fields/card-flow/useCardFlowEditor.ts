@@ -9,6 +9,14 @@ export type CardFlowType = {
   label?: string | Record<string, string>
   icon?: string
   tone?: string
+  /** Optional per-instance config property owned by this card type. */
+  settingsKey?: string
+  /** Optional manager-side editor key for that instance config. */
+  settingsEditor?: string
+  /** Plugin config fields that seed a new independent instance snapshot. */
+  defaultsKeys?: string[]
+  /** Resolved from the plugin's config.yml when the available card types load. */
+  instanceDefaults?: Record<string, unknown>
 }
 export type CardFlowConfig = {
   maxColumns?: number
@@ -196,8 +204,26 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
   }
 
   function addCard(columnIndex: number, type: string) {
-    columns.value[columnIndex]?.cards.push({ type })
+    const card: CardFlowCard = { type }
+    const settingsKey = typeMeta(type)?.settingsKey
+    // A new plugin card starts with its own empty config object. It must never
+    // alias another placement or the legacy plugin-level carousel settings.
+    if (settingsKey) {
+      const defaults = typeMeta(type)?.instanceDefaults
+      card[settingsKey] = defaults ? JSON.parse(JSON.stringify(defaults)) : {}
+    }
+    columns.value[columnIndex]?.cards.push(card)
     openMenu.value = null
+    emitUpdate()
+  }
+
+  /** Update one field of the card whose settings dialog is open. */
+  function updateCardField(key: string, value: unknown) {
+    const target = settingsTarget.value
+    if (!target) return
+    const card = columns.value[target.column]?.cards[target.index]
+    if (!card) return
+    card[key] = value
     emitUpdate()
   }
 
@@ -372,6 +398,7 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
     settingsCard,
     settingsEntries,
     boardStyle,
+    typeMeta,
     cardLabel,
     cardIcon,
     toneFor,
@@ -387,6 +414,7 @@ export function useCardFlowEditor(options: UseCardFlowOptions) {
     addCardToOpenMenu,
     openSettings,
     closeSettings,
+    updateCardField,
     onDragStart,
     onDragEnd,
     onDragOver,

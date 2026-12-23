@@ -86,6 +86,7 @@ const normalise = (html) =>
     // cross-post link target
     .replace(/\/editor\/article\?id=/g, '/POSTLINK/')
     .replace(/\/en\/post\//g, '/POSTLINK/')
+    .replace(/\/post\//g, '/POSTLINK/')
     // KaTeX: SSG prerenders, CMS emits an interactive placeholder
     .replace(/<span class="katex-rendered[\s\S]*?<\/span>/g, '<KATEX/>')
     .replace(/<div class="katex-rendered[\s\S]*?<\/div>/g, '<KATEX/>')

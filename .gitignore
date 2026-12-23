@@ -53,6 +53,9 @@ src/plugins/generated-locales.ts
 # To sync CMS settings across devices: git add -f .chronicle/workspace.json
 .chronicle/
 
+# Generated performance reports, screenshots and audit HTML are local evidence.
+reports/
+
 # Demo site content lives on the `demo` branch, fetched by `npm run demo:fetch`
 demo/
 
