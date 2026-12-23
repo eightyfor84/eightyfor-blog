@@ -2,7 +2,7 @@ import { dataSource } from '../../data'
 import { buildLocalizedPath } from '../../utils/routing/routeLocale'
 import { buildRecentActivityItems } from '../../utils/site/recentActivity'
 import { getRecentUpdates } from '../../utils/site/recentUpdates'
-import { carouselFallbackImage, isCarouselRecentActivity, normalizeCarousel, resolveCarouselImage, type CarouselOptions, type CarouselSlide } from './data'
+import { carouselFallbackImage, isCarouselRecentActivity, normalizeCarousel, pickCarouselDefaults, resolveCarouselImage, type CarouselOptions, type CarouselSlide } from './data'
 
 function sanitizeDays(value: unknown, fallback: number): number {
   const n = Number(value)
@@ -39,8 +39,15 @@ export async function resolveCarouselOptions(
   settings: Record<string, any>,
   locale: string,
   t: (key: string) => string,
+  instanceConfig: unknown = settings?.carousel,
 ): Promise<CarouselOptions> {
-  const options = normalizeCarousel(settings?.carousel, locale)
+  const defaults = pickCarouselDefaults(settings?.carousel)
+  const instance = instanceConfig && typeof instanceConfig === 'object' && !Array.isArray(instanceConfig)
+    ? instanceConfig
+    : {}
+  // config.yml owns only global defaults; each placement supplies the slides
+  // and any overrides. Explicit instance values (including false/empty) win.
+  const options = normalizeCarousel({ ...defaults, ...instance }, locale)
   if (options.source !== 'recent') {
     return options.slides.length ? options : { ...options, slides: [placeholderSlide(settings, locale, t)] }
   }

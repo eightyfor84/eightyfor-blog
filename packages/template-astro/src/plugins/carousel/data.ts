@@ -24,6 +24,29 @@ export interface CarouselOptions {
   slides: CarouselSlide[]
 }
 
+/** Behavior fields a plugin-wide config may default. Content never belongs here. */
+export const CAROUSEL_DEFAULT_KEYS = [
+  'source',
+  'autoplay',
+  'interval',
+  'loop',
+  'pauseOnHover',
+  'showArrows',
+  'showDots',
+  'imageFit',
+] as const
+
+/** Read only behavior defaults; strip enabled/slides and any unknown config. */
+export function pickCarouselDefaults(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const source = raw as Record<string, unknown>
+  return Object.fromEntries(
+    CAROUSEL_DEFAULT_KEYS
+      .filter((key) => source[key] !== undefined)
+      .map((key) => [key, source[key]]),
+  )
+}
+
 /** Built-in artwork for slides/activity entries that omit their image. */
 export const CAROUSEL_FALLBACK_IMAGES = [
   '/carousel/aurora-night.webp',

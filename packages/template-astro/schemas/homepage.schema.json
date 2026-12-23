@@ -522,6 +522,19 @@
             "en": "Choose what fills the cover in cover and split modes. Auto keeps the legacy fallback: custom HTML when data/homepage-cover.html exists, otherwise the theme default. Enabled cover-capable plugins appear here; selecting one never edits or deletes your custom HTML.",
             "zh-CN": "选择 cover 与 split 模式下封面使用的来源。自动（auto）保持旧版回退行为：存在 data/homepage-cover.html 时使用自定义 HTML，否则使用主题默认封面。已启用且支持封面的插件会出现在这里；选择插件不会修改或删除你的自定义 HTML。"
           }
+        },
+        "coverCarousel": {
+          "type": "object",
+          "default": {},
+          "x-widget": "hidden",
+          "title": {
+            "en": "Cover carousel settings",
+            "zh-CN": "封面轮播设置"
+          },
+          "description": {
+            "en": "Per-instance slides, source, playback and layout for the cover deck. Edited through the Configure carousel dialog of Cover deck source; saved with this Homepage form, not written immediately from the dialog.",
+            "zh-CN": "封面轮播独立实例的幻灯片、来源、播放和布局。通过「封面面板来源」的配置轮播弹窗编辑；随本首页表单一起保存，不会在弹窗中立即写入文件。"
+          }
         }
       },
       "x-tab": "template-homepage"

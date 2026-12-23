@@ -355,7 +355,7 @@ const cardProps: Record<string, Record<string, unknown>> = {
         const Card = cardComponents[id];
         return Card ? (
           <div class="home-card-slot" data-card-id={id} data-column="leading">
-            <Card {...cardProps[id]} />
+            <Card {...cardProps[id]} card={card} />
           </div>
         ) : null;
       })}
@@ -379,7 +379,7 @@ const cardProps: Record<string, Record<string, unknown>> = {
           const Card = cardComponents[id];
           return Card ? (
             <div class="home-card-slot" data-card-id={id} data-column={index}>
-              <Card {...cardProps[id]} />
+              <Card {...cardProps[id]} card={card} />
             </div>
           ) : null;
         })}

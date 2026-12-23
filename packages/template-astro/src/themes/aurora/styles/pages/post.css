@@ -717,14 +717,6 @@
   /* 宽屏展开：占满内容列的左侧 280px，正文向右让位 */
   width: min(280px, var(--rail-left-w, 280px));
 }
-/* pinned 时栏内导航也不画卡片：直接贴在页面上 */
-.post-rail--left[data-state="pinned"] .cn-panel,
-.post-rail--left[data-state="pinned"] .cn-panel[data-cn-variant="sidebar"] {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-}
 .post-rail--left .post-rail__track { overflow-y: auto; max-height: calc(90vh - 38px); }
 
 /* 左栏与右栏同构：平时是卡片容器，宽屏占位时透明无模糊无边框 */

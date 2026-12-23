@@ -56,10 +56,58 @@ err()     { say "[error] $1" "$RED"; }
 PROTECTED_DIRS=("data" ".chronicle" "docs" "demo" ".github/assets")
 PROTECTED_FILES=("README.md" "README.zh.md" "NEXT-SESSION.md")
 
-cleanup() {
-  if [ -n "${BACKUP_DIR:-}" ] && [ -d "$BACKUP_DIR" ]; then
-    rm -rf "$BACKUP_DIR"
+# Keep the only copy of local data until the update fully succeeds. Windows
+# file locks can make rm -rf fail part-way; the previous trap then deleted the
+# backup too, turning a display/cleanup error into irreversible data loss.
+PRESERVE_BACKUP=1
+RESTORE_STAGE=""
+PRE_MERGE_REF=""
+UPDATE_SETTLED=0
+ROLLBACK_RESULT=0
+rollback_update() {
+  err "Update failed after merging; automatically rolling Git back to ${PRE_MERGE_REF}..."
+  if [ -n "${PRE_MERGE_REF:-}" ] && git reset --hard "$PRE_MERGE_REF"; then
+    # A reset restores tracked local data from the old commit; overlay the
+    # backup as well for ignored/untracked local files and in-place edits.
+    for d in "${PROTECTED_DIRS[@]}"; do
+      if [ -d "$BACKUP_DIR/$d" ]; then
+        mkdir -p "$(dirname "$d")"
+        if ! cp -a "$BACKUP_DIR/$d/." "$d/"; then
+          err "Git was rolled back, but restoring $d/ from $BACKUP_DIR/$d failed."
+          return 1
+        fi
+      fi
+    done
+    for f in "${PROTECTED_FILES[@]}"; do
+      if [ -f "$BACKUP_DIR/$f" ]; then
+        if ! cp -a "$BACKUP_DIR/$f" "$f"; then
+          err "Git was rolled back, but restoring $f from backup failed."
+          return 1
+        fi
+      fi
+    done
+    success "Git rolled back to $PRE_MERGE_REF and local data restored from backup."
+    return 0
   fi
+  err "Automatic Git rollback failed. Local backup is intact at: $BACKUP_DIR"
+  return 1
+}
+cleanup() {
+  local code=$?
+  if [ -n "${RESTORE_STAGE:-}" ] && [ -d "$RESTORE_STAGE" ]; then
+    rm -rf "$RESTORE_STAGE" 2>/dev/null || true
+  fi
+  if [ "$code" -ne 0 ] && [ "$code" -ne 2 ] && [ "${UPDATE_SETTLED:-0}" != "1" ] && [ -n "${PRE_MERGE_REF:-}" ]; then
+    rollback_update || true
+  fi
+  if [ -n "${BACKUP_DIR:-}" ] && [ -d "$BACKUP_DIR" ]; then
+    if [ "$PRESERVE_BACKUP" = "1" ]; then
+      warn "Update did not finish normally; local backup kept at: $BACKUP_DIR"
+    else
+      rm -rf "$BACKUP_DIR" 2>/dev/null || warn "Could not remove completed-update backup: $BACKUP_DIR"
+    fi
+  fi
+  return $code
 }
 trap cleanup EXIT
 
@@ -316,9 +364,37 @@ say "-> Restoring local data..."
 for d in "${PROTECTED_DIRS[@]}"; do
   # Drop whatever the merge brought in, then restore the local copy (if any).
   git rm -rf --cached --quiet "$d"/ 2>/dev/null || true
-  rm -rf "$d"/
   if [ -d "$BACKUP_DIR/$d" ]; then
-    cp -r "$BACKUP_DIR/$d" "$d"
+    # Copy from backup into a verified sibling first. Only swap after the copy
+    # succeeded, so a failed/removed rm can never leave the local data gone.
+    RESTORE_STAGE="${d}.update-restore-$$"
+    RESTORE_OLD="${d}.update-old-$$"
+    rm -rf "$RESTORE_STAGE" "$RESTORE_OLD" 2>/dev/null || true
+    if ! cp -r "$BACKUP_DIR/$d" "$RESTORE_STAGE"; then
+      err "Could not stage restored $d/ from $BACKUP_DIR/$d. Original backup is intact."
+      exit 1
+    fi
+    if [ -e "$d" ]; then
+      if ! mv "$d" "$RESTORE_OLD"; then
+        err "Could not set aside merged $d/. Local backup is intact at $BACKUP_DIR/$d."
+        exit 1
+      fi
+      if ! mv "$RESTORE_STAGE" "$d"; then
+        mv "$RESTORE_OLD" "$d" 2>/dev/null || warn "Could not roll back $d/. Restored copy is at $RESTORE_STAGE and backup at $BACKUP_DIR/$d."
+        err "Could not move restored $d/ into place. Local backup is intact."
+        exit 1
+      fi
+      RESTORE_STAGE=""
+      if ! rm -rf "$RESTORE_OLD" 2>/dev/null; then
+        warn "Restored $d/ successfully, but the merged copy remains at $RESTORE_OLD; remove it after closing file locks."
+      fi
+    else
+      if ! mv "$RESTORE_STAGE" "$d"; then
+        err "Could not move restored $d/ into place. Local backup is intact at $BACKUP_DIR/$d."
+        exit 1
+      fi
+      RESTORE_STAGE=""
+    fi
     if git check-ignore -q "$d" 2>/dev/null; then
       success "$d/ restored (untracked, as upstream intends)"
     else
@@ -326,7 +402,17 @@ for d in "${PROTECTED_DIRS[@]}"; do
       success "$d/ restored"
     fi
   else
-    say "-> $d/ not present locally, upstream copy dropped"
+    if [ -e "$d" ]; then
+      RESTORE_OLD="${d}.update-discard-$$"
+      if mv "$d" "$RESTORE_OLD" 2>/dev/null; then
+        rm -rf "$RESTORE_OLD" 2>/dev/null || warn "Upstream-only $d/ was removed from the working tree but remains at $RESTORE_OLD."
+        say "-> $d/ not present locally, upstream copy dropped"
+      else
+        warn "Upstream-only $d/ could not be removed and remains at $d/; no local copy existed."
+      fi
+    else
+      say "-> $d/ not present locally, upstream copy already absent"
+    fi
   fi
 done
 for f in "${PROTECTED_FILES[@]}"; do
@@ -336,8 +422,8 @@ for f in "${PROTECTED_FILES[@]}"; do
     git add "$f" 2>/dev/null || true
     success "$f restored"
   elif [ -f "$f" ]; then
-    rm -f "$f"
-    say "-> $f not present locally, upstream copy dropped"
+    rm -f "$f" 2>/dev/null || warn "Upstream-only $f could not be removed; no local copy existed."
+    if [ ! -f "$f" ]; then say "-> $f not present locally, upstream copy dropped"; fi
   fi
 done
 
@@ -378,6 +464,19 @@ fi
 git commit --amend --no-edit >/dev/null 2>&1 || warn "Could not amend the merge commit; review git status."
 
 say ""
+say "-> Installing refreshed dependencies..."
+if npm install; then
+  success "dependencies installed; restart services normally"
+else
+  warn "Partial success: framework update, migrations and git commit completed, but npm install failed."
+  say "-> Git state is updated; dependencies were not refreshed. Fix the npm error and run npm install before restarting services."
+  UPDATE_SETTLED=1
+  exit 2
+fi
+
+UPDATE_SETTLED=1
+PRESERVE_BACKUP=0
+say ""
 say "+------------------------------------------+" "$GREEN"
 say "| Update complete                          |" "$GREEN"
 say "+------------------------------------------+" "$GREEN"
@@ -387,4 +486,3 @@ say "data/ and .chronicle/ are your local versions."
 say ""
 say "Review framework changes:"
 say "  git log ${PRE_MERGE_REF}..HEAD --oneline -- . ':!data' ':!.chronicle'"
-

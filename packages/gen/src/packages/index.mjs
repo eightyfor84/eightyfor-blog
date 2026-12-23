@@ -324,6 +324,8 @@ function normalizePlugin(packageRoot, pkg, rawMeta) {
     schemaFile,
     entries: Array.isArray(rawMeta.entries) ? rawMeta.entries : [],
     ...(rawMeta.coverDeck === true ? { coverDeck: true } : {}),
+    ...(typeof rawMeta.coverDeckSettingsKey === 'string' ? { coverDeckSettingsKey: rawMeta.coverDeckSettingsKey } : {}),
+    ...(typeof rawMeta.coverDeckSettingsEditor === 'string' ? { coverDeckSettingsEditor: rawMeta.coverDeckSettingsEditor } : {}),
     ...(Array.isArray(rawMeta.homeCardTypes) ? { homeCardTypes: rawMeta.homeCardTypes } : {}),
     ...(rawMeta.contentEditor ? { contentEditor: true } : {}),
     ...(typeof rawMeta.contentFile === 'string' ? { contentFile: rawMeta.contentFile } : {}),
