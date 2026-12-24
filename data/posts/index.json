@@ -257,12 +257,12 @@
       "tags": [
         "Notes",
         "2026",
-        "Summary"
+        "summary"
       ],
-      "featured": true,
+      "featured": false,
       "lang": "zh-CN",
       "status": "published",
-      "summary": "时间：2026-02 至 2026-07",
+      "summary": "",
       "cover": "asset://2026-12-24_001223.png",
       "font": "sans",
       "author": "$site$",
