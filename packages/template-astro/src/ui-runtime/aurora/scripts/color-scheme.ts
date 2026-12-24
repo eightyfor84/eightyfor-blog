@@ -8,7 +8,7 @@
  *   prefers-color-scheme 规则完成。
  * 因此这里只负责切换 data-theme 属性，无需再写任何 CSS 变量。
  */
-export function applyTheme(theme: string) {
+export function applyColorScheme(theme: string) {
   if (typeof document === 'undefined') return;
   try {
     if (theme === 'follow' || theme === 'system') {

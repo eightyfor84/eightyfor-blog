@@ -27,7 +27,7 @@ export const carouselMeta = {
       /** Manager-side instance editor key. */
       settingsEditor: 'carousel-instance',
       /** Plugin config keys that may seed a new instance; content is excluded. */
-      defaultsKeys: ['source', 'autoplay', 'interval', 'loop', 'pauseOnHover', 'showArrows', 'showDots', 'imageFit'],
+      defaultsKeys: ['source', 'autoplay', 'interval', 'loop', 'pauseOnHover', 'transition', 'parallax', 'showArrows', 'showDots', 'showProgress', 'imageFit'],
     },
   ],
 }

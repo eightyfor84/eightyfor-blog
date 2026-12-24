@@ -18,8 +18,11 @@ export interface CarouselOptions {
   interval: number
   loop: boolean
   pauseOnHover: boolean
+  transition: 'slide' | 'fade' | 'instant'
+  parallax: number
   showArrows: boolean
   showDots: boolean
+  showProgress: boolean
   imageFit: 'cover' | 'contain'
   slides: CarouselSlide[]
 }
@@ -31,8 +34,11 @@ export const CAROUSEL_DEFAULT_KEYS = [
   'interval',
   'loop',
   'pauseOnHover',
+  'transition',
+  'parallax',
   'showArrows',
   'showDots',
+  'showProgress',
   'imageFit',
 ] as const
 
@@ -130,14 +136,18 @@ export function normalizeCarousel(raw: unknown, locale?: string): CarouselOption
     })
   }
   const interval = Number(source.interval)
+  const parallax = Number(source.parallax)
   return {
     source: source.source === 'recent' ? 'recent' : 'slides',
     autoplay: bool(source.autoplay, true),
     interval: Number.isFinite(interval) ? Math.max(2000, Math.min(30000, Math.round(interval))) : 5000,
     loop: bool(source.loop, true),
     pauseOnHover: bool(source.pauseOnHover, true),
+    transition: source.transition === 'fade' || source.transition === 'instant' ? source.transition : 'slide',
+    parallax: Number.isFinite(parallax) ? Math.max(0, Math.min(200, Math.round(parallax))) : 0,
     showArrows: bool(source.showArrows, true),
     showDots: bool(source.showDots, true),
+    showProgress: bool(source.showProgress, true),
     imageFit: source.imageFit === 'contain' ? 'contain' : 'cover',
     slides,
   }

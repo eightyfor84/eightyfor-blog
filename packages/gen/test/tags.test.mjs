@@ -90,3 +90,29 @@ test('localized aliases provide display names without changing canonical tags', 
   assert.equal(resolver.displayName('Astro 框架', 'zh-CN'), 'Astro 框架')
   assert.deepEqual(resolver.canonicalize(['指南', 'guides', 'Guide']), ['guide'])
 })
+
+test('localized search aliases do not auto-promote to display names', () => {
+  const metas = normalizeTagMetadata({
+    tags: [
+      {
+        name: 'Notes',
+        aliases: [{ name: '随笔', locale: 'zh-CN', kind: 'alias' }],
+      },
+      {
+        name: 'Guide',
+        aliases: [
+          { name: '指南', locale: 'zh-CN', kind: 'display' },
+          { name: '手册', locale: 'zh-CN', kind: 'alias' },
+        ],
+      },
+    ],
+  })
+  const resolver = createTagResolver(metas)
+  assert.equal(resolver.displayName('Notes', 'zh-CN'), 'Notes')
+  assert.equal(resolver.displayName('Notes', 'zh'), 'Notes')
+  assert.equal(resolver.displayName('Notes', 'en'), 'Notes')
+  assert.equal(resolver.displayName('Guide', 'zh-CN'), '指南', 'a dedicated display name wins over a search alias')
+  assert.equal(resolver.canonical('随笔'), 'Notes')
+  assert.equal(resolver.canonical('手册'), 'Guide')
+  assert.equal(resolver.canonicalize(['随笔', 'notes', 'Notes'])[0], 'Notes')
+})
