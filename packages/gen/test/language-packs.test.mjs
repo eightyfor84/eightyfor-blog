@@ -341,6 +341,18 @@ test('carousel plugin ships as a cover provider and enabled-only card type with 
   })
   assert.equal(options.interval, 2000)
   assert.equal(options.source, 'recent')
+  assert.equal(options.showProgress, true)
+  assert.equal(normalizeCarousel({ showProgress: false }).showProgress, false)
+  assert.equal(pickCarouselDefaults({ showProgress: false }).showProgress, false)
+  assert.equal(options.transition, 'slide')
+  assert.equal(options.parallax, 0)
+  assert.equal(normalizeCarousel({ transition: 'fade', parallax: 150 }).transition, 'fade')
+  assert.equal(normalizeCarousel({ transition: 'instant', parallax: 150 }).transition, 'instant')
+  assert.equal(normalizeCarousel({ transition: 'bogus', parallax: 999 }).transition, 'slide')
+  assert.equal(normalizeCarousel({ parallax: 999 }).parallax, 200)
+  assert.equal(normalizeCarousel({ parallax: -5 }).parallax, 0)
+  assert.equal(pickCarouselDefaults({ transition: 'instant', parallax: 75 }).transition, 'instant')
+  assert.equal(pickCarouselDefaults({ transition: 'instant', parallax: 75 }).parallax, 75)
   assert.equal(options.slides.length, 2)
   assert.equal(options.slides[0].title, 'A')
   assert.equal(options.slides[0].link, '')
@@ -760,18 +772,17 @@ test('Aurora carries the merged spotlight and listing surface materials', () => 
   assert.ok(listing.some((file) => file.endsWith('search-engine.ts')))
 })
 
-test('site data uses the renamed color scheme key and the scaffold starter pins defaults', () => {
-  for (const file of [
-    `${repo}data/site.yml`,
-    `${repo}packages/create-chronicle-blog/starter/data/site.yml`,
-  ]) {
-    const text = fs.readFileSync(file, 'utf8')
-    assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
-    assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
-    assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
-    assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
-    assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
-  }
+test('the scaffold starter uses the renamed color scheme key and pins defaults', () => {
+  // data/site.yml is user-editable: downstream sites may still carry legacy
+  // appearance.theme / appearance.locale keys (the template keeps those
+  // readable for 4.x compatibility), so only the scaffold starter is asserted.
+  const file = `${repo}packages/create-chronicle-blog/starter/data/site.yml`
+  const text = fs.readFileSync(file, 'utf8')
+  assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
+  assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
+  assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
+  assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
+  assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
 
   // data/site.yml is user-editable (the current workspace data has Color Wash
   // on); only the scaffold starter should pin the shipping defaults.
@@ -950,4 +961,33 @@ test('post rail height controls carry mtl-container in every state', () => {
     assert.doesNotMatch(css, /\.post-rail--left\[data-state="pinned"\] \.post-rail__toggle/)
     assert.doesNotMatch(css, /:not\(\[data-mini-open="1"\]\) \.post-rail__card-toggle/)
   }
+})
+
+test('system reduced preferences are independent tokens and featured feedback uses featured colour', () => {
+  const layoutInit = fs.readFileSync(`${template}src/themes/aurora/scripts/layout-init.ts`, 'utf8')
+  const home = fs.readFileSync(`${template}src/pages/index.astro`, 'utf8')
+  const globalCss = fs.readFileSync(`${template}src/themes/aurora/styles/global.css`, 'utf8')
+  const criticalBase = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-base.css`, 'utf8')
+
+  for (const token of ['reduced-motion', 'reduced-data', 'reduced-transparency']) {
+    assert.match(layoutInit, new RegExp(`prefers-${token}: reduce`))
+    assert.match(layoutInit, new RegExp(`data-${token}`))
+  }
+  assert.match(layoutInit, /navigator as any\)\.connection\?\.saveData/)
+  assert.match(layoutInit, /mql\.addEventListener\('change', applyReducedPreferences\)/)
+  const lowEnd = layoutInit.match(/function isLowEnd\(\)[\s\S]*?\n}/)?.[0] || ''
+  assert.ok(lowEnd.length > 0)
+  assert.doesNotMatch(lowEnd, /prefers-reduced-motion/, 'motion preference must not be folded into device performance')
+  assert.match(layoutInit, /dataset\.reducedData === 'true'/)
+  assert.match(layoutInit, /dataset\.reducedMotion === 'true'/)
+  assert.match(home, /data-reduced-motion/)
+  assert.match(home, /data-reduced-transparency/)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \{\s*--blur-alpha: 100% !important;\s*--glass-alpha: 100% !important;/s)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \*::before,[\s\S]*?backdrop-filter: none !important;/s)
+
+  const featuredBlock = globalCss.match(/\.mtl-surface\.featured\{([^}]*)\}/)?.[1] || ''
+  assert.match(featuredBlock, /--comp-text-sec-hl: var\(--featured\)/)
+  assert.match(featuredBlock, /--card-glow: 0 0 16px var\(--featured\)/)
+  assert.doesNotMatch(featuredBlock, /border-color|box-shadow/, 'featured is state-only, not a permanent outline')
+  assert.match(criticalBase, /\.mtl-surface\.featured \{[\s\S]*?--comp-text-sec-hl: var\(--featured\);[\s\S]*?--card-glow: 0 0 16px var\(--featured\);/)
 })
