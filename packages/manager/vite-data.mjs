@@ -92,6 +92,34 @@ const dataDir = process.env.CHRONICLE_DATA_DIR
 const requireCjs = createRequire(import.meta.url)
 const loadVideoConverter = () => requireCjs(join(__dirname, 'electron', 'video-convert.cjs'))
 
+// ── Responsive preview variants (CMS Background Studio) ──
+// The template's build pipeline only writes variants after a build; the live
+// studio preview needs the same compressed candidates while editing. Resolve
+// sharp lazily from the workspace root and synthesize only legal, non-upscaled
+// tiers on demand. This mirrors the Astro dev middleware's no-upscale guard.
+const PREVIEW_WIDTHS = [160, 360, 720, 1440]
+const previewVariantCache = new Map()
+let _previewSharp = null
+let _previewSharpLoaded = false
+function loadPreviewSharp() {
+  if (!_previewSharpLoaded) {
+    _previewSharpLoaded = true
+    try { _previewSharp = createRequire(join(repoRoot, 'package.json'))('sharp') }
+    catch (error) { console.warn('[vite-data] sharp unavailable for preview variants:', error?.message || error) }
+  }
+  return _previewSharp
+}
+function resolvePreviewMediaPath(srcLike) {
+  let value = String(srcLike || '').split(/[?#]/)[0]
+  try { value = decodeURIComponent(value) } catch {}
+  if (/^https?:\/\//i.test(value) || value.startsWith('data:') || value.startsWith('blob:')) return null
+  if (value.startsWith('asset://')) value = '/data/assets/' + value.slice('asset://'.length)
+  if (!value.startsWith('/')) value = '/' + value
+  if (value.startsWith('/data/')) return join(repoRoot, value.slice(1))
+  if (value.startsWith('/assets/')) return join(repoRoot, 'data', value.slice(1))
+  return null
+}
+
 // ── Post Index Builder ───────────────────────────────────────
 // Canonical implementation lives in packages/gen/src/builder/indexer.mjs.
 // We inline a copy here as a reliable fallback for the Vite dev server,
@@ -736,6 +764,57 @@ export default function chronicleData() {
         try {
           // ── GET static files from /data/ and /.chronicle/ ──
           if (method === 'GET') {
+            // On-demand responsive preview variant: /data/.../<name>-<w>w.<fmt>
+            const previewMatch = /^(\/data\/.+)-(\d+)w\.(webp|avif)$/.exec(urlPath)
+            if (previewMatch) {
+              const width = Number(previewMatch[2])
+              if (!PREVIEW_WIDTHS.includes(width)) return notFound(res, 'Unsupported preview width')
+              let basePath = previewMatch[1]
+              try { basePath = decodeURIComponent(basePath) } catch {}
+              basePath = basePath.replace(/^\/+/, '')
+              let sourceAbs = ''
+              for (const ext of ['.jpg', '.jpeg', '.png']) {
+                const candidate = join(repoRoot, `${basePath}${ext}`)
+                if (existsSync(candidate)) { sourceAbs = candidate; break }
+              }
+              if (!sourceAbs) return notFound(res, 'Preview source not found')
+              const previewSharp = loadPreviewSharp()
+              if (!previewSharp) return notFound(res, 'Preview encoder unavailable')
+              const format = previewMatch[3]
+              try {
+                const meta = await previewSharp(sourceAbs).metadata()
+                if (!Number(meta.width) || width > Number(meta.width)) return notFound(res, 'Preview width would upscale the source')
+                const cacheKey = `${sourceAbs}|${statSync(sourceAbs).mtimeMs}|${width}|${format}`
+                let buffer = previewVariantCache.get(cacheKey)
+                if (!buffer) {
+                  const pipeline = previewSharp(sourceAbs).resize({ width })
+                  buffer = format === 'avif'
+                    ? await pipeline.avif({ quality: 50, effort: 4 }).toBuffer()
+                    : await pipeline.webp({ quality: 72, effort: 4 }).toBuffer()
+                  previewVariantCache.set(cacheKey, buffer)
+                }
+                res.setHeader('Content-Type', format === 'avif' ? 'image/avif' : 'image/webp')
+                res.setHeader('Cache-Control', 'no-cache')
+                res.end(buffer)
+                return
+              } catch (error) {
+                return notFound(res, 'Preview variant failed')
+              }
+            }
+            // Intrinsic dimensions for preview candidate planning.
+            if (urlPath === '/api/image-meta') {
+              const srcParam = url.searchParams.get('src') || ''
+              const abs = resolvePreviewMediaPath(srcParam)
+              if (!abs) return json(res, { width: 0, height: 0 }, 404)
+              const previewSharp = loadPreviewSharp()
+              if (!previewSharp) return json(res, { width: 0, height: 0 }, 404)
+              try {
+                const meta = await previewSharp(abs).metadata()
+                return ok(res, { width: Number(meta.width) || 0, height: Number(meta.height) || 0 })
+              } catch {
+                return json(res, { width: 0, height: 0 }, 404)
+              }
+            }
             let served = false
             for (const prefix of ['/data/', '/.chronicle/']) {
               if (urlPath.startsWith(prefix)) {
@@ -1068,7 +1147,7 @@ export default function chronicleData() {
             if (!existsSync(srcAbs)) return notFound(res, 'Source not found')
             const targetDir = join(repoRoot, 'data', 'background')
             const { convertBackgroundVideo } = loadVideoConverter()
-            const result = await convertBackgroundVideo(srcAbs, targetDir, { posterExt: body.posterExt, crf: body.crf, maxHeight: body.maxHeight })
+            const result = await convertBackgroundVideo(srcAbs, targetDir, { posterExt: body.posterExt, crf: body.crf, maxHeight: body.maxHeight, outputBase: body.outputBase })
             if (!result) return json(res, { success: false, error: 'ffmpeg unavailable or conversion failed' }, 500)
             return ok(res, { success: true, ...result })
           }
