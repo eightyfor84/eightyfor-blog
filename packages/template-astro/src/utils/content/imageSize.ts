@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { stripBase } from '../routing/basePath';
+import { stripBase } from '../routing/basePath.ts';
 
 let _dataDir: string | null | undefined;
 
@@ -39,23 +39,45 @@ function getDataDir(): string | null {
  * same lookup works in multi-language builds. External URLs → null.
  */
 export function localImagePath(src: string): string | null {
+  return localImagePaths(src)[0] ?? null;
+}
+
+/**
+ * All candidate locations for a local image URL. A few legacy layouts used a
+ * different directory name for the same public URL (notably `/about/` vs
+ * `__about__/`), so the dimension reader tries each one in order.
+ */
+export function localImagePaths(src: string): string[] {
   const dir = getDataDir();
-  if (!dir) return null;
+  if (!dir) return [];
   const clean = stripBase(src.split('?')[0].split('#')[0]);
-  let rel: string | null = null;
+  const rels: string[] = [];
   const m = clean.match(/^\/post_attachment\/([^/]+)\/(.+)$/);
-  if (m) rel = path.join('posts', m[1], decodeURIComponent(m[2]));
+  if (m) rels.push(path.join('posts', m[1], decodeURIComponent(m[2])));
   else {
     // `asset://meow.jpg` renders as /assets/meow.jpg on the site and as
     // /data/assets/meow.jpg in the CMS — both live in data/assets/.
     const a = clean.match(/^(?:\/data)?\/assets\/(.+)$/);
-    if (a) rel = path.join('assets', decodeURIComponent(a[1]));
+    if (a) rels.push(path.join('assets', decodeURIComponent(a[1])));
     else {
       const ab = clean.match(/^\/about\/(.+)$/);
-      if (ab) rel = path.join('about', decodeURIComponent(ab[1]));
+      if (ab) {
+        rels.push(path.join('__about__', decodeURIComponent(ab[1])));
+        rels.push(path.join('about', decodeURIComponent(ab[1])));
+      } else {
+        // Explicit background layers / CMS media live in these data folders.
+        const bg = clean.match(/^(?:\/data)?\/background\/(.+)$/);
+        if (bg) rels.push(path.join('background', decodeURIComponent(bg[1])));
+        const av = clean.match(/^(?:\/data)?\/avatar\/(.+)$/);
+        if (av) rels.push(path.join('avatar', decodeURIComponent(av[1])));
+        const pg = clean.match(/^(?:\/data)?\/pages\/(.+)$/);
+        if (pg) rels.push(path.join('pages', decodeURIComponent(pg[1])));
+        const br = clean.match(/^\/branding\/(.+)$/);
+        if (br) rels.push(path.join('branding', decodeURIComponent(br[1])));
+      }
     }
   }
-  return rel ? path.join(dir, rel) : null;
+  return rels.map((rel) => path.join(dir, rel));
 }
 
 /** Parse intrinsic dimensions from a PNG/JPEG/GIF/WebP buffer. */
@@ -118,18 +140,25 @@ const cache = new Map<string, { width: number; height: number } | null>();
 
 /** Resolve a local image URL to its intrinsic size, or null when unavailable. */
 export function getLocalImageSize(src: string): { width: number; height: number } | null {
-  const file = localImagePath(src);
-  if (!file) return null;
-  if (cache.has(file)) return cache.get(file) ?? null;
-  let result: { width: number; height: number } | null = null;
-  try {
-    if (fs.existsSync(file)) {
-      const buf = fs.readFileSync(file);
-      result = parseImageSize(buf);
+  const files = localImagePaths(src);
+  if (!files.length) return null;
+  for (const file of files) {
+    if (cache.has(file)) {
+      const hit = cache.get(file) ?? null;
+      if (hit) return hit;
+      continue;
     }
-  } catch {
-    result = null;
+    let result: { width: number; height: number } | null = null;
+    try {
+      if (fs.existsSync(file)) {
+        const buf = fs.readFileSync(file);
+        result = parseImageSize(buf);
+      }
+    } catch {
+      result = null;
+    }
+    cache.set(file, result);
+    if (result) return result;
   }
-  cache.set(file, result);
-  return result;
+  return null;
 }
