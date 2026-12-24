@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import YAML from 'yaml'
-import { extractAppearanceFromCss, importAppearance } from '../src/appearance/import.mjs'
+import { extractAppearanceFromCss, importAppearance, resolveAppearanceSource } from '../src/appearance/import.mjs'
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chronicle-appearance-import-'))
@@ -88,6 +90,67 @@ test('appearance importer maps only supported fields from the source theme', () 
     assert.deepEqual(Object.keys(result.profile.tokens).sort(), ['accent', 'baseColorDark', 'baseColorLight', 'colorScheme', 'font'])
     assert.ok(!('foreground' in result.profile.tokens))
     assert.ok(!('primary' in result.profile.tokens))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+function command(cwd, name, args) {
+  let executable = name
+  let commandArgs = args
+  if (name === 'npm') {
+    const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
+    executable = process.execPath
+    commandArgs = [npmCli, ...args]
+  }
+  const result = spawnSync(executable, commandArgs, { cwd, encoding: 'utf8' })
+  assert.equal(result.status, 0, `${name} ${args.join(' ')} failed: ${result.stderr || result.stdout}`)
+  return result.stdout || ''
+}
+
+test('appearance source resolver supports git sources without executing the theme', () => {
+  const { root, source } = fixture()
+  try {
+    command(source, 'git', ['init', '-q'])
+    command(source, 'git', ['config', 'user.email', 'test@example.com'])
+    command(source, 'git', ['config', 'user.name', 'Test'])
+    command(source, 'git', ['add', '.'])
+    command(source, 'git', ['commit', '-q', '-m', 'fixture'])
+    command(source, 'git', ['tag', 'v1'])
+    const resolved = resolveAppearanceSource(`git+${pathToFileURL(source).href}#v1`)
+    try {
+      assert.equal(resolved.kind, 'git')
+      assert.notEqual(resolved.dir, source)
+      assert.ok(fs.existsSync(path.join(resolved.dir, 'package.json')))
+      assert.equal(extractAppearanceFromCss(resolved.dir).tokens.accent, '#61afef')
+    } finally {
+      const dir = resolved.dir
+      resolved.cleanup()
+      assert.equal(fs.existsSync(dir), false)
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('appearance source resolver supports npm tarball sources', () => {
+  const { root, source } = fixture()
+  try {
+    const packDir = path.join(root, 'pack')
+    fs.mkdirSync(packDir, { recursive: true })
+    command(root, 'npm', ['pack', source, '--pack-destination', packDir, '--ignore-scripts', '--silent'])
+    const tarball = fs.readdirSync(packDir).find((name) => name.endsWith('.tgz'))
+    assert.ok(tarball)
+    const resolved = resolveAppearanceSource(path.join(packDir, tarball))
+    try {
+      assert.equal(resolved.kind, 'npm')
+      assert.equal(extractAppearanceFromCss(resolved.dir).tokens.accent, '#61afef')
+      assert.equal(JSON.parse(fs.readFileSync(path.join(resolved.dir, 'package.json'), 'utf8')).name, 'example-astro-theme')
+    } finally {
+      const dir = resolved.dir
+      resolved.cleanup()
+      assert.equal(fs.existsSync(dir), false)
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

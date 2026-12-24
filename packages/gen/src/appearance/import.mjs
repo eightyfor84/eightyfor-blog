@@ -5,6 +5,8 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
+import { spawnSync } from 'node:child_process'
 import YAML from 'yaml'
 
 export const APPEARANCE_PROFILE_SCHEMA = 1
@@ -232,6 +234,101 @@ export function applyAppearanceTokens(siteFile, tokens) {
   fs.mkdirSync(path.dirname(siteFile), { recursive: true })
   if (next !== source) fs.writeFileSync(siteFile, next)
   return next !== source
+}
+
+function run(command, args, cwd) {
+  let executable = command
+  let commandArgs = args
+  if (command === 'npm') {
+    const candidates = [
+      process.env.npm_execpath,
+      path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    ].filter(Boolean)
+    const npmCli = candidates.find((candidate) => fs.existsSync(candidate))
+    if (!npmCli) throw new Error('npm CLI was not found.')
+    executable = process.execPath
+    commandArgs = [npmCli, ...args]
+  }
+  const result = spawnSync(executable, commandArgs, {
+    cwd,
+    encoding: 'utf8',
+    // Never use a shell with a caller-supplied source spec.
+    shell: false,
+    timeout: 120000,
+  })
+  if (result.status !== 0) {
+    const detail = (result.stderr || result.stdout || '').trim().split(/\r?\n/).slice(-3).join(' ')
+    throw new Error(`${command} ${args[0]} failed${detail ? `: ${detail}` : ''}`)
+  }
+  return result.stdout || ''
+}
+
+function unpackTarball(tarball, tempRoot) {
+  const extractDir = path.join(tempRoot, 'packed')
+  fs.mkdirSync(extractDir, { recursive: true })
+  run('tar', ['-xzf', tarball, '-C', extractDir])
+  const queue = [extractDir]
+  while (queue.length) {
+    const current = queue.shift()
+    if (fs.existsSync(path.join(current, 'package.json'))) return current
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      if (entry.isDirectory()) queue.push(path.join(current, entry.name))
+    }
+  }
+  throw new Error('The npm package did not contain a package.json file.')
+}
+
+function gitSource(source) {
+  let value = source
+  let ref = ''
+  const hash = value.lastIndexOf('#')
+  if (hash > 0) { ref = value.slice(hash + 1); value = value.slice(0, hash) }
+  const short = /^(github|gitlab|bitbucket):(.+)$/i.exec(value)
+  if (short) {
+    const host = { github: 'github.com', gitlab: 'gitlab.com', bitbucket: 'bitbucket.org' }[short[1].toLowerCase()]
+    value = `https://${host}/${short[2].replace(/\.git$/, '')}.git`
+  }
+  if (value.startsWith('git+')) value = value.slice(4)
+  const looksGit = /^(?:git@|ssh:\/\/|git:\/\/|https?:\/\/.+\.git(?:$|\/)|file:\/\/)/i.test(value)
+  return looksGit ? { url: value, ref } : null
+}
+
+/**
+ * Resolve an importer source to a local checkout/tarball directory. Network
+ * sources are fetched into a temporary directory and never executed.
+ */
+export function resolveAppearanceSource(source, options = {}) {
+  if (!source) throw new Error('An appearance source is required.')
+  if (fs.existsSync(source)) {
+    const stat = fs.statSync(source)
+    if (stat.isDirectory()) return { dir: path.resolve(source), cleanup: () => {}, kind: 'local' }
+    if (stat.isFile() && source.toLowerCase().endsWith('.tgz')) {
+      const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'chronicle-appearance-npm-'))
+      try { return { dir: unpackTarball(path.resolve(source), tempRoot), cleanup: () => fs.rmSync(tempRoot, { recursive: true, force: true }), kind: 'npm' } }
+      catch (error) { fs.rmSync(tempRoot, { recursive: true, force: true }); throw error }
+    }
+  }
+  const git = gitSource(source)
+  if (git) {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'chronicle-appearance-git-'))
+    const checkout = path.join(tempRoot, 'repo')
+    const args = ['clone', '--depth', '1', '--single-branch']
+    const ref = options.ref || git.ref
+    if (ref) args.push('--branch', ref)
+    args.push(git.url, checkout)
+    try {
+      run('git', args, tempRoot)
+      return { dir: checkout, cleanup: () => fs.rmSync(tempRoot, { recursive: true, force: true }), kind: 'git' }
+    } catch (error) { fs.rmSync(tempRoot, { recursive: true, force: true }); throw error }
+  }
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'chronicle-appearance-npm-'))
+  try {
+    const npmSpec = source.startsWith('npm:') ? source.slice(4) : source
+    run('npm', ['pack', npmSpec, '--pack-destination', tempRoot, '--ignore-scripts', '--silent'], tempRoot)
+    const tarball = fs.readdirSync(tempRoot).find((name) => name.endsWith('.tgz'))
+    if (!tarball) throw new Error(`npm did not produce a tarball for ${source}`)
+    return { dir: unpackTarball(path.join(tempRoot, tarball), tempRoot), cleanup: () => fs.rmSync(tempRoot, { recursive: true, force: true }), kind: 'npm' }
+  } catch (error) { fs.rmSync(tempRoot, { recursive: true, force: true }); throw error }
 }
 
 export function importAppearance(options = {}) {
