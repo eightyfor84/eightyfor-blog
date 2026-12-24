@@ -52,12 +52,12 @@
           <div class="tag-detail__localized">
             <div class="tag-detail__localized-head">
               <span>{{ t('editor.tagsSettings.aliasList') }}</span>
-              <button type="button" class="chr-fb-btn narrow" :title="t('editor.tagsSettings.addAlias')" @click="selectedTag.aliases.push({ name: '', locale: '', kind: 'alias' })"><span class="icon-svg" v-html="Icons.plus" /></button>
+              <button type="button" class="chr-fb-btn narrow" :title="t('editor.tagsSettings.addAlias')" @click="addAlias"><span class="icon-svg" v-html="Icons.plus" /></button>
             </div>
             <p class="tag-detail__hint">{{ t('editor.tagsSettings.aliasListHint') }}</p>
             <div v-for="(alias, ai) in selectedTag.aliases" :key="ai" class="tag-alias-row">
               <input v-model="alias.name" class="modal-input" :placeholder="t('editor.tagsSettings.aliasPlaceholder')" />
-              <LanguageSelect v-model="alias.locale" :options="languageOptions" :placeholder="t('editor.tagsSettings.allLanguages')" />
+              <LanguageSelect :model-value="alias.locale" :options="languageOptions" :placeholder="t('editor.tagsSettings.allLanguages')" @update:model-value="setAliasLocale(alias, ai, $event)" />
               <select v-if="alias.locale" v-model="alias.kind" class="modal-input">
                 <option value="alias">{{ t('editor.tagsSettings.kindAlias') }}</option>
                 <option value="display">{{ t('editor.tagsSettings.kindDisplay') }}</option>
@@ -187,6 +187,24 @@ function toRow(meta: TagMeta, index: number): TagRow {
     description: meta.description || '',
     aliases,
   }
+}
+
+function defaultAliasKind(locale: string, excludeIndex: number): 'alias' | 'display' {
+  const key = locale.trim().toLowerCase()
+  if (!key) return 'alias'
+  const hasDisplay = selectedTag.value?.aliases.some((alias, index) =>
+    index !== excludeIndex && alias.locale.trim().toLowerCase() === key && alias.kind === 'display',
+  )
+  return hasDisplay ? 'alias' : 'display'
+}
+
+function addAlias() {
+  selectedTag.value?.aliases.push({ name: '', locale: '', kind: 'alias' })
+}
+
+function setAliasLocale(alias: AliasRow, index: number, locale: string) {
+  alias.locale = locale || ''
+  alias.kind = defaultAliasKind(alias.locale, index)
 }
 
 function addTag() {
