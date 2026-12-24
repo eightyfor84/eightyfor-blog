@@ -5,7 +5,7 @@
       <div class="background-card__preview">
         <video v-if="previewVideoUrl" class="bg-preview bg-preview-video" :src="previewVideoUrl" muted playsinline preload="metadata"></video>
         <iframe v-else-if="previewHtml" class="bg-preview bg-preview-html" :srcdoc="previewHtml" sandbox="allow-scripts" title="Custom HTML background"></iframe>
-        <div v-else-if="previewUrl" class="bg-preview" :style="{ backgroundImage: `url(${previewUrl})` }"></div>
+        <div v-else-if="previewUrl" class="bg-preview" :style="previewStyle"></div>
         <div v-else-if="hasEffectsOnly" class="bg-preview bg-preview-effects" :title="t('backgroundEditor.htmlEffectActive')"><span class="bg-preview-effects__label">{{ emptyLabel }}</span></div>
         <div v-else class="background-card__empty">{{ emptyLabel }}</div>
       </div>
@@ -33,7 +33,8 @@ import { useI18n } from 'vue-i18n'
 import { openBackgroundStudio } from '../../../composables/useBackgroundStudio'
 import { readYaml, uploadFile, writeYaml } from '../../../data/dataAccess'
 import { convertBackgroundVideo } from '../../../utils/backgroundSettings'
-import type { BackgroundLayer } from '@chronicle/shared/src/background'
+import { previewCssImage, previewMediaPending, primePreviewImageMeta } from '../../../utils/responsivePreview'
+import { backgroundVideoMaxHeight, isLayerVideoOutputAtHeight, layerVideoOutputBase, type BackgroundLayer } from '@chronicle/shared/src/background'
 
 const { t } = useI18n()
 const props = defineProps<{  modelValue: Record<string, any> | string
@@ -114,6 +115,21 @@ const previewUrl = computed(() => {
 const hasEffectsOnly = computed(() => layers.value.length > 0 && !previewUrl.value && !previewVideoUrl.value)
 const previewVideoUrl = computed(() => topVideo.value)
 const previewHtml = computed(() => topHtml.value)
+const previewStyle = computed(() => {
+  const url = previewUrl.value
+  if (!url || previewMediaPending(url)) return {}
+  return { backgroundImage: previewCssImage(url, 'hero') }
+})
+watch(layers, (list) => {
+  for (const layer of list) {
+    if (layer.type === 'image') {
+      primePreviewImageMeta(layer.src)
+      primePreviewImageMeta(layer.fallback)
+    } else if (layer.type === 'video') {
+      primePreviewImageMeta(layer.fallback)
+    }
+  }
+}, { deep: true, immediate: true })
 const hasMedia = computed(() => layers.value.length > 0)
 const emptyLabel = computed(() => {
   if (!layers.value.length) return t('backgroundEditor.unset')
@@ -156,7 +172,7 @@ async function applyResult(payload: any) {
         if (next.fallback) next.fallback = await prepareImage(next.fallback)
       } else if (next.type === 'video') {
         if (next.src) {
-          const prepared = await prepareVideo(next.src)
+          const prepared = await prepareVideo(next.src, next)
           next.src = prepared.src
           if (!next.fallback && prepared.poster) next.fallback = prepared.poster
         }
@@ -173,9 +189,14 @@ async function applyResult(payload: any) {
   }
 }
 
-async function prepareVideo(url: string): Promise<{ src: string; poster?: string }> {
+async function prepareVideo(url: string, layer: BackgroundLayer): Promise<{ src: string; poster?: string }> {
+  const maxHeight = backgroundVideoMaxHeight(layer)
+  if (isLayerVideoOutputAtHeight(url, maxHeight)) return { src: url }
   const placed = await ensureBackgroundMedia(url, 'video')
-  const converted = await convertBackgroundVideo(placed)
+  const converted = await convertBackgroundVideo(placed, {
+    maxHeight,
+    outputBase: layerVideoOutputBase(placed, maxHeight),
+  })
   if (converted?.videoUrl) return { src: converted.videoUrl, poster: converted.posterUrl }
   return { src: placed }
 }
@@ -264,4 +285,3 @@ async function ensureBackgroundMedia(url: string, kind: 'image' | 'video'): Prom
   border-radius: 999px;
 }
 </style>
-

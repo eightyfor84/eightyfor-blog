@@ -27,6 +27,8 @@ import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveR
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url';
+import { responsiveSrcset, responsiveVariant } from '../../utils/content/responsiveImage';
+import { responsiveWidthsForSource } from '../../utils/content/responsiveImageSource';
 
 const DEFAULT_THEME = 'aurora';
 const themeManifests = import.meta.glob('../../themes/*/manifest.*', {
@@ -402,6 +404,31 @@ function layerImageFit(layer: BackgroundLayer) {
   if (layer.mode === 'contain') return 'contain';
   if (layer.mode === 'fill') return 'fill';
   return 'cover';
+}
+
+/** CSS url() with a safely quoted image path. */
+function bgCssUrl(value: string): string {
+  return `url("${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}")`;
+}
+
+/**
+ * Tile/custom layers paint a CSS background, so they cannot use <picture>.
+ * image-set() offers the same compressed AVIF/WebP candidates; the first
+ * declaration is the fallback for engines without image-set() support. The
+ * chosen width follows the fullscreen background rule (720w or 1440w, one only).
+ */
+function bgCssImageDeclarations(imageUrl: string): string[] {
+  if (!imageUrl) return [];
+  const widths = responsiveWidthsForSource(imageUrl, 'hero');
+  if (!widths.length) return [`background-image:${bgCssUrl(imageUrl)}`];
+  const width = widths[0];
+  const avif = responsiveVariant(imageUrl, width, 'avif');
+  const webp = responsiveVariant(imageUrl, width, 'webp');
+  return [
+    `background-image:${bgCssUrl(webp)}`,
+    `background-image:-webkit-image-set(${bgCssUrl(avif)} type("image/avif"), ${bgCssUrl(webp)} type("image/webp"))`,
+    `background-image:image-set(${bgCssUrl(avif)} type("image/avif"), ${bgCssUrl(webp)} type("image/webp"))`,
+  ];
 }
 
 function htmlLayerStyle(layer: BackgroundLayer) {
@@ -799,10 +826,12 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
       {[...backgroundLayers].reverse().map((layer) => {
         const themeClass = layer.displayMode === 'light' ? 'bg-layer--light-only' : layer.displayMode === 'dark' ? 'bg-layer--dark-only' : '';
         if (layer.type === 'image') {
-          // Per-layer fit: cover/contain/fill map to object-fit (the image keeps
-          // its natural decoding path); tile and custom need background-size /
-          // background-position, which an <img> cannot express.
+          // Per-layer fit: cover/contain/fill map to object-fit and emit a
+          // <picture> with compressed AVIF/WebP candidates; tile and custom
+          // need background-size / background-position, so their CSS uses
+          // image-set() with the same compressed candidates.
           const imageUrl = layer.src || layer.fallback || '';
+          const imageWidths = responsiveWidthsForSource(imageUrl, 'hero');
           const tiled = layer.mode === 'tile';
           const custom = layer.mode === 'custom';
           const mediaOpacity = layer.opacity != null ? layer.opacity / 100 : undefined;
@@ -811,27 +840,50 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
               <div
                 class:list={['bg-layer', 'bg-layer-image', themeClass]}
                 data-bg-src={imageUrl}
-                style={{
-                  opacity: mediaOpacity,
-                  backgroundImage: `url("${imageUrl}")`,
-                  backgroundSize: `${Number(layer.size ?? 100)}%`,
-                  backgroundPosition: custom ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0',
-                  backgroundRepeat: tiled ? 'repeat' : 'no-repeat',
-                }}
+                style={[
+                  ...(mediaOpacity != null ? [`opacity:${mediaOpacity}`] : []),
+                  ...bgCssImageDeclarations(imageUrl),
+                  `background-size:${Number(layer.size ?? 100)}%`,
+                  `background-position:${custom ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0'}`,
+                  `background-repeat:${tiled ? 'repeat' : 'no-repeat'}`,
+                ].join(';')}
               />
             );
           }
           return (
             <div class:list={['bg-layer', 'bg-layer-image', themeClass]} data-bg-src={layer.src || ''} style={{ opacity: mediaOpacity }}>
-              {imageUrl ? <img class="bg-layer-image-src" src={imageUrl} alt="" style={{ objectFit: layerImageFit(layer) }} /> : null}
+              {imageUrl ? (
+                <picture>
+                  {imageWidths.length ? (
+                    <>
+                      <source srcset={responsiveSrcset(imageUrl, 'avif', imageWidths)} type="image/avif" sizes="100vw" />
+                      <source srcset={responsiveSrcset(imageUrl, 'webp', imageWidths)} type="image/webp" sizes="100vw" />
+                    </>
+                  ) : null}
+                  <img class="bg-layer-image-src" src={imageUrl} alt="" style={{ objectFit: layerImageFit(layer) }} />
+                </picture>
+              ) : null}
             </div>
           );
         }
         if (layer.type === 'video') {
+          const posterUrl = layer.fallback || '';
+          const posterWidths = responsiveWidthsForSource(posterUrl, 'hero');
           return (
             <div class:list={['bg-layer', 'bg-layer-video', themeClass]} style={{ opacity: layer.opacity != null ? layer.opacity / 100 : undefined }}>
-              {layer.fallback ? <img class="bg-layer-fallback" src={layer.fallback} alt="" /> : null}
+              {posterUrl ? (
+                <picture>
+                  {posterWidths.length ? (
+                    <>
+                      <source srcset={responsiveSrcset(posterUrl, 'avif', posterWidths)} type="image/avif" sizes="100vw" />
+                      <source srcset={responsiveSrcset(posterUrl, 'webp', posterWidths)} type="image/webp" sizes="100vw" />
+                    </>
+                  ) : null}
+                  <img class="bg-layer-fallback" src={posterUrl} alt="" />
+                </picture>
+              ) : null}
               <video
+                class="bg-video"
                 muted
                 loop={layer.loop !== false}
                 playsinline
