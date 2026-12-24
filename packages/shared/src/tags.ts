@@ -48,11 +48,7 @@ function tagLocale(value: unknown): string {
 export function localizedTagName(meta: TagMeta | undefined, locale: string | null | undefined): string {
   if (!meta) return ''
   const key = tagLocale(locale)
-  if (!key) return meta.name
-  // `kind: display` aliases are explicit display names; a localized alias
-  // without a dedicated display name is also the best human-readable label
-  // for that locale (it stays searchable as an alias either way).
-  return meta.localizedNames?.[key] || meta.localizedAliases?.[key]?.[0] || meta.name
+  return (key && meta.localizedNames?.[key]) || meta.name
 }
 
 /** The legacy magic tag that used to mean "featured". */
