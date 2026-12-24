@@ -47,6 +47,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
     role="region"
     aria-roledescription={carouselRole}
     aria-label={label}
+    data-show-progress={options.showProgress ? 'true' : 'false'}
   >
     <div class="site-carousel__viewport" aria-live={options.autoplay ? 'off' : 'polite'}>
       {slides.map((slide, index) => (
@@ -68,6 +69,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
               src={resolveCarouselImage(slide.image)}
               alt={slide.alt || slide.title}
               class="site-carousel__image"
+              usage={isCard ? 'carousel' : 'hero'}
               loading="eager"
               fetchpriority="high"
               decoding="async"
@@ -82,6 +84,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
                 src={resolveCarouselImage(slide.image)}
                 alt={slide.alt || slide.title}
                 class="site-carousel__image"
+                usage={isCard ? 'carousel' : 'hero'}
                 loading="lazy"
                 fetchpriority="low"
                 decoding="async"
@@ -102,7 +105,9 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
                     role="tab"
                     aria-selected={dotIndex === 0 ? 'true' : 'false'}
                     aria-label={dotLabel(dotIndex)}
-                  ></button>
+                  >
+                    {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+                  </button>
                 ))}
               </div>
             )}
@@ -143,11 +148,13 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
             type="button"
             class:list={['site-carousel__dot', index === 0 ? 'is-active' : '']}
             data-carousel-dot
-            data-carousel-index={index}
-            role="tab"
-            aria-selected={index === 0 ? 'true' : 'false'}
-            aria-label={dotLabel(index)}
-          ></button>
+          data-carousel-index={index}
+          role="tab"
+          aria-selected={index === 0 ? 'true' : 'false'}
+          aria-label={dotLabel(index)}
+        >
+          {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+        </button>
         ))}
       </div>
     )}
@@ -170,12 +177,15 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const autoplay = carousel.dataset.autoplay !== 'false'
         const interval = Math.max(2000, Number(carousel.dataset.interval) || 5000)
         const pauseOnHover = carousel.dataset.pauseOnHover !== 'false'
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         let index = 0
+        let rafId = 0
         let timer = 0
         let hoverPaused = false
-        let focusPaused = false
         let warming = false
+        let running = false
+        let remaining = interval
+        let cycleDuration = interval
+        let cycleStartedAt = 0
 
         const hydrateSlide = (targetIndex: number) => {
           const slide = slides[targetIndex]
@@ -227,36 +237,111 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           warmNextSlide()
         }
 
-        const stop = () => { if (timer) { window.clearInterval(timer); timer = 0 } }
-        const start = () => {
-          stop()
-          if (!autoplay || reduced || hoverPaused || focusPaused) return
-          timer = window.setInterval(() => {
-            if (document.hidden) return
-            if (!loop && index === slides.length - 1) { stop(); return }
+        // The deck renders its dot row inside each slide (only the active slide
+        // is visible), so several .is-active progress bars can exist. The card
+        // keeps a single dot row outside the slides. Update every active bar so
+        // the visible one always reflects the same clock value.
+        const activeProgressBar = () => slides[index]?.querySelector<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress')
+          || carousel.querySelector<HTMLElement>('.site-carousel__dots .site-carousel__dot.is-active .site-carousel__dot-progress')
+        const renderProgress = (progress: number) => {
+          const clamped = Math.max(0, Math.min(1, progress))
+          carousel.querySelectorAll<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress').forEach((bar) => {
+            bar.style.transform = `scaleX(${clamped})`
+          })
+        }
+        const clearScheduled = () => {
+          if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0 }
+          if (timer) { window.clearTimeout(timer); timer = 0 }
+        }
+        const canAutoAdvance = () => loop || index < slides.length - 1
+        const pauseClock = () => {
+          if (running) {
+            remaining = Math.max(0, cycleDuration - (performance.now() - cycleStartedAt))
+            running = false
+          }
+          clearScheduled()
+          carousel.dataset.carouselPaused = 'true'
+        }
+        const tick = () => {
+          rafId = 0
+          if (!running) return
+          const elapsed = performance.now() - cycleStartedAt
+          renderProgress(elapsed / cycleDuration)
+          if (elapsed >= cycleDuration) {
+            if (!canAutoAdvance()) {
+              running = false
+              carousel.dataset.carouselPaused = 'true'
+              return
+            }
             setCurrent(index + 1)
-          }, interval)
+            remaining = interval
+            cycleDuration = interval
+            cycleStartedAt = performance.now()
+            renderProgress(0)
+          }
+          rafId = window.requestAnimationFrame(tick)
+        }
+        const beginCycle = (resetRemaining: boolean) => {
+          clearScheduled()
+          if (!autoplay) { running = false; carousel.dataset.carouselRunning = 'false'; return }
+          if (hoverPaused || document.hidden) { pauseClock(); return }
+          if (resetRemaining || remaining <= 0) remaining = interval
+          cycleDuration = remaining
+          cycleStartedAt = performance.now()
+          running = true
+          carousel.dataset.carouselPaused = 'false'
+          carousel.dataset.carouselRunning = 'true'
+          renderProgress(0)
+          if (activeProgressBar()) {
+            rafId = window.requestAnimationFrame(tick)
+          } else {
+            timer = window.setTimeout(() => {
+              timer = 0
+              if (!running) return
+              if (!canAutoAdvance()) { running = false; carousel.dataset.carouselPaused = 'true'; return }
+              setCurrent(index + 1)
+              remaining = interval
+              beginCycle(true)
+            }, remaining)
+          }
+        }
+        const start = (resetRemaining = true) => {
+          if (!autoplay) { running = false; clearScheduled(); carousel.dataset.carouselRunning = 'false'; return }
+          if (hoverPaused || document.hidden) { pauseClock(); return }
+          beginCycle(resetRemaining)
         }
         const go = (delta: number) => {
           const target = index + delta
           if (!loop && (target < 0 || target >= slides.length)) return
           setCurrent(target)
-          start()
+          start(true)
         }
         prevButtons.forEach((button) => button.addEventListener('click', () => go(-1)))
         nextButtons.forEach((button) => button.addEventListener('click', () => go(1)))
         dots.forEach((dot) => dot.addEventListener('click', () => {
           setCurrent(Number(dot.dataset.carouselIndex) || 0)
-          start()
+          start(true)
         }))
-        carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; stop() } })
-        carousel.addEventListener('mouseleave', () => { hoverPaused = false; start() })
-        carousel.addEventListener('focusin', () => { focusPaused = true; stop() })
-        carousel.addEventListener('focusout', (event) => {
-          if (!carousel.contains(event.relatedTarget as Node | null)) { focusPaused = false; start() }
-        })
+        carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; pauseClock() } })
+        carousel.addEventListener('mouseleave', () => { hoverPaused = false; start(false) })
+        // One JS clock drives both the slide advance and the progress bar. The
+        // bar is painted from performance.now() on every frame (not a CSS
+        // animation), so ancestor filter/opacity/transform changes during the
+        // split-hero scroll cannot restart or desync it.
+        const onVisibilityChange = () => {
+          if (!carousel.isConnected) {
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+            return
+          }
+          if (document.hidden) pauseClock()
+          else {
+            if (!carousel.matches(':hover')) hoverPaused = false
+            start(false)
+          }
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange)
         setCurrent(0)
-        start()
+        start(true)
       })
     }
     initSiteCarousel()

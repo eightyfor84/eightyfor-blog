@@ -20,6 +20,7 @@ export interface CarouselOptions {
   pauseOnHover: boolean
   showArrows: boolean
   showDots: boolean
+  showProgress: boolean
   imageFit: 'cover' | 'contain'
   slides: CarouselSlide[]
 }
@@ -33,6 +34,7 @@ export const CAROUSEL_DEFAULT_KEYS = [
   'pauseOnHover',
   'showArrows',
   'showDots',
+  'showProgress',
   'imageFit',
 ] as const
 
@@ -138,6 +140,7 @@ export function normalizeCarousel(raw: unknown, locale?: string): CarouselOption
     pauseOnHover: bool(source.pauseOnHover, true),
     showArrows: bool(source.showArrows, true),
     showDots: bool(source.showDots, true),
+    showProgress: bool(source.showProgress, true),
     imageFit: source.imageFit === 'contain' ? 'contain' : 'cover',
     slides,
   }
