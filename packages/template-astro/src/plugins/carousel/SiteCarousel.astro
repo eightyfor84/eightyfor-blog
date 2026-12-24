@@ -50,6 +50,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
     data-show-progress={options.showProgress ? 'true' : 'false'}
   >
     <div class="site-carousel__viewport" aria-live={options.autoplay ? 'off' : 'polite'}>
+      <div class="site-carousel__container">
       {slides.map((slide, index) => (
         <article
           class:list={[
@@ -128,6 +129,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           </div>
         </article>
       ))}
+      </div>
     </div>
 
     {hasMultiple && options.showArrows && (
@@ -163,12 +165,16 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
 )}
 
 <script>
+  import EmblaCarousel from 'embla-carousel'
+  import Autoplay from 'embla-carousel-autoplay'
+
   (() => {
     const carouselCleanups = new Set<() => void>()
     const cleanupAllCarousels = () => {
       for (const cleanup of [...carouselCleanups]) cleanup()
     }
     document.addEventListener('astro:before-swap', cleanupAllCarousels)
+
     const initSiteCarousel = (root: ParentNode = document) => {
       root.querySelectorAll<HTMLElement>('[data-site-carousel]').forEach((carousel) => {
         if (carousel.dataset.carouselReady === '1') return
@@ -179,20 +185,13 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const prevButtons = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-prev]'))
         const nextButtons = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-next]'))
         const loop = carousel.dataset.loop !== 'false'
-        const autoplay = carousel.dataset.autoplay !== 'false'
+        const autoplayEnabled = carousel.dataset.autoplay !== 'false'
         const interval = Math.max(2000, Number(carousel.dataset.interval) || 5000)
         const pauseOnHover = carousel.dataset.pauseOnHover !== 'false'
-        let index = 0
-        let rafId = 0
-        let timer = 0
-        let hoverPaused = false
-        let warming = false
-        let running = false
-        let remaining = interval
-        let cycleDuration = interval
-        let cycleStartedAt = 0
         const events = new AbortController()
+        const { signal } = events
         let cleaned = false
+        let progressRaf = 0
 
         const hydrateSlide = (targetIndex: number) => {
           const slide = slides[targetIndex]
@@ -201,31 +200,64 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           slide.replaceChild(template.content.cloneNode(true), template)
         }
 
-        const warmNextSlide = () => {
-          if (warming) return
-          warming = true
-          const idle = () => {
-            const run = () => {
-              warming = false
-              hydrateSlide((index + 1) % slides.length)
-            }
-            if (typeof window.requestIdleCallback === 'function') {
-              window.requestIdleCallback(run, { timeout: 2500 })
-            } else {
-              window.setTimeout(run, 200)
-            }
-          }
-          const activeImage = slides[index]?.querySelector<HTMLImageElement>('.site-carousel__image')
-          if (activeImage && !activeImage.complete) activeImage.addEventListener('load', idle, { once: true })
-          else idle()
+        // Keep the first slide immediate and hydrate the others after the
+        // critical path; Embla needs all slides in the flow so it can measure
+        // and translate the container.
+        hydrateSlide(0)
+
+        const autoplayPlugin = autoplayEnabled
+          ? [Autoplay({
+              delay: interval,
+              playOnInit: true,
+              stopOnFocusIn: false,
+              stopOnInteraction: false,
+              stopOnMouseEnter: pauseOnHover,
+              stopOnLastSnap: !loop,
+            })]
+          : []
+        const embla = EmblaCarousel(carousel, {
+          container: '.site-carousel__viewport > .site-carousel__container',
+          loop,
+          align: 'start',
+          watchDrag: true,
+          watchFocus: false,
+        }, autoplayPlugin)
+        const autoplay = embla.plugins().autoplay
+
+        const renderProgress = (progress: number) => {
+          const clamped = Math.max(0, Math.min(1, progress))
+          carousel.querySelectorAll<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress').forEach((bar) => {
+            bar.style.transform = `scaleX(${clamped})`
+          })
+        }
+        const stopProgressLoop = () => {
+          if (progressRaf) { window.cancelAnimationFrame(progressRaf); progressRaf = 0 }
+        }
+        const tickProgress = () => {
+          progressRaf = 0
+          const remaining = autoplay?.timeUntilNext?.()
+          if (remaining == null) return
+          renderProgress(1 - Math.max(0, remaining) / interval)
+          progressRaf = window.requestAnimationFrame(tickProgress)
+        }
+        const startProgressLoop = () => {
+          stopProgressLoop()
+          if (!autoplay || !carousel.querySelector('.site-carousel__dot-progress')) return
+          renderProgress(0)
+          progressRaf = window.requestAnimationFrame(tickProgress)
+        }
+        if (autoplayEnabled) carousel.dataset.carouselRunning = 'true'
+        else carousel.dataset.carouselRunning = 'false'
+        if (autoplay) {
+          embla.on('autoplay:timerset', startProgressLoop)
+          embla.on('autoplay:timerstopped', stopProgressLoop)
+          if (autoplay.isPlaying()) startProgressLoop()
         }
 
-        const setCurrent = (target: number) => {
-          const nextIndex = (target + slides.length) % slides.length
-          index = nextIndex
-          hydrateSlide(index)
+        const updateSelection = () => {
+          const selected = embla.selectedScrollSnap()
           slides.forEach((slide, i) => {
-            const active = i === index
+            const active = i === selected
             slide.classList.toggle('is-active', active)
             slide.setAttribute('aria-hidden', active ? 'false' : 'true')
             slide.toggleAttribute('inert', !active)
@@ -235,128 +267,50 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
             })
           })
           dots.forEach((dot) => {
-            const active = Number(dot.dataset.carouselIndex) === index
+            const active = Number(dot.dataset.carouselIndex) === selected
             dot.classList.toggle('is-active', active)
             dot.setAttribute('aria-selected', active ? 'true' : 'false')
           })
-          prevButtons.forEach((button) => { button.disabled = !loop && index === 0 })
-          nextButtons.forEach((button) => { button.disabled = !loop && index === slides.length - 1 })
-          warmNextSlide()
+          prevButtons.forEach((button) => { button.disabled = !embla.canScrollPrev() })
+          nextButtons.forEach((button) => { button.disabled = !embla.canScrollNext() })
+          hydrateSlide(selected)
+          hydrateSlide((selected + 1) % slides.length)
+        }
+        embla.on('select', updateSelection).on('reInit', updateSelection)
+        updateSelection()
+
+        const hydrateRemaining = () => {
+          if (cleaned) return
+          slides.forEach((_, i) => hydrateSlide(i))
+        }
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(hydrateRemaining, { timeout: 2500 })
+        } else {
+          window.setTimeout(hydrateRemaining, 300)
         }
 
-        // The deck renders its dot row inside each slide (only the active slide
-        // is visible), so several .is-active progress bars can exist. The card
-        // keeps a single dot row outside the slides. Update every active bar so
-        // the visible one always reflects the same clock value.
-        const activeProgressBar = () => slides[index]?.querySelector<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress')
-          || carousel.querySelector<HTMLElement>('.site-carousel__dots .site-carousel__dot.is-active .site-carousel__dot-progress')
-        const renderProgress = (progress: number) => {
-          const clamped = Math.max(0, Math.min(1, progress))
-          carousel.querySelectorAll<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress').forEach((bar) => {
-            bar.style.transform = `scaleX(${clamped})`
-          })
-        }
-        const clearScheduled = () => {
-          if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0 }
-          if (timer) { window.clearTimeout(timer); timer = 0 }
-        }
         const cleanup = () => {
           if (cleaned) return
           cleaned = true
-          running = false
-          clearScheduled()
+          stopProgressLoop()
+          embla.destroy()
           events.abort()
           carouselCleanups.delete(cleanup)
         }
         carouselCleanups.add(cleanup)
-        const canAutoAdvance = () => loop || index < slides.length - 1
-        const pauseClock = () => {
-          if (running) {
-            remaining = Math.max(0, cycleDuration - (performance.now() - cycleStartedAt))
-            running = false
-          }
-          clearScheduled()
-          carousel.dataset.carouselPaused = 'true'
-        }
-        const tick = () => {
-          rafId = 0
-          if (!carousel.isConnected) { cleanup(); return }
-          if (!running) return
-          const elapsed = performance.now() - cycleStartedAt
-          renderProgress(elapsed / cycleDuration)
-          if (elapsed >= cycleDuration) {
-            if (!canAutoAdvance()) {
-              running = false
-              carousel.dataset.carouselPaused = 'true'
-              return
-            }
-            setCurrent(index + 1)
-            remaining = interval
-            cycleDuration = interval
-            cycleStartedAt = performance.now()
-            renderProgress(0)
-          }
-          rafId = window.requestAnimationFrame(tick)
-        }
-        const beginCycle = (resetRemaining: boolean) => {
-          clearScheduled()
-          if (!autoplay) { running = false; carousel.dataset.carouselRunning = 'false'; return }
-          if (hoverPaused || document.hidden) { pauseClock(); return }
-          if (resetRemaining || remaining <= 0) remaining = interval
-          cycleDuration = remaining
-          cycleStartedAt = performance.now()
-          running = true
-          carousel.dataset.carouselPaused = 'false'
-          carousel.dataset.carouselRunning = 'true'
-          renderProgress(0)
-          if (activeProgressBar()) {
-            rafId = window.requestAnimationFrame(tick)
-          } else {
-            timer = window.setTimeout(() => {
-              timer = 0
-              if (!carousel.isConnected) { cleanup(); return }
-              if (!running) return
-              if (!canAutoAdvance()) { running = false; carousel.dataset.carouselPaused = 'true'; return }
-              setCurrent(index + 1)
-              remaining = interval
-              beginCycle(true)
-            }, remaining)
-          }
-        }
-        const start = (resetRemaining = true) => {
-          if (!autoplay) { running = false; clearScheduled(); carousel.dataset.carouselRunning = 'false'; return }
-          if (hoverPaused || document.hidden) { pauseClock(); return }
-          beginCycle(resetRemaining)
-        }
-        const go = (delta: number) => {
-          const target = index + delta
-          if (!loop && (target < 0 || target >= slides.length)) return
-          setCurrent(target)
-          start(true)
-        }
-        prevButtons.forEach((button) => button.addEventListener('click', () => go(-1), { signal: events.signal }))
-        nextButtons.forEach((button) => button.addEventListener('click', () => go(1), { signal: events.signal }))
+
+        prevButtons.forEach((button) => button.addEventListener('click', () => {
+          embla.scrollPrev()
+          autoplay?.reset()
+        }, { signal }))
+        nextButtons.forEach((button) => button.addEventListener('click', () => {
+          embla.scrollNext()
+          autoplay?.reset()
+        }, { signal }))
         dots.forEach((dot) => dot.addEventListener('click', () => {
-          setCurrent(Number(dot.dataset.carouselIndex) || 0)
-          start(true)
-        }, { signal: events.signal }))
-        carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; pauseClock() } }, { signal: events.signal })
-        carousel.addEventListener('mouseleave', () => { hoverPaused = false; start(false) }, { signal: events.signal })
-        // One JS clock drives both the slide advance and the progress bar. The
-        // bar is painted from performance.now() on every frame (not a CSS
-        // animation), so ancestor filter/opacity/transform changes during the
-        // split-hero scroll cannot restart or desync it.
-        const onVisibilityChange = () => {
-          if (!carousel.isConnected) { cleanup(); return }
-          if (document.hidden) pauseClock()
-          else {
-            if (!carousel.matches(':hover')) hoverPaused = false
-            start(false)
-          }
-        }
-        document.addEventListener('visibilitychange', onVisibilityChange, { signal: events.signal })
-        setCurrent(0)
-        start(true)
+          embla.scrollTo(Number(dot.dataset.carouselIndex) || 0)
+          autoplay?.reset()
+        }, { signal }))
       })
     }
     initSiteCarousel()
