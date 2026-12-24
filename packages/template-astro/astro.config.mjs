@@ -13,7 +13,6 @@ import { withBuildProfile, flushProfile } from '../gen/src/builder/profile.mjs';
 import { normalizePostIndex } from '../shared/src/postIndex.ts';
 import { assignCollectionSlugs } from '../shared/src/collections.ts';
 import { readFriendStoryTerms } from './src/plugins/friends/data.ts';
-import { pickUiRuntimeName } from './src/ui-runtime/selection.ts';
 import { loadMergedSiteConfig } from './src/utils/site/pluginConfigs.ts';
 import { resolveLanguageSettings } from './src/utils/site/languageSettings.ts';
 import { siteConfig as routeSiteConfig } from './src/site.config.ts';
@@ -22,13 +21,7 @@ import { IMAGE_WIDTHS as PIPELINE_IMAGE_WIDTHS, createMarkupReader, planImageWor
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const UI_RUNTIME_DIR = join(__dirname, 'src', 'ui-runtime');
-const ACTIVE_UI_RUNTIME = pickUiRuntimeName(
-  readdirSync(UI_RUNTIME_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) => readdirSync(join(UI_RUNTIME_DIR, name)).some((file) => /^manifest\./.test(file))),
-);
+const UI_RUNTIME_ROOT = join(__dirname, 'src', 'ui-runtime', 'aurora');
 const pkg = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf-8'));
 // Single source of truth for the template version: the root package.json.
 const rootPkg = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf-8'));
@@ -1048,7 +1041,7 @@ export default defineConfig({
               // 布局（CLS）。构建期比对 base 是否 ⊇ global 层内的布局属性且
               // 值一致——不一致仅告警（不 fail），提示同步 critical-base。
               try {
-                const baseCssPath = join(__dirname, 'src', 'ui-runtime', ACTIVE_UI_RUNTIME, 'styles', 'critical', 'critical-base.css');
+        const baseCssPath = join(UI_RUNTIME_ROOT, 'styles', 'critical', 'critical-base.css');
                 const baseCss = baseCssCache ??= existsSync(baseCssPath) ? readFileSync(baseCssPath, 'utf-8') : '';
                 const astroDir = join(outDir, '_astro');
                 const globals = readdirSync(astroDir).filter((f) => /^global\..+\.css$/.test(f));
@@ -1389,7 +1382,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@chronicle/shared': join(__dirname, '..', 'shared'),
-        '@chronicle-ui-runtime': join(__dirname, 'src', 'ui-runtime', ACTIVE_UI_RUNTIME),
+        '@chronicle-ui-runtime': UI_RUNTIME_ROOT,
       },
     },
     define: {

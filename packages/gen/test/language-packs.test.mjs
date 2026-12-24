@@ -992,22 +992,24 @@ test('system reduced preferences are independent tokens and featured feedback us
   assert.match(criticalBase, /\.mtl-surface\.featured \{[\s\S]*?--comp-text-sec-hl: var\(--featured\);[\s\S]*?--card-glow: 0 0 16px var\(--featured\);/)
 })
 
-test('ui-runtime variants are resolved through one active-runtime contract', async () => {
+test('ui-runtime is fixed to the bundled aurora implementation', async () => {
   const layout = fs.readFileSync(`${template}src/components/layout/Layout.astro`, 'utf8')
   const astroConfig = fs.readFileSync(`${template}astro.config.mjs`, 'utf8')
-  const contract = fs.readFileSync(`${template}src/ui-runtime/contract.ts`, 'utf8')
-  const { pickUiRuntimeName } = await import('../../template-astro/src/ui-runtime/selection.ts')
 
-  assert.equal(pickUiRuntimeName(['aurora']), 'aurora')
-  assert.equal(pickUiRuntimeName(['aurora', 'zz-third-party', 'aa-third-party']), 'aa-third-party')
-  assert.match(layout, /import \{ pickUiRuntimeName \} from '\.\.\/\.\.\/ui-runtime\/selection'/)
-  assert.match(layout, /k\.match\(\/ui-runtime\\\/\(\[\^\/\]\+\)\\\/manifest\/\)/)
-  assert.doesNotMatch(layout, /const DEFAULT_UI_RUNTIME = 'aurora'/)
-  assert.match(astroConfig, /const ACTIVE_UI_RUNTIME = pickUiRuntimeName\(/)
-  assert.match(astroConfig, /'@chronicle-ui-runtime': join\(__dirname, 'src', 'ui-runtime', ACTIVE_UI_RUNTIME\)/)
+  assert.equal(fs.existsSync(`${template}src/ui-runtime/selection.ts`), false)
+  assert.equal(fs.existsSync(`${template}src/ui-runtime/contract.ts`), false)
+  assert.doesNotMatch(layout, /pickUiRuntimeName/)
+  assert.doesNotMatch(layout, /import\.meta\.glob\([^)]*ui-runtime\/\*/)
+  assert.match(layout, /import UiInit from '\.\.\/\.\.\/ui-runtime\/aurora\/components\/UiInit\.astro'/)
+  assert.match(layout, /import UiVars from '\.\.\/\.\.\/ui-runtime\/aurora\/components\/UiVars\.astro'/)
+  assert.match(layout, /import UiRuntime from '\.\.\/\.\.\/ui-runtime\/aurora\/components\/UiRuntime\.astro'/)
+  assert.match(layout, /const uiRuntimeManifest = defaultUiRuntime/)
+  assert.match(astroConfig, /const UI_RUNTIME_ROOT = join\(__dirname, 'src', 'ui-runtime', 'aurora'\)/)
+  assert.match(astroConfig, /'@chronicle-ui-runtime': UI_RUNTIME_ROOT/)
+  assert.doesNotMatch(astroConfig, /pickUiRuntimeName/)
 
-  // Component styles must go through the active-runtime alias. Only Layout may
-  // keep Aurora as the explicit fallback for optional runtime components.
+  // Shared component styles go through the ui-runtime alias. Only Layout may
+  // import the bundled implementation directly.
   const hardcoded = []
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -1025,25 +1027,27 @@ test('ui-runtime variants are resolved through one active-runtime contract', asy
     }
   }
   walk(`${template}src`)
-  assert.ok(hardcoded.length > 0, 'Layout fallback imports should remain explicit')
+  assert.ok(hardcoded.length > 0, 'Layout should import the bundled ui-runtime directly')
   assert.ok(hardcoded.every((hit) => hit.replaceAll('\\', '/').includes('components/layout/Layout.astro')), hardcoded.join('\n'))
   assert.ok(hardcoded.every((hit) => !hit.includes('/styles/')), hardcoded.join('\n'))
   assert.match(fs.readFileSync(`${template}src/pages/index.astro`, 'utf8'), /import '@chronicle-ui-runtime\/styles\/pages\/index\.css'/)
   assert.match(fs.readFileSync(`${template}src/components/content/BlogPostCard.astro`, 'utf8'), /import '@chronicle-ui-runtime\/styles\/components\/blog-post-card\.css'/)
 
   for (const token of ['--chr-seed-accent', '--chr-seed-tint', '--chr-seed-tint-strength-light', '--chr-seed-tint-strength-dark', '--chr-seed-surface-light', '--chr-seed-surface-dark']) {
-    assert.ok(layout.includes(token) || contract.includes(token), `missing engine seed ${token}`)
+    assert.ok(layout.includes(token), `missing engine seed ${token}`)
   }
   assert.match(layout, /--chr-seed-accent:\$\{accent\}.*--chr-seed-tint:\$\{colorTint \|\| 'transparent'\}/s)
   assert.match(layout, /--chr-seed-surface-light: \$\{backgroundColorLight\}/)
   assert.match(layout, /--chr-seed-surface-dark: \$\{backgroundColorDark\}/)
-  assert.match(fs.readFileSync(`${template}src/ui-runtime/README.md`, 'utf8'), /@chronicle-ui-runtime/)
-
-  const contractModule = await import('../../template-astro/src/ui-runtime/contract.ts')
-  for (const entry of contractModule.UI_RUNTIME_REQUIRED_STYLE_ENTRIES) {
-    assert.ok(fs.existsSync(path.join(template, 'src/ui-runtime/aurora', entry)), `default ui-runtime is missing contract entry ${entry}`)
-  }
-  for (const entry of contractModule.UI_RUNTIME_REQUIRED_MEDIA_ENTRIES) {
-    assert.ok(fs.existsSync(path.join(template, 'src/ui-runtime/aurora', entry)), `default ui-runtime is missing contract entry ${entry}`)
+  for (const entry of [
+    'manifest.ts',
+    'components/UiInit.astro',
+    'components/UiVars.astro',
+    'components/UiRuntime.astro',
+    'styles/global.css',
+    'styles/utilities.css',
+    'styles/critical/critical-base.css',
+  ]) {
+    assert.ok(fs.existsSync(path.join(template, 'src/ui-runtime/aurora', entry)), `bundled ui-runtime is missing ${entry}`)
   }
 })

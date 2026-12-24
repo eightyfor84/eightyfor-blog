@@ -79,6 +79,8 @@ Downstream repos: `npm run update` merges `upstream/main` into your branch and k
 
 ### Fixed
 
+- **Bundled ui-runtime is fixed**: removed ui-runtime directory scanning and active-runtime selection; Layout, critical CSS, and the `@chronicle-ui-runtime` alias now always use the bundled `src/ui-runtime/aurora` implementation. No additional ui-runtime directory can silently take over at build time.
+- **Localized tag search-link label**: tag search links now use the localized tag display name in their `aria-label` instead of the canonical raw tag.
 - **Homepage recent tag labels**: the homepage recent list now uses the same localized tag resolver and tag metadata as post cards and tag links, so explicit localized display names are shown consistently there too. Canonical tags and search-alias matching stay unchanged.
 - **Preset tag localized display defaults**: in the preset-tags editor, the first localized alias for each language now defaults to `display`; later aliases default to `alias`. Handwritten configs keep their existing semantics: a locale-qualified alias without `kind` is a display-name candidate, while an explicit `kind: alias` remains search-only. Added the missing `search.search` translation key used by the search button title.
 - **Carousel colours follow the site accent**: carousel CTA, active indicators, tinted surfaces, supporting copy and the CMS card-type tone now derive from `--accent` / `--accent-dark`; hard-coded emerald variants are used only as `var()` fallbacks when the host provides no accent token.

@@ -85,7 +85,7 @@ function tagClass(tag: string) {
             href={searchForTags + encodeURIComponent(tag)}
             class="tag-link"
             title={tagTitle(tag)}
-            aria-label={`Search for tag ${tag}`}
+            aria-label={`Search for tag ${tagLabel(tag)}`}
           >
             <span class="tag" class:list={[tagClass(tag)]}>{tagLabel(tag)}</span>
           </a>
