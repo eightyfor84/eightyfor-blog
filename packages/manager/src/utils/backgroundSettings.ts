@@ -126,19 +126,19 @@ export async function resolveBackgroundVideoUrlAsync(_scope: BackgroundScope): P
  */
 export async function convertBackgroundVideo(
   sourceUrl: string,
-  opts?: { posterExt?: string },
+  opts?: { posterExt?: string; maxHeight?: number; crf?: number; outputBase?: string },
 ): Promise<{ videoUrl: string; posterUrl: string } | null> {
   try {
     const isElectron = typeof window !== 'undefined' && !!(window as any).chronicleElectron?.isElectron
     if (isElectron) {
       const bridge = (window as any).chronicleElectron
-      const res = await bridge.convertBackgroundVideo({ sourceUrl, posterExt: opts?.posterExt })
+      const res = await bridge.convertBackgroundVideo({ sourceUrl, posterExt: opts?.posterExt, maxHeight: opts?.maxHeight, crf: opts?.crf, outputBase: opts?.outputBase })
       return res && res.success && res.videoUrl ? res : null
     }
     const resp = await fetch('/api/convert-video', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: sourceUrl, posterExt: opts?.posterExt }),
+      body: JSON.stringify({ source: sourceUrl, posterExt: opts?.posterExt, maxHeight: opts?.maxHeight, crf: opts?.crf, outputBase: opts?.outputBase }),
     })
     if (!resp.ok) return null
     const data = await resp.json()

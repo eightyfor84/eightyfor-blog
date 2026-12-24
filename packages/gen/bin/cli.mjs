@@ -41,6 +41,12 @@ switch (command) {
     });
     break
   }
+  case 'appearance': {
+    import('../src/commands/appearance.mjs').then(({ appearanceCommand }) => {
+      appearanceCommand(process.argv.slice(3));
+    });
+    break
+  }
   case 'plugin':
   case 'language': {
     import('../src/commands/packages.mjs').then(({ packageCommand }) => {
@@ -59,6 +65,7 @@ Usage: npx chronicle-gen <command> [options]
 Commands:
   build, b     Run Astro SSG build
   migrate, m   Upgrade a data directory to the current content model
+  appearance   Import design tokens from another Astro theme
   cdn, c       CDN cache management (purge, warm)
   plugin       Install or list plugin packages
   language     Install or list language pack packages

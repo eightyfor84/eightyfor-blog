@@ -25,7 +25,7 @@ the locked scheme is light or dark, the build strips the opposite color-mode CSS
 from component bundles, inline critical styles and plugin styles; locking to
 `follow` keeps both because the system still chooses. The cover fragment is
 self-contained in `data/homepage-cover.html` (falling back to
-`themes/aurora/default-cover.html`) and is intentionally outside critical and
+`ui-runtime/aurora/default-cover.html`) and is intentionally outside critical and
 token-seed generation; the surrounding `HomeCoverDeck` wrapper still uses the
 theme's homepage critical CSS. `homepage.coverDeck` selects one source: absent
 or `auto` keeps that legacy fallback, `theme` forces the bundled cover,
