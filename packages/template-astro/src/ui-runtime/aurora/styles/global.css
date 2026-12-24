@@ -374,6 +374,14 @@ h6{
   a:focus-visible > .mtl-surface.interactive.interactive--motion{
     transform: scale(var(--hover-scale, 1.02));
   }
+  /* Featured surfaces reuse the interactive--hl state feedback, but resolve
+     its border and glow to the site's featured colour. State-only: idle
+     surfaces stay neutral; spotlight hover/active/focus and listing
+     active/focus receive the featured-colour highlight. */
+  .mtl-surface.featured{
+    --comp-text-sec-hl: var(--featured);
+    --card-glow: 0 0 16px var(--featured);
+  }
   /* Listing (roster) surfaces — the Lite state model:
        idle           faint fill/border, no shadow
        hover          normal glass, no glow and no movement
@@ -1015,6 +1023,22 @@ body.backend::after{
     overflow: hidden;
     z-index: 0;
   }
+}
+
+/* System reduced transparency: disable backdrop blur and uplift glass alpha
+   to opaque without changing the user's performance-mode choice. */
+html[data-reduced-transparency="true"] {
+  --blur-alpha: 100% !important;
+  --glass-alpha: 100% !important;
+}
+html[data-reduced-transparency="true"] *,
+html[data-reduced-transparency="true"] *::before,
+html[data-reduced-transparency="true"] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-reduced-transparency="true"] .nav-header {
+  background: var(--app-bg-pri) !important;
 }
 
 /* Featured alternative when the accent is too close to the default gold. */

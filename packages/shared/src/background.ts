@@ -369,6 +369,49 @@ export function resolveMediaLayerStyle(layer: BackgroundLayer): Record<string, s
   }
   return { objectFit: mode === 'contain' ? 'contain' : mode === 'fill' ? 'fill' : 'cover' }
 }
+
+/** Cap for a full-viewport background video; decorative layers scale down from here. */
+export const FULLSCREEN_VIDEO_MAX_HEIGHT = 1080
+
+/**
+ * Target maximum height for a layer-owned video, derived from the explicit
+ * layer geometry only (never from a global blur radius). Full-screen/background
+ * layers keep the 1080p cap; tile/custom layers scaled below 100% get a lower
+ * cap proportional to their display scale (bounded to 360p..1080p).
+ */
+export function backgroundVideoMaxHeight(layer: Pick<BackgroundLayer, 'mode' | 'size'>): number {
+  const mode = layer.mode || 'cover'
+  const size = Number(layer.size ?? 100)
+  const scaledLayer = mode === 'custom' || mode === 'tile'
+  if (!scaledLayer || !Number.isFinite(size) || size >= 100) return FULLSCREEN_VIDEO_MAX_HEIGHT
+  const proportional = Math.round((FULLSCREEN_VIDEO_MAX_HEIGHT * Math.max(0, size)) / 100 / 2) * 2
+  return Math.max(360, Math.min(FULLSCREEN_VIDEO_MAX_HEIGHT, proportional))
+}
+
+export function isDecorativeVideoLayer(layer: Pick<BackgroundLayer, 'mode' | 'size'>): boolean {
+  return backgroundVideoMaxHeight(layer) < FULLSCREEN_VIDEO_MAX_HEIGHT
+}
+
+/** Stable output stem for a layer video encoded at `maxHeight`. */
+export function layerVideoOutputBase(sourceUrl: string, maxHeight: number): string {
+  const clean = String(sourceUrl || '').split(/[?#]/)[0]
+  let file = clean.split('/').pop() || 'video-layer'
+  try { file = decodeURIComponent(file) } catch {}
+  const stem = file.replace(/\.[^.]+$/, '').replace(/-h\d+$/i, '')
+  const safe = stem.normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') || 'video-layer'
+  const height = Math.max(144, Math.min(2160, Math.round(Number(maxHeight) || FULLSCREEN_VIDEO_MAX_HEIGHT)))
+  return `${safe}-h${height}`
+}
+
+/** True when the URL already points at the converted output for this target height. */
+export function isLayerVideoOutputAtHeight(sourceUrl: string, maxHeight: number): boolean {
+  const clean = String(sourceUrl || '').split(/[?#]/)[0]
+  if (!/\/data\/background\//.test(clean)) return false
+  let file = clean.split('/').pop() || ''
+  try { file = decodeURIComponent(file) } catch {}
+  return file === `${layerVideoOutputBase(clean, maxHeight)}.mp4`
+}
+
 export function normalizeBackgroundLayers(input: unknown): BackgroundLayer[] {
   if (!Array.isArray(input)) return []
   const out: BackgroundLayer[] = []
