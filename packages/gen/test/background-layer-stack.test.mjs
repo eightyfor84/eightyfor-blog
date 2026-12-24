@@ -4,8 +4,8 @@ import fs from 'node:fs'
 
 const root = new URL('../../', import.meta.url)
 const read = path => fs.readFileSync(new URL(path, root), 'utf8')
-const globalCss = read('template-astro/src/themes/aurora/styles/global.css')
-const criticalBase = read('template-astro/src/themes/aurora/styles/critical/critical-base.css')
+const globalCss = read('template-astro/src/skins/aurora/styles/global.css')
+const criticalBase = read('template-astro/src/skins/aurora/styles/critical/critical-base.css')
 const criticalCollection = read('template-astro/src/plugins/magazine/styles/critical.css')
 const collection = read('template-astro/src/plugins/magazine/CollectionDetail.astro')
 

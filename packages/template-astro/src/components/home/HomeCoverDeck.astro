@@ -1,10 +1,10 @@
 ---
-// 封面片段 = 独立的 HTML 文件：data/homepage-cover.html（站点覆盖）→ themes/aurora/default-cover.html（主题默认，?raw 打包）。
+// 封面片段 = 独立的 HTML 文件：data/homepage-cover.html（站点覆盖）→ skins/aurora/default-cover.html（主题默认，?raw 打包）。
 // 只有这个片段豁免 critical 与 token 种子化；HomeCoverDeck 外层布局仍由 critical-home/主题组件层覆盖。
 // 约定：封面片段自带 <style>，随 set:html 注入 body → 首帧生效，不依赖 critical 覆盖（防 CLS）。
 // 占位符（统一替换）：{{siteTitle}} {{siteDescription}} {{themePostPath}} {{locale}}
-import '@chronicle-theme/styles/components/home-cover-deck.css';
-import defaultCoverHtml from '@chronicle-theme/default-cover.html?raw';
+import '@chronicle-skin/styles/components/home-cover-deck.css';
+import defaultCoverHtml from '@chronicle-skin/default-cover.html?raw';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { getPluginSlotMap } from '../../plugins';
