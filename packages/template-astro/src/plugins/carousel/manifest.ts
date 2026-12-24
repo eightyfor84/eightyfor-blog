@@ -5,6 +5,7 @@ import carouselCritical from './styles.css?raw';
 import { resolveCarouselOptions } from './runtime';
 import { resolveCarouselImage } from './data';
 import { isResponsiveRaster, responsiveSrcset } from '../../utils/content/responsiveImage';
+import { responsiveWidthsForSource } from '../../utils/content/responsiveImageSource';
 import { withBase } from '../../utils/routing/basePath';
 
 export const carousel: PluginManifest = {
@@ -40,13 +41,16 @@ export const carousel: PluginManifest = {
     if (!src || /^https?:/i.test(src)) return [];
     const absolute = withBase(src);
     if (isResponsiveRaster(src)) {
-      return [{
-        as: 'image' as const,
-        type: 'image/avif',
-        imagesrcset: responsiveSrcset(absolute, 'avif'),
-        imagesizes: '(max-width: 768px) 100vw, 1200px',
-        fetchpriority: 'high' as const,
-      }];
+      const widths = responsiveWidthsForSource(src, 'hero');
+      if (widths.length) {
+        return [{
+          as: 'image' as const,
+          type: 'image/avif',
+          imagesrcset: responsiveSrcset(absolute, 'avif', widths),
+          imagesizes: '(max-width: 768px) 100vw, 1200px',
+          fetchpriority: 'high' as const,
+        }];
+      }
     }
     return [{ as: 'image' as const, href: absolute, fetchpriority: 'high' as const }];
   },

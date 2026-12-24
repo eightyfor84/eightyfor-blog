@@ -43,10 +43,11 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
     data-interval={options.interval}
     data-loop={options.loop ? 'true' : 'false'}
     data-pause-on-hover={options.pauseOnHover ? 'true' : 'false'}
-    style={`--carousel-fit:${options.imageFit}`}
+    style={`--carousel-fit:${options.imageFit};--carousel-progress-duration:${options.interval}ms`}
     role="region"
     aria-roledescription={carouselRole}
     aria-label={label}
+    data-show-progress={options.showProgress ? 'true' : 'false'}
   >
     <div class="site-carousel__viewport" aria-live={options.autoplay ? 'off' : 'polite'}>
       {slides.map((slide, index) => (
@@ -68,6 +69,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
               src={resolveCarouselImage(slide.image)}
               alt={slide.alt || slide.title}
               class="site-carousel__image"
+              usage={isCard ? 'carousel' : 'hero'}
               loading="eager"
               fetchpriority="high"
               decoding="async"
@@ -82,6 +84,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
                 src={resolveCarouselImage(slide.image)}
                 alt={slide.alt || slide.title}
                 class="site-carousel__image"
+                usage={isCard ? 'carousel' : 'hero'}
                 loading="lazy"
                 fetchpriority="low"
                 decoding="async"
@@ -102,7 +105,9 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
                     role="tab"
                     aria-selected={dotIndex === 0 ? 'true' : 'false'}
                     aria-label={dotLabel(dotIndex)}
-                  ></button>
+                  >
+                    {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+                  </button>
                 ))}
               </div>
             )}
@@ -143,11 +148,13 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
             type="button"
             class:list={['site-carousel__dot', index === 0 ? 'is-active' : '']}
             data-carousel-dot
-            data-carousel-index={index}
-            role="tab"
-            aria-selected={index === 0 ? 'true' : 'false'}
-            aria-label={dotLabel(index)}
-          ></button>
+          data-carousel-index={index}
+          role="tab"
+          aria-selected={index === 0 ? 'true' : 'false'}
+          aria-label={dotLabel(index)}
+        >
+          {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+        </button>
         ))}
       </div>
     )}
@@ -170,11 +177,9 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const autoplay = carousel.dataset.autoplay !== 'false'
         const interval = Math.max(2000, Number(carousel.dataset.interval) || 5000)
         const pauseOnHover = carousel.dataset.pauseOnHover !== 'false'
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         let index = 0
         let timer = 0
         let hoverPaused = false
-        let focusPaused = false
         let warming = false
 
         const hydrateSlide = (targetIndex: number) => {
@@ -227,15 +232,47 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           warmNextSlide()
         }
 
-        const stop = () => { if (timer) { window.clearInterval(timer); timer = 0 } }
+        // The deck renders its dot row inside each slide (only the active slide
+        // is visible), so there can be several .is-active progress bars. Only
+        // the bar owned by the active slide is the clock for the deck; the card
+        // keeps a single dot row outside the slides.
+        const activeProgressBar = () => slides[index]?.querySelector<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress')
+          || carousel.querySelector<HTMLElement>('.site-carousel__dots .site-carousel__dot.is-active .site-carousel__dot-progress')
+        const restartProgress = () => {
+          const bar = activeProgressBar()
+          if (!bar) return
+          bar.style.animation = 'none'
+          void bar.offsetWidth
+          bar.style.animation = ''
+        }
+        const stop = () => {
+          if (timer) { window.clearTimeout(timer); timer = 0 }
+          carousel.dataset.carouselPaused = 'true'
+        }
+        const advance = () => {
+          if (!autoplay || hoverPaused) return
+          if (!loop && index === slides.length - 1) { stop(); return }
+          setCurrent(index + 1)
+          start()
+        }
         const start = () => {
-          stop()
-          if (!autoplay || reduced || hoverPaused || focusPaused) return
-          timer = window.setInterval(() => {
-            if (document.hidden) return
-            if (!loop && index === slides.length - 1) { stop(); return }
-            setCurrent(index + 1)
-          }, interval)
+          if (timer) { window.clearTimeout(timer); timer = 0 }
+          if (!autoplay) { carousel.dataset.carouselRunning = 'false'; return }
+          if (hoverPaused) { carousel.dataset.carouselPaused = 'true'; return }
+          carousel.dataset.carouselPaused = 'false'
+          carousel.dataset.carouselRunning = 'true'
+          // When the progress bar is available it is the clock: the slide
+          // advances on its animationend event, so there is no separate timeout
+          // that can drift behind a bar that already reached 100%. Headless or
+          // progress-disabled carousels keep the timer fallback.
+          if (!activeProgressBar()) {
+            timer = window.setTimeout(() => {
+              timer = 0
+              if (document.hidden) return
+              advance()
+            }, interval)
+          }
+          restartProgress()
         }
         const go = (delta: number) => {
           const target = index + delta
@@ -251,10 +288,25 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         }))
         carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; stop() } })
         carousel.addEventListener('mouseleave', () => { hoverPaused = false; start() })
-        carousel.addEventListener('focusin', () => { focusPaused = true; stop() })
-        carousel.addEventListener('focusout', (event) => {
-          if (!carousel.contains(event.relatedTarget as Node | null)) { focusPaused = false; start() }
+        carousel.addEventListener('animationend', (event) => {
+          const target = event.target as HTMLElement | null
+          if (!target?.classList.contains('site-carousel__dot-progress')) return
+          if (target !== activeProgressBar()) return
+          if (carousel.dataset.carouselRunning !== 'true' || carousel.dataset.carouselPaused === 'true') return
+          advance()
         })
+        // Minimized/hidden windows pause the timer entirely. Clearing the
+        // timeout prevents a throttled interval from catching up with a burst
+        // of slide changes when the window is restored.
+        const onVisibilityChange = () => {
+          if (!carousel.isConnected) {
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+            return
+          }
+          if (document.hidden) stop()
+          else if (autoplay && !hoverPaused) start()
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange)
         setCurrent(0)
         start()
       })
