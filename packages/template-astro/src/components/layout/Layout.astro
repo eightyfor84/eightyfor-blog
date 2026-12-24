@@ -18,6 +18,7 @@ import { theme as auroraTheme } from '../../themes/aurora/manifest';
 import AuroraThemeInit from '../../themes/aurora/components/ThemeInit.astro';
 import AuroraThemeVars from '../../themes/aurora/components/ThemeVars.astro';
 import AuroraThemeRuntime from '../../themes/aurora/components/ThemeRuntime.astro';
+import { pickThemeName } from '../../themes/selection';
 import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
 import chronicleMarkdownMathCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.math.css?url';
 import chronicleMarkdownMermaidCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.mermaid.css?url';
@@ -27,20 +28,18 @@ import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveR
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url';
+import { responsiveSrcset, responsiveVariant } from '../../utils/content/responsiveImage';
+import { responsiveWidthsForSource } from '../../utils/content/responsiveImageSource';
 
-const DEFAULT_THEME = 'aurora';
 const themeManifests = import.meta.glob('../../themes/*/manifest.*', {
   eager: true,
   import: 'default',
 });
-const themeName =
-  Object.keys(themeManifests)
-    .map((k) => k.match(/themes\/([^/]+)\/manifest/)?.[1])
-    .filter((n): n is string => !!n && n !== DEFAULT_THEME)
-    .sort()[0] ?? DEFAULT_THEME;
-const themeManifest = themeName === DEFAULT_THEME
-  ? auroraTheme
-  : (themeManifests[Object.keys(themeManifests).find((k) => k.includes(`/themes/${themeName}/manifest`)) ?? ''] ?? auroraTheme) as typeof auroraTheme;
+const themeNames = Object.keys(themeManifests)
+  .map((k) => k.match(/themes\/([^/]+)\/manifest/)?.[1])
+  .filter((n): n is string => !!n);
+const themeName = pickThemeName(themeNames);
+const themeManifest = (themeManifests[Object.keys(themeManifests).find((k) => k.includes(`/themes/${themeName}/manifest`)) ?? ''] ?? auroraTheme) as typeof auroraTheme;
 
 const themeComponents = import.meta.glob('../../themes/*/components/*.astro', {
   eager: true,
@@ -251,6 +250,10 @@ const tintStrength = resolveColorTintStrength(settings?.colorTintStrength);
 const tintStyle = colorTint
   ? `--color-tint:${colorTint};--tint-strength-light:${tintStrength.light};--tint-strength-dark:${tintStrength.dark}`
   : '';
+// Engine-owned seeds are the third-party theme input contract. The legacy
+// Aurora variables remain alongside them while existing themes migrate.
+const seedTintStrength = colorTint ? tintStrength : { light: '0%', dark: '0%' };
+const seedStyle = `--chr-seed-accent:${accent};--chr-seed-tint:${colorTint || 'transparent'};--chr-seed-tint-strength-light:${seedTintStrength.light};--chr-seed-tint-strength-dark:${seedTintStrength.dark}`;
 
 function accentIsGoldLike(value: string): boolean {
   const m = String(value || '').trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -404,6 +407,31 @@ function layerImageFit(layer: BackgroundLayer) {
   return 'cover';
 }
 
+/** CSS url() with a safely quoted image path. */
+function bgCssUrl(value: string): string {
+  return `url("${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}")`;
+}
+
+/**
+ * Tile/custom layers paint a CSS background, so they cannot use <picture>.
+ * image-set() offers the same compressed AVIF/WebP candidates; the first
+ * declaration is the fallback for engines without image-set() support. The
+ * chosen width follows the fullscreen background rule (720w or 1440w, one only).
+ */
+function bgCssImageDeclarations(imageUrl: string): string[] {
+  if (!imageUrl) return [];
+  const widths = responsiveWidthsForSource(imageUrl, 'hero');
+  if (!widths.length) return [`background-image:${bgCssUrl(imageUrl)}`];
+  const width = widths[0];
+  const avif = responsiveVariant(imageUrl, width, 'avif');
+  const webp = responsiveVariant(imageUrl, width, 'webp');
+  return [
+    `background-image:${bgCssUrl(webp)}`,
+    `background-image:-webkit-image-set(${bgCssUrl(avif)} type("image/avif"), ${bgCssUrl(webp)} type("image/webp"))`,
+    `background-image:image-set(${bgCssUrl(avif)} type("image/avif"), ${bgCssUrl(webp)} type("image/webp"))`,
+  ];
+}
+
 function htmlLayerStyle(layer: BackgroundLayer) {
   const resolved = resolvePresetParams(layer.preset, layer.params || {});
   const type = layer.htmlType || 'fx';
@@ -551,8 +579,8 @@ if (hasBackgroundMedia) {
   }
 }
 if (hasSurfaceLight || hasSurfaceDark) {
-  if (hasSurfaceLight) backgroundCss += `:root { --bg-surface-color-light: ${backgroundColorLight}; }\n`;
-  if (hasSurfaceDark) backgroundCss += `:root { --bg-surface-color-dark: ${backgroundColorDark}; }\n`;
+  if (hasSurfaceLight) backgroundCss += `:root { --bg-surface-color-light: ${backgroundColorLight}; --chr-seed-surface-light: ${backgroundColorLight}; }\n`;
+  if (hasSurfaceDark) backgroundCss += `:root { --bg-surface-color-dark: ${backgroundColorDark}; --chr-seed-surface-dark: ${backgroundColorDark}; }\n`;
   backgroundCss += ':root { --bg-surface-color: var(--bg-surface-color-dark, var(--app-bg-pri)); }\n';
   backgroundCss += ':root[data-theme="light"] { --bg-surface-color: var(--bg-surface-color-light, var(--app-bg-pri)); }\n';
   backgroundCss += '@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg-surface-color: var(--bg-surface-color-light, var(--app-bg-pri)); } }\n';
@@ -575,7 +603,7 @@ const analyticsBackend = analyticsEnabled ? String(analyticsCfg.backend || '') :
 const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaMeasurementId || '').trim();
 ---
 <!DOCTYPE html>
-<html lang={htmlLang} data-base={BASE_PATH} data-site-base={siteBasePath} data-locale-segment={languageMode === 'multi' ? routeLocale : ''} data-language-mode={languageMode} data-color-mode={colorMode} data-color-scheme={colorScheme} data-theme={staticColorScheme} class={"immersive"} data-perf-default={defaultPerformanceMode} data-featured-alt={featuredAlt ? "true" : undefined} data-color-tint={colorTint ? rawColorTint : undefined} style={`--accent-base:${accent}${tintStyle ? `;${tintStyle}` : ''}`}>
+<html lang={htmlLang} data-base={BASE_PATH} data-site-base={siteBasePath} data-locale-segment={languageMode === 'multi' ? routeLocale : ''} data-language-mode={languageMode} data-color-mode={colorMode} data-color-scheme={colorScheme} data-theme={staticColorScheme} class={"immersive"} data-perf-default={defaultPerformanceMode} data-featured-alt={featuredAlt ? "true" : undefined} data-color-tint={colorTint ? rawColorTint : undefined} style={`${seedStyle};--accent-base:${accent}${tintStyle ? `;${tintStyle}` : ''}`}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -794,15 +822,20 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
       </defs>
     </svg>
     <!-- 背景层 - 使用transition:persist保持跨页面持久化 -->
-    <div id="chr-bg-layer" transition:persist="background-layer" data-bg-image={fallbackBgAttr}>
+    <!-- The inline isolation is a hard guarantee: every .bg-layer z-index is
+         local to this stack, so even a layer with z-index >= 1 cannot rise above
+         #app / detail-cover-bg when theme CSS or a cascade override is missing. -->
+    <div id="chr-bg-layer" transition:persist="background-layer" data-bg-image={fallbackBgAttr} style="isolation:isolate;z-index:var(--chr-z-background)">
       <div class="bg-surface"></div>
       {[...backgroundLayers].reverse().map((layer) => {
         const themeClass = layer.displayMode === 'light' ? 'bg-layer--light-only' : layer.displayMode === 'dark' ? 'bg-layer--dark-only' : '';
         if (layer.type === 'image') {
-          // Per-layer fit: cover/contain/fill map to object-fit (the image keeps
-          // its natural decoding path); tile and custom need background-size /
-          // background-position, which an <img> cannot express.
+          // Per-layer fit: cover/contain/fill map to object-fit and emit a
+          // <picture> with compressed AVIF/WebP candidates; tile and custom
+          // need background-size / background-position, so their CSS uses
+          // image-set() with the same compressed candidates.
           const imageUrl = layer.src || layer.fallback || '';
+          const imageWidths = responsiveWidthsForSource(imageUrl, 'hero');
           const tiled = layer.mode === 'tile';
           const custom = layer.mode === 'custom';
           const mediaOpacity = layer.opacity != null ? layer.opacity / 100 : undefined;
@@ -811,27 +844,50 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
               <div
                 class:list={['bg-layer', 'bg-layer-image', themeClass]}
                 data-bg-src={imageUrl}
-                style={{
-                  opacity: mediaOpacity,
-                  backgroundImage: `url("${imageUrl}")`,
-                  backgroundSize: `${Number(layer.size ?? 100)}%`,
-                  backgroundPosition: custom ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0',
-                  backgroundRepeat: tiled ? 'repeat' : 'no-repeat',
-                }}
+                style={[
+                  ...(mediaOpacity != null ? [`opacity:${mediaOpacity}`] : []),
+                  ...bgCssImageDeclarations(imageUrl),
+                  `background-size:${Number(layer.size ?? 100)}%`,
+                  `background-position:${custom ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0'}`,
+                  `background-repeat:${tiled ? 'repeat' : 'no-repeat'}`,
+                ].join(';')}
               />
             );
           }
           return (
             <div class:list={['bg-layer', 'bg-layer-image', themeClass]} data-bg-src={layer.src || ''} style={{ opacity: mediaOpacity }}>
-              {imageUrl ? <img class="bg-layer-image-src" src={imageUrl} alt="" style={{ objectFit: layerImageFit(layer) }} /> : null}
+              {imageUrl ? (
+                <picture>
+                  {imageWidths.length ? (
+                    <>
+                      <source srcset={responsiveSrcset(imageUrl, 'avif', imageWidths)} type="image/avif" sizes="100vw" />
+                      <source srcset={responsiveSrcset(imageUrl, 'webp', imageWidths)} type="image/webp" sizes="100vw" />
+                    </>
+                  ) : null}
+                  <img class="bg-layer-image-src" src={imageUrl} alt="" style={{ objectFit: layerImageFit(layer) }} />
+                </picture>
+              ) : null}
             </div>
           );
         }
         if (layer.type === 'video') {
+          const posterUrl = layer.fallback || '';
+          const posterWidths = responsiveWidthsForSource(posterUrl, 'hero');
           return (
             <div class:list={['bg-layer', 'bg-layer-video', themeClass]} style={{ opacity: layer.opacity != null ? layer.opacity / 100 : undefined }}>
-              {layer.fallback ? <img class="bg-layer-fallback" src={layer.fallback} alt="" /> : null}
+              {posterUrl ? (
+                <picture>
+                  {posterWidths.length ? (
+                    <>
+                      <source srcset={responsiveSrcset(posterUrl, 'avif', posterWidths)} type="image/avif" sizes="100vw" />
+                      <source srcset={responsiveSrcset(posterUrl, 'webp', posterWidths)} type="image/webp" sizes="100vw" />
+                    </>
+                  ) : null}
+                  <img class="bg-layer-fallback" src={posterUrl} alt="" />
+                </picture>
+              ) : null}
               <video
+                class="bg-video"
                 muted
                 loop={layer.loop !== false}
                 playsinline

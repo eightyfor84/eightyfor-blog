@@ -1,5 +1,5 @@
 import { defineConfig, envField } from 'astro/config';
-import { readFileSync, existsSync, readdirSync, copyFileSync, mkdirSync, statSync, writeFileSync, rmSync, createReadStream } from 'fs';
+import { readFileSync, existsSync, readdirSync, copyFileSync, mkdirSync, statSync, writeFileSync, rmSync, createReadStream, renameSync, unlinkSync } from 'fs';
 import { createHash } from 'crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'url';
@@ -13,13 +13,22 @@ import { withBuildProfile, flushProfile } from '../gen/src/builder/profile.mjs';
 import { normalizePostIndex } from '../shared/src/postIndex.ts';
 import { assignCollectionSlugs } from '../shared/src/collections.ts';
 import { readFriendStoryTerms } from './src/plugins/friends/data.ts';
+import { pickThemeName } from './src/themes/selection.ts';
 import { loadMergedSiteConfig } from './src/utils/site/pluginConfigs.ts';
 import { resolveLanguageSettings } from './src/utils/site/languageSettings.ts';
 import { siteConfig as routeSiteConfig } from './src/site.config.ts';
 import { pruneColorModeCss } from './src/utils/css/pruneColorMode.mjs';
+import { IMAGE_WIDTHS as PIPELINE_IMAGE_WIDTHS, createMarkupReader, planImageWork, variantCacheKey } from './astro-media-pipeline.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const THEMES_DIR = join(__dirname, 'src', 'themes');
+const ACTIVE_THEME = pickThemeName(
+  readdirSync(THEMES_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => readdirSync(join(THEMES_DIR, name)).some((file) => /^manifest\./.test(file))),
+);
 const pkg = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf-8'));
 // Single source of truth for the template version: the root package.json.
 const rootPkg = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf-8'));
@@ -54,7 +63,12 @@ const MULTI_SINGLE_BUILD = process.env.CHRONICLE_MULTI_SINGLE_BUILD === '1';
 const IMG_RE = /\.(jpg|jpeg|png|gif)$/i;
 
 /** Responsive image widths emitted for jpg/jpeg/png sources (see utils/responsiveImage.ts). */
-const IMAGE_WIDTHS = [360, 480, 960, 1440];
+const IMAGE_WIDTHS = [160, 360, 720, 1440];
+// Keep the literal above for the source-level contract tests; runtime work uses
+// the shared list exported by the pipeline helper.
+if (PIPELINE_IMAGE_WIDTHS.join(',') !== IMAGE_WIDTHS.join(',')) {
+  throw new Error('[chronicle-asset-pipeline] image width ladder is out of sync');
+}
 
 // ── Background video guardrail ────────────────────────────
 // Videos are copied verbatim (sharp can't decode them), so an oversized source
@@ -1034,7 +1048,8 @@ export default defineConfig({
               // 布局（CLS）。构建期比对 base 是否 ⊇ global 层内的布局属性且
               // 值一致——不一致仅告警（不 fail），提示同步 critical-base。
               try {
-                const baseCss = baseCssCache ??= readFileSync(join(__dirname, 'src', 'themes', 'aurora', 'styles', 'critical', 'critical-base.css'), 'utf-8');
+                const baseCssPath = join(__dirname, 'src', 'themes', ACTIVE_THEME, 'styles', 'critical', 'critical-base.css');
+                const baseCss = baseCssCache ??= existsSync(baseCssPath) ? readFileSync(baseCssPath, 'utf-8') : '';
                 const astroDir = join(outDir, '_astro');
                 const globals = readdirSync(astroDir).filter((f) => /^global\..+\.css$/.test(f));
                 for (const g of globals) {
@@ -1374,6 +1389,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@chronicle/shared': join(__dirname, '..', 'shared'),
+        '@chronicle-theme': join(__dirname, 'src', 'themes', ACTIVE_THEME),
       },
     },
     define: {
@@ -1680,6 +1696,7 @@ export default defineConfig({
               const [, basePath, widthText, format] = match;
               const width = Number(widthText);
               if (!Number.isFinite(width) || width <= 0) return next();
+              if (!IMAGE_WIDTHS.includes(width)) return next();
 
               // Map a public URL to the source file on disk.
               const candidates = [];
@@ -1703,6 +1720,11 @@ export default defineConfig({
 
               const sharp = await loadSharp();
               if (!sharp) return next();
+              // Never synthesize (or upscale to) a tier wider than the source.
+              try {
+                const metadata = await sharp(source).metadata();
+                if (!Number(metadata.width) || width > Number(metadata.width)) return next();
+              } catch { return next(); }
               const key = source + '|' + sourceStat.mtimeMs + '|' + width + '|' + format;
               try {
                 let buffer = variantCache.get(key);
@@ -1733,6 +1755,10 @@ export default defineConfig({
             const distDir = BUILD_OUT_DIR;
             const cache = loadCache();
             let hits = 0, misses = 0;
+            // Demand is derived from the finished HTML and stylesheets. Both
+            // inline styles (in HTML) and emitted CSS files are consulted once
+            // into a Set; the same reference list validates the result later.
+            const markup = createMarkupReader(distDir, BASE_PATH);
 
             /**
              * Copy a directory tree to dist, skipping .md and hidden files.
@@ -1759,62 +1785,72 @@ export default defineConfig({
 
                   if (!sharp || !IMG_RE.test(name)) continue;
                   const base = parse(name).name;
-                  const destWebp = join(destDir, `${base}.webp`);
-                  const destAvif = join(destDir, `${base}.avif`);
+                  // Unreferenced images never need metadata or a source hash.
+                  if (!markup.hasSource(rel, base)) continue;
                   const persistDir = join(IMAGE_CACHE_DIR, rel);
-                  const persistWebp = join(persistDir, `${base}.webp`);
-                  const persistAvif = join(persistDir, `${base}.avif`);
-
-                  // Width variants for responsive srcset (jpg/jpeg/png only — GIF
-                  // stays animated, SVG is vector). Every width is emitted, even
-                  // beyond the source width, so markup can list them without
-                  // knowing the intrinsic size.
-                  const responsiveWidths = /\.(gif)$/i.test(name) ? [] : IMAGE_WIDTHS;
-                  const variantFiles = responsiveWidths.map((width) => ({
-                    width,
-                    webp: `${base}-${width}w.webp`,
-                    avif: `${base}-${width}w.avif`,
-                  }));
-
-                  // Content-hash cache key
+                  let intrinsicWidth = 0;
+                  try { intrinsicWidth = Number((await sharp(src).metadata()).width) || 0; } catch { /* unreadable image */ }
+                  // Width variants for responsive srcset (GIF stays animated;
+                  // SVG is not matched above). Only referenced candidates the
+                  // source is wide enough for are planned — never upscaled.
+                  const plan = planImageWork({
+                    name,
+                    relDir: rel,
+                    intrinsicWidth,
+                    hasFile: (dirRel, file) => markup.has(dirRel, file),
+                  });
                   const hash = createHash('sha256').update(readFileSync(src)).digest('hex');
-
-                  // Cache hit: source unchanged AND every persistent variant exists → copy into dist
-                  const variantsCached = variantFiles.every(({ webp, avif }) =>
-                    existsSync(join(persistDir, webp)) && existsSync(join(persistDir, avif)));
-                  if (cache[src] === hash && existsSync(persistWebp) && existsSync(persistAvif) && variantsCached) {
-                    try { copyFileSync(persistWebp, destWebp); } catch (_) {}
-                    try { copyFileSync(persistAvif, destAvif); } catch (_) {}
-                    for (const { webp, avif } of variantFiles) {
-                      try { copyFileSync(join(persistDir, webp), join(destDir, webp)); } catch (_) {}
-                      try { copyFileSync(join(persistDir, avif), join(destDir, avif)); } catch (_) {}
-                    }
-                    hits++;
-                    continue;
+                  const required = [];
+                  if (plan.needBaseWebp) required.push({ file: plan.baseWebp, width: null, format: 'webp', quality: webpQuality });
+                  if (plan.needBaseAvif) required.push({ file: plan.baseAvif, width: null, format: 'avif', quality: avifQuality });
+                  for (const v of plan.variantFiles) {
+                    if (v.needWebp) required.push({ file: v.webp, width: v.width, format: 'webp', quality: webpQuality });
+                    if (v.needAvif) required.push({ file: v.avif, width: v.width, format: 'avif', quality: avifQuality });
                   }
+                  // No actual reference → leave the original alone and do not
+                  // encode or copy any compressed variant.
+                  if (!required.length) continue;
 
-                  misses++;
-                  mkdirSync(persistDir, { recursive: true });
-                  const effort = aggressive ? 6 : 4;
-                  // Encode the base pair + every width variant with bounded
-                  // concurrency: the sequential loop left the CPU idle between
-                  // native sharp calls. Per-image failures stay non-fatal.
-                  const encodeTasks = [
-                    () => sharp(src).webp({ quality: webpQuality, effort }).toFile(persistWebp),
-                    () => sharp(src).avif({ quality: avifQuality, effort }).toFile(persistAvif),
-                    ...variantFiles.flatMap(({ width, webp, avif }) => [
-                      () => sharp(src).resize({ width }).webp({ quality: webpQuality, effort }).toFile(join(persistDir, webp)),
-                      () => sharp(src).resize({ width }).avif({ quality: avifQuality, effort }).toFile(join(persistDir, avif)),
-                    ]),
-                  ];
-                  await runWithConcurrency(encodeTasks, IMAGE_CONCURRENCY);
-                  try { copyFileSync(persistWebp, destWebp); } catch (_) {}
-                  try { copyFileSync(persistAvif, destAvif); } catch (_) {}
-                  for (const { webp, avif } of variantFiles) {
-                    try { copyFileSync(join(persistDir, webp), join(destDir, webp)); } catch (_) {}
-                    try { copyFileSync(join(persistDir, avif), join(destDir, avif)); } catch (_) {}
+                  const toEncode = [];
+                  for (const item of required) {
+                    const key = variantCacheKey(src, item.width, item.format, item.quality);
+                    const persistFile = join(persistDir, item.file);
+                    // Per-variant cache: source hash + width + format + quality.
+                    if (existsSync(persistFile) && cache[key] === hash) continue;
+                    toEncode.push({ ...item, key, persistFile });
                   }
-                  cache[src] = hash;
+                  if (!toEncode.length) { hits++; }
+                  else {
+                    misses++;
+                    mkdirSync(persistDir, { recursive: true });
+                    const effort = aggressive ? 6 : 4;
+                    const encodedKeys = new Set();
+                    const encodeTasks = toEncode.map((item) => async () => {
+                      const tmpFile = `${item.persistFile}.${process.pid}.${item.format}.tmp`;
+                      try {
+                        const pipeline = item.width == null ? sharp(src) : sharp(src).resize({ width: item.width });
+                        await (item.format === 'avif'
+                          ? pipeline.avif({ quality: item.quality, effort })
+                          : pipeline.webp({ quality: item.quality, effort })
+                        ).toFile(tmpFile);
+                        renameSync(tmpFile, item.persistFile);
+                        encodedKeys.add(item.key);
+                      } catch {
+                        try { unlinkSync(tmpFile); } catch (_) {}
+                      }
+                    });
+                    await runWithConcurrency(encodeTasks, IMAGE_CONCURRENCY);
+                    for (const item of toEncode) if (encodedKeys.has(item.key)) cache[item.key] = hash;
+                  }
+                  // Copy only variants that are valid for the current source
+                  // hash; a failed re-encode must not leak a stale old file.
+                  for (const item of required) {
+                    const key = variantCacheKey(src, item.width, item.format, item.quality);
+                    if (cache[key] !== hash) continue;
+                    const persistFile = join(persistDir, item.file);
+                    if (!existsSync(persistFile)) continue;
+                    try { copyFileSync(persistFile, join(destDir, item.file)); } catch (_) {}
+                  }
                 }
               }
             }
@@ -1896,8 +1932,18 @@ export default defineConfig({
               writeFileSync(join(distDir, 'site.webmanifest'), JSON.stringify(manifest, null, 2) + '\n');
             } catch (error) {
               console.warn('[chronicle-brand-manifest] could not write site.webmanifest:', error.message);
-            }            saveCache();
+            }
+            saveCache();
             if (sharp) console.log(`[chronicle-asset-pipeline] ${hits} hits, ${misses} misses`);
+            // Every compressed URL that the finished HTML/CSS asks for must
+            // exist in dist. Failing the build here is deliberate: a typo, a
+            // missing source or a no-upscale refusal must not ship broken URLs.
+            const missingCompressed = markup.missingReferences();
+            if (missingCompressed.length) {
+              const sample = missingCompressed.slice(0, 20).map((m) => `${m.url} (from ${m.source})`).join('\n  ');
+              console.error(`[chronicle-asset-pipeline] ${missingCompressed.length} referenced compressed URL(s) are missing:\n  ${sample}`);
+              throw new Error(`[chronicle-asset-pipeline] ${missingCompressed.length} compressed reference(s) in built HTML/CSS do not exist in dist`);
+            }
           },
         };
       })(),

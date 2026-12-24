@@ -341,6 +341,18 @@ test('carousel plugin ships as a cover provider and enabled-only card type with 
   })
   assert.equal(options.interval, 2000)
   assert.equal(options.source, 'recent')
+  assert.equal(options.showProgress, true)
+  assert.equal(normalizeCarousel({ showProgress: false }).showProgress, false)
+  assert.equal(pickCarouselDefaults({ showProgress: false }).showProgress, false)
+  assert.equal(options.transition, 'slide')
+  assert.equal(options.parallax, 0)
+  assert.equal(normalizeCarousel({ transition: 'fade', parallax: 150 }).transition, 'fade')
+  assert.equal(normalizeCarousel({ transition: 'instant', parallax: 150 }).transition, 'instant')
+  assert.equal(normalizeCarousel({ transition: 'bogus', parallax: 999 }).transition, 'slide')
+  assert.equal(normalizeCarousel({ parallax: 999 }).parallax, 200)
+  assert.equal(normalizeCarousel({ parallax: -5 }).parallax, 0)
+  assert.equal(pickCarouselDefaults({ transition: 'instant', parallax: 75 }).transition, 'instant')
+  assert.equal(pickCarouselDefaults({ transition: 'instant', parallax: 75 }).parallax, 75)
   assert.equal(options.slides.length, 2)
   assert.equal(options.slides[0].title, 'A')
   assert.equal(options.slides[0].link, '')
@@ -760,18 +772,17 @@ test('Aurora carries the merged spotlight and listing surface materials', () => 
   assert.ok(listing.some((file) => file.endsWith('search-engine.ts')))
 })
 
-test('site data uses the renamed color scheme key and the scaffold starter pins defaults', () => {
-  for (const file of [
-    `${repo}data/site.yml`,
-    `${repo}packages/create-chronicle-blog/starter/data/site.yml`,
-  ]) {
-    const text = fs.readFileSync(file, 'utf8')
-    assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
-    assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
-    assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
-    assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
-    assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
-  }
+test('the scaffold starter uses the renamed color scheme key and pins defaults', () => {
+  // data/site.yml is user-editable: downstream sites may still carry legacy
+  // appearance.theme / appearance.locale keys (the template keeps those
+  // readable for 4.x compatibility), so only the scaffold starter is asserted.
+  const file = `${repo}packages/create-chronicle-blog/starter/data/site.yml`
+  const text = fs.readFileSync(file, 'utf8')
+  assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
+  assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
+  assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
+  assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
+  assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
 
   // data/site.yml is user-editable (the current workspace data has Color Wash
   // on); only the scaffold starter should pin the shipping defaults.
@@ -949,5 +960,89 @@ test('post rail height controls carry mtl-container in every state', () => {
     assert.doesNotMatch(css, /\.post-rail__card-toggle \{[^}]*\n  background:/s)
     assert.doesNotMatch(css, /\.post-rail--left\[data-state="pinned"\] \.post-rail__toggle/)
     assert.doesNotMatch(css, /:not\(\[data-mini-open="1"\]\) \.post-rail__card-toggle/)
+  }
+})
+
+test('system reduced preferences are independent tokens and featured feedback uses featured colour', () => {
+  const layoutInit = fs.readFileSync(`${template}src/themes/aurora/scripts/layout-init.ts`, 'utf8')
+  const home = fs.readFileSync(`${template}src/pages/index.astro`, 'utf8')
+  const globalCss = fs.readFileSync(`${template}src/themes/aurora/styles/global.css`, 'utf8')
+  const criticalBase = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-base.css`, 'utf8')
+
+  for (const token of ['reduced-motion', 'reduced-data', 'reduced-transparency']) {
+    assert.match(layoutInit, new RegExp(`prefers-${token}: reduce`))
+    assert.match(layoutInit, new RegExp(`data-${token}`))
+  }
+  assert.match(layoutInit, /navigator as any\)\.connection\?\.saveData/)
+  assert.match(layoutInit, /mql\.addEventListener\('change', applyReducedPreferences\)/)
+  const lowEnd = layoutInit.match(/function isLowEnd\(\)[\s\S]*?\n}/)?.[0] || ''
+  assert.ok(lowEnd.length > 0)
+  assert.doesNotMatch(lowEnd, /prefers-reduced-motion/, 'motion preference must not be folded into device performance')
+  assert.match(layoutInit, /dataset\.reducedData === 'true'/)
+  assert.match(layoutInit, /dataset\.reducedMotion === 'true'/)
+  assert.match(home, /data-reduced-motion/)
+  assert.match(home, /data-reduced-transparency/)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \{\s*--blur-alpha: 100% !important;\s*--glass-alpha: 100% !important;/s)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \*::before,[\s\S]*?backdrop-filter: none !important;/s)
+
+  const featuredBlock = globalCss.match(/\.mtl-surface\.featured\{([^}]*)\}/)?.[1] || ''
+  assert.match(featuredBlock, /--comp-text-sec-hl: var\(--featured\)/)
+  assert.match(featuredBlock, /--card-glow: 0 0 16px var\(--featured\)/)
+  assert.doesNotMatch(featuredBlock, /border-color|box-shadow/, 'featured is state-only, not a permanent outline')
+  assert.match(criticalBase, /\.mtl-surface\.featured \{[\s\S]*?--comp-text-sec-hl: var\(--featured\);[\s\S]*?--card-glow: 0 0 16px var\(--featured\);/)
+})
+
+test('third-party themes are resolved through one active-theme contract', async () => {
+  const layout = fs.readFileSync(`${template}src/components/layout/Layout.astro`, 'utf8')
+  const astroConfig = fs.readFileSync(`${template}astro.config.mjs`, 'utf8')
+  const contract = fs.readFileSync(`${template}src/themes/contract.ts`, 'utf8')
+  const { pickThemeName } = await import('../../template-astro/src/themes/selection.ts')
+
+  assert.equal(pickThemeName(['aurora']), 'aurora')
+  assert.equal(pickThemeName(['aurora', 'zz-third-party', 'aa-third-party']), 'aa-third-party')
+  assert.match(layout, /import \{ pickThemeName \} from '\.\.\/\.\.\/themes\/selection'/)
+  assert.doesNotMatch(layout, /const DEFAULT_THEME = 'aurora'/)
+  assert.match(astroConfig, /const ACTIVE_THEME = pickThemeName\(/)
+  assert.match(astroConfig, /'@chronicle-theme': join\(__dirname, 'src', 'themes', ACTIVE_THEME\)/)
+
+  // Component styles must go through the active-theme alias. Only Layout may
+  // keep Aurora as the explicit fallback for optional theme components.
+  const hardcoded = []
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = path.join(dir, entry.name)
+      if (entryPath.replaceAll('\\', '/').includes('/themes/aurora/')) continue
+      if (entry.isDirectory()) walk(entryPath)
+      else if (/\.(astro|ts|js|mjs)$/.test(entry.name)) {
+        const source = fs.readFileSync(entryPath, 'utf8')
+        for (const line of source.split(/\r?\n/)) {
+          if (/^(?:import|export).*from ['"][^'"]*themes\/aurora/.test(line.trim()) || /^import ['"][^'"]*themes\/aurora/.test(line.trim())) {
+            hardcoded.push(`${entryPath}: ${line.trim()}`)
+          }
+        }
+      }
+    }
+  }
+  walk(`${template}src`)
+  assert.ok(hardcoded.length > 0, 'Layout fallback imports should remain explicit')
+  assert.ok(hardcoded.every((hit) => hit.replaceAll('\\', '/').includes('components/layout/Layout.astro')), hardcoded.join('\n'))
+  assert.ok(hardcoded.every((hit) => !hit.includes('/styles/')), hardcoded.join('\n'))
+  assert.match(fs.readFileSync(`${template}src/pages/index.astro`, 'utf8'), /import '@chronicle-theme\/styles\/pages\/index\.css'/)
+  assert.match(fs.readFileSync(`${template}src/components/content/BlogPostCard.astro`, 'utf8'), /import '@chronicle-theme\/styles\/components\/blog-post-card\.css'/)
+
+  for (const token of ['--chr-seed-accent', '--chr-seed-tint', '--chr-seed-tint-strength-light', '--chr-seed-tint-strength-dark', '--chr-seed-surface-light', '--chr-seed-surface-dark']) {
+    assert.ok(layout.includes(token) || contract.includes(token), `missing engine seed ${token}`)
+  }
+  assert.match(layout, /--chr-seed-accent:\$\{accent\}.*--chr-seed-tint:\$\{colorTint \|\| 'transparent'\}/s)
+  assert.match(layout, /--chr-seed-surface-light: \$\{backgroundColorLight\}/)
+  assert.match(layout, /--chr-seed-surface-dark: \$\{backgroundColorDark\}/)
+  assert.match(fs.readFileSync(`${template}src/themes/README.md`, 'utf8'), /@chronicle-theme/)
+
+  const contractModule = await import('../../template-astro/src/themes/contract.ts')
+  for (const entry of contractModule.THEME_REQUIRED_STYLE_ENTRIES) {
+    assert.ok(fs.existsSync(path.join(template, 'src/themes/aurora', entry)), `default theme is missing contract entry ${entry}`)
+  }
+  for (const entry of contractModule.THEME_REQUIRED_MEDIA_ENTRIES) {
+    assert.ok(fs.existsSync(path.join(template, 'src/themes/aurora', entry)), `default theme is missing contract entry ${entry}`)
   }
 })
