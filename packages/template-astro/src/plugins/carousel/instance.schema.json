@@ -244,7 +244,7 @@
       },
       "description": {
         "en": "Slide moves horizontally, fade cross-fades without movement, instant swaps immediately. With prefers-reduced-motion, slide becomes fade; fade and instant stay as selected.",
-        "zh-CN": "滑动：横向平移；渐隐：无位移交叉淡入淡出；立即：不做过渡。系统开启减少动态效果时，滑动会自动降为渐隐，渐隐和立即保持不变。"
+        "zh-CN": "滑动：横向平移；渐隐：无位移交叉淡入淡出；瞬切：不做过渡。系统开启减少动态效果时，滑动会自动降为渐隐，渐隐和瞬切保持不变。"
       },
       "x-options": [
         {
@@ -265,7 +265,7 @@
           "value": "instant",
           "label": {
             "en": "Instant",
-            "zh-CN": "立即"
+            "zh-CN": "瞬切"
           }
         }
       ]
@@ -276,7 +276,12 @@
       "minimum": 0,
       "maximum": 200,
       "multipleOf": 5,
-      "x-widget": "number",
+      "x-widget": "range",
+      "x-range": {
+        "min": 0,
+        "max": 200,
+        "step": 5
+      },
       "x-unit": "%",
       "x-group": "behavior",
       "x-order": 6,
