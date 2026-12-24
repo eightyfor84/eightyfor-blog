@@ -7,6 +7,7 @@ import { Icons } from '../utils/icons'
 import { ensureNotoLoaded } from '../utils/fontLoader'
 import { hexToRgbString, darkenHex } from '@chronicle/shared/src/utils'
 import { resolveMediaLayerStyle, resolvePresetParams, resolveTextureParams, textureMaskUrl, textureMaskSize } from '@chronicle/shared/src/background'
+import { normalizePreviewMediaUrl, previewCssImage, previewMediaSrcset, previewMediaWidths, primePreviewImageMeta } from '../utils/responsivePreview'
 import { resolveBackgroundCompression, resolveBackgroundUrl, buildApiFallbackUrl, retryVideoConversion } from '../utils/backgroundSettings'
 import { useSchemaNav, type NavGroup } from '../composables/useSchemaNav'
 import { syncSchemas } from '../composables/schemaApi'
@@ -287,6 +288,8 @@ async function stageBackgroundLayer(
       if (overlayEl) overlayEl.style.background = overlayValue || 'transparent'
       for (const [index, item] of [...layers].reverse().entries()) {
         const style = resolveMediaLayerStyle(item)
+        const previewMediaUrl = item.type === 'image' ? (item.src || item.fallback || '') : ''
+        if (previewMediaUrl) await primePreviewImageMeta(previewMediaUrl)
         const host = document.createElement('div')
         host.dataset.cmsBgLayer = String(index)
         host.style.cssText = 'position:absolute;inset:0;overflow:hidden;z-index:2;'
@@ -297,7 +300,7 @@ async function stageBackgroundLayer(
           host.classList.add(item.displayMode === 'light' ? 'bg-layer--light-only' : 'bg-layer--dark-only')
         }
         if (style.backgroundImage) {
-          host.style.backgroundImage = style.backgroundImage
+          host.style.backgroundImage = previewCssImage(previewMediaUrl, 'hero')
           host.style.backgroundSize = style.backgroundSize || 'cover'
           host.style.backgroundPosition = style.backgroundPosition || 'center'
           host.style.backgroundRepeat = style.backgroundRepeat || 'no-repeat'
@@ -388,7 +391,9 @@ async function stageBackgroundLayer(
           if (item.blur) host.style.filter = 'blur(' + Number(item.blur) + 'px)'
         } else if (item.src || item.fallback) {
           const img = document.createElement('img')
-          img.src = item.src || item.fallback || ''
+          const mediaUrl = previewMediaUrl || item.src || item.fallback || ''
+          const widths = previewMediaWidths(mediaUrl, 'hero')
+          img.src = normalizePreviewMediaUrl(mediaUrl)
           img.alt = ''
           img.style.cssText = 'width:100%;height:100%;display:block;'
           Object.assign(img.style, {
@@ -396,7 +401,20 @@ async function stageBackgroundLayer(
             objectPosition: style.objectPosition || 'center',
             transform: style.transform || '',
           })
-          host.appendChild(img)
+          if (widths.length) {
+            const picture = document.createElement('picture')
+            for (const format of ['avif', 'webp']) {
+              const source = document.createElement('source')
+              source.srcset = previewMediaSrcset(mediaUrl, format, 'hero')
+              source.type = `image/${format}`
+              source.sizes = '100vw'
+              picture.appendChild(source)
+            }
+            picture.appendChild(img)
+            host.appendChild(picture)
+          } else {
+            host.appendChild(img)
+          }
         }
         // Keep the overlay above the media layers, like the Astro shell does.
         if (overlayEl && overlayEl.parentElement === layer) layer.insertBefore(host, overlayEl)
