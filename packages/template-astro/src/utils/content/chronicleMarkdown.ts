@@ -12,7 +12,7 @@ import MarkdownIt from 'markdown-it';
 import { BASE_PATH, withBase } from '../routing/basePath';
 import { buildLocalizedPath } from '../routing/routeLocale';
 import { CODE_BLOCK } from '@chronicle/shared/src/codeBlock';
-import { isResponsiveRaster, responsiveSrcset } from './responsiveImage';
+import { isResponsiveRaster, responsiveSrcset, responsiveWidthsForIntrinsic } from './responsiveImage';
 import markdownItFootnote from 'markdown-it-footnote';
 import hljs from 'highlight.js';
 import katex from 'katex';
@@ -837,12 +837,19 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
     : '';
 
   // Generate <picture> with WebP/AVIF sources for images with known extensions (not SVG or external).
-  // jpg/jpeg/png additionally get width variants (480w/960w/1440w) from the build pipeline.
+  // jpg/jpeg/png additionally get width variants from the usage-aware build pipeline:
+  // article images default to the inline 720w tier. Explicit pixel display hints
+  // (`=W`, `=WxH`, or the width derived from `=xH` + the real aspect ratio) override
+  // that tier; percentage-only hints cannot select a pixel width and keep the default.
   const hasExt = /\.(jpg|jpeg|png|gif)(\?|$)/i.test(src);
   const responsive = isResponsiveRaster(src) && !/^https?:\/\//i.test(src);
-  const avifSrcset = responsive ? responsiveSrcset(src, 'avif') : '';
-  const webpSrcset = responsive ? responsiveSrcset(src, 'webp') : '';
-  const sizesAttr = responsive
+  const explicitWidth = /^\d+(?:\.\d+)?$/.test(String(width || '')) ? Number(width) : undefined;
+  const widths = responsive
+    ? responsiveWidthsForIntrinsic('inline', getLocalImageSize(src)?.width, explicitWidth)
+    : [];
+  const avifSrcset = widths.length ? responsiveSrcset(src, 'avif', widths) : '';
+  const webpSrcset = widths.length ? responsiveSrcset(src, 'webp', widths) : '';
+  const sizesAttr = widths.length
     ? ` sizes="${escapeAttr(sizes || '(max-width: 720px) 100vw, 720px')}"`
     : '';
   // Fixed height without a width basis → letterbox instead of stretching.
@@ -857,10 +864,18 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
   _imageCount += 1
   const imgLoading = imageIndex <= 1 ? 'eager' : 'lazy'
   const imgPriority = imageIndex === 0 ? ' fetchpriority="high"' : ''
-  const imgTag = hasExt
+  const imgTag = responsive && widths.length
     ? `<picture>
-      <source srcset="${escapeAttr(avifSrcset || src.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif'))}" type="image/avif"${sizesAttr}>
-      <source srcset="${escapeAttr(webpSrcset || src.replace(/\.(jpg|jpeg|png|gif)$/i, '.webp'))}" type="image/webp"${sizesAttr}>
+      <source srcset="${escapeAttr(avifSrcset)}" type="image/avif"${sizesAttr}>
+      <source srcset="${escapeAttr(webpSrcset)}" type="image/webp"${sizesAttr}>
+      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs}${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
+    </picture>`
+    : hasExt && !/^https?:\/\//i.test(src) && !responsive
+      // GIF keeps its animation but can still switch to the full-size AVIF/WebP
+      // siblings the pipeline encodes for format-compatible sources.
+      ? `<picture>
+      <source srcset="${escapeAttr(src.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif'))}" type="image/avif">
+      <source srcset="${escapeAttr(src.replace(/\.(jpg|jpeg|png|gif)$/i, '.webp'))}" type="image/webp">
       <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs}${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
     </picture>`
     : `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs}${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />`;
