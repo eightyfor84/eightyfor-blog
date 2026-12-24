@@ -13,6 +13,39 @@ applyMobileClass();
 document.addEventListener('astro:page-load', applyMobileClass);
 document.addEventListener('astro:after-swap', applyMobileClass);
 
+// ── System reduced-preference tokens ───────────────────────
+// These are independent inputs. Never fold them into data-perf: a device
+// performance budget, reduced motion, reduced data and reduced transparency
+// answer different questions and may be enabled in any combination.
+function mediaPreference(query: string): boolean {
+  try { return typeof window.matchMedia === 'function' && window.matchMedia(query).matches; } catch { return false; }
+}
+
+function hasSaveData(): boolean {
+  try { return Boolean((navigator as any).connection?.saveData); } catch { return false; }
+}
+
+function applyReducedPreferences() {
+  const root = document.documentElement;
+  root.setAttribute('data-reduced-motion', mediaPreference('(prefers-reduced-motion: reduce)') ? 'true' : 'false');
+  root.setAttribute('data-reduced-data', mediaPreference('(prefers-reduced-data: reduce)') || hasSaveData() ? 'true' : 'false');
+  root.setAttribute('data-reduced-transparency', mediaPreference('(prefers-reduced-transparency: reduce)') ? 'true' : 'false');
+  if ((window as any).__chronicleUpdateSplitHero) (window as any).__chronicleUpdateSplitHero();
+}
+
+applyReducedPreferences();
+document.addEventListener('astro:page-load', applyReducedPreferences);
+document.addEventListener('astro:after-swap', applyReducedPreferences);
+try {
+  for (const query of ['(prefers-reduced-motion: reduce)', '(prefers-reduced-data: reduce)', '(prefers-reduced-transparency: reduce)']) {
+    const mql = window.matchMedia(query);
+    if (mql.addEventListener) mql.addEventListener('change', applyReducedPreferences);
+    else mql.addListener(applyReducedPreferences);
+  }
+  const connection = (navigator as any).connection;
+  if (connection?.addEventListener) connection.addEventListener('change', applyReducedPreferences);
+} catch {}
+
 // ── Perf mode ──────────────────────────────────────────────
 const PERF_KEY = 'chronicle_performance_mode';
 
@@ -30,7 +63,6 @@ function isLowEnd(): boolean {
     const m = (navigator as any).deviceMemory;
     if (c && c < 4) return true;
     if (m && m < 4) return true;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
   } catch {}
   return false;
 }
@@ -85,6 +117,7 @@ document.addEventListener('astro:after-swap', () => applyPerfMode(resolvePerfMod
 function initBackgroundLayer() {
   const layer = document.getElementById('chr-bg-layer');
   if (!layer) return;
+  if (document.documentElement.dataset.reducedData === 'true') return;
 
   const imgEl = layer.querySelector<HTMLElement>('.bg-image');
   const video = layer.querySelector<HTMLVideoElement>('.bg-video');
@@ -143,12 +176,17 @@ function initBackgroundVideo() {
   if (!layer) return;
   const video = layer.querySelector<HTMLVideoElement>('.bg-video');
   if (!video) return;
+  if (document.documentElement.dataset.reducedData === 'true') {
+    video.preload = 'none';
+    video.removeAttribute('src');
+    video.style.display = 'none';
+    return;
+  }
 
   const autoplay = video.dataset.autoplay !== '0';
   const playbackRate = parseFloat(video.dataset.playbackRate || '1');
 
-  let reducedMotion = false;
-  try { reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch {}
+  const reducedMotion = document.documentElement.dataset.reducedMotion === 'true';
 
   const reveal = () => video.classList.add('is-ready');
 
