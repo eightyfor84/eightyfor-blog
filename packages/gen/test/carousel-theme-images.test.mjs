@@ -113,6 +113,7 @@ test('carousel autoplay ignores reduced-motion and focus, resets after hidden wi
   assert.doesNotMatch(styles, /@keyframes site-carousel-progress/)
   assert.doesNotMatch(styles, /animation: site-carousel-progress/)
   assert.match(styles, /@keyframes site-carousel-hero-enter/)
+  assert.doesNotMatch(styles, /transform: translate3d\(0, 10px, 0\)/)
   assert.match(styles, /data-carousel-transition="instant"/)
   assert.match(styles, /animation-delay: \.07s/)
   assert.match(styles, /\[data-carousel-running="true"\][^\n]*site-carousel__dot-progress/)
