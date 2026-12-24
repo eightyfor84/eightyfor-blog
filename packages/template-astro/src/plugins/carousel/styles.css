@@ -87,6 +87,12 @@
   isolation: isolate;
   box-shadow: 0 18px 48px rgba(0, 0, 0, .24);
 }
+.site-carousel__container {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+}
 .site-carousel--deck .site-carousel__viewport {
   width: 100%;
   height: 100%;
@@ -96,18 +102,11 @@
   box-shadow: none;
 }
 .site-carousel__slide {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity .5s ease, visibility .5s ease;
-}
-.site-carousel__slide.is-active {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  z-index: 1;
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: inherit;
 }
 .site-carousel__image {
   position: absolute;
@@ -241,6 +240,11 @@
 .site-carousel__dot::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 999px; background-color: var(--carousel-dot); transition: width .2s ease, background-color .2s ease; }
 .site-carousel__dot.is-active { width: 52px; height: 24px; background: transparent; }
 .site-carousel__dot.is-active::before { width: 36px; height: 8px; background-color: var(--carousel-dot-active); }
+.site-carousel__dot-progress { position: absolute; inset: 8px; border-radius: 999px; background-color: var(--carousel-dot-active); transform-origin: left center; transform: scaleX(0); opacity: 0; pointer-events: none; }
+.site-carousel[data-autoplay="true"][data-show-progress="true"][data-carousel-running="true"] .site-carousel__dot.is-active::before { background-color: color-mix(in srgb, var(--carousel-dot-active) 24%, transparent); }
+.site-carousel[data-autoplay="true"][data-show-progress="true"][data-carousel-running="true"] .site-carousel__dot.is-active .site-carousel__dot-progress { opacity: 1; }
+.site-carousel__dot { position: relative; }
+.site-carousel__dot-progress { display: block; }
 .site-carousel__dot:focus-visible { outline: 2px solid var(--carousel-cta); outline-offset: 3px; }
 /* The existing controls double as hover zones: no extra DOM is needed. */
 @media (hover: hover) and (pointer: fine) {
@@ -290,6 +294,7 @@
 .site-carousel--card .site-carousel__dot::before { width: 6px; height: 6px; }
 .site-carousel--card .site-carousel__dot.is-active { width: 36px; height: 18px; }
 .site-carousel--card .site-carousel__dot.is-active::before { width: 24px; height: 6px; }
+.site-carousel--card .site-carousel__dot-progress { inset: 6px; }
 .site-carousel-card {
   min-width: 0;
   max-width: 100%;
