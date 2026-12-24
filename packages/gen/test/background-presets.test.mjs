@@ -5,7 +5,7 @@ import { HTML_PRESETS, resolvePresetParams, resolveRibbonDriftTokens } from '../
 
 const composition = 'ribbon-drift'
 const root = new URL('../../', import.meta.url)
-const runtimeCss = fs.readFileSync(new URL('template-astro/src/themes/aurora/styles/global.css', root), 'utf8')
+const runtimeCss = fs.readFileSync(new URL('template-astro/src/ui-runtime/aurora/styles/global.css', root), 'utf8')
 const studio = fs.readFileSync(new URL('manager/src/components/BackgroundStudio.vue', root), 'utf8')
 
 test('cover artwork composition is one Ribbon Drift FX with Ember Dawn default colors', () => {
