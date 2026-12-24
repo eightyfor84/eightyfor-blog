@@ -43,10 +43,11 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
     data-interval={options.interval}
     data-loop={options.loop ? 'true' : 'false'}
     data-pause-on-hover={options.pauseOnHover ? 'true' : 'false'}
-    style={`--carousel-fit:${options.imageFit}`}
+    style={`--carousel-fit:${options.imageFit};--carousel-progress-duration:${options.interval}ms`}
     role="region"
     aria-roledescription={carouselRole}
     aria-label={label}
+    data-show-progress={options.showProgress ? 'true' : 'false'}
   >
     <div class="site-carousel__viewport" aria-live={options.autoplay ? 'off' : 'polite'}>
       {slides.map((slide, index) => (
@@ -104,7 +105,9 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
                     role="tab"
                     aria-selected={dotIndex === 0 ? 'true' : 'false'}
                     aria-label={dotLabel(dotIndex)}
-                  ></button>
+                  >
+                    {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+                  </button>
                 ))}
               </div>
             )}
@@ -145,11 +148,13 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
             type="button"
             class:list={['site-carousel__dot', index === 0 ? 'is-active' : '']}
             data-carousel-dot
-            data-carousel-index={index}
-            role="tab"
-            aria-selected={index === 0 ? 'true' : 'false'}
-            aria-label={dotLabel(index)}
-          ></button>
+          data-carousel-index={index}
+          role="tab"
+          aria-selected={index === 0 ? 'true' : 'false'}
+          aria-label={dotLabel(index)}
+        >
+          {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+        </button>
         ))}
       </div>
     )}
@@ -172,11 +177,9 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const autoplay = carousel.dataset.autoplay !== 'false'
         const interval = Math.max(2000, Number(carousel.dataset.interval) || 5000)
         const pauseOnHover = carousel.dataset.pauseOnHover !== 'false'
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         let index = 0
         let timer = 0
         let hoverPaused = false
-        let focusPaused = false
         let warming = false
 
         const hydrateSlide = (targetIndex: number) => {
@@ -229,15 +232,29 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           warmNextSlide()
         }
 
-        const stop = () => { if (timer) { window.clearInterval(timer); timer = 0 } }
+        const restartProgress = () => {
+          const bar = carousel.querySelector<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress')
+          if (!bar) return
+          bar.style.animation = 'none'
+          void bar.offsetWidth
+          bar.style.animation = ''
+        }
+        const stop = () => {
+          if (timer) { window.clearTimeout(timer); timer = 0 }
+          carousel.dataset.carouselPaused = 'true'
+        }
         const start = () => {
           stop()
-          if (!autoplay || reduced || hoverPaused || focusPaused) return
-          timer = window.setInterval(() => {
+          if (!autoplay || hoverPaused) return
+          carousel.dataset.carouselPaused = 'false'
+          timer = window.setTimeout(() => {
+            timer = 0
             if (document.hidden) return
             if (!loop && index === slides.length - 1) { stop(); return }
             setCurrent(index + 1)
+            start()
           }, interval)
+          restartProgress()
         }
         const go = (delta: number) => {
           const target = index + delta
@@ -253,10 +270,18 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         }))
         carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; stop() } })
         carousel.addEventListener('mouseleave', () => { hoverPaused = false; start() })
-        carousel.addEventListener('focusin', () => { focusPaused = true; stop() })
-        carousel.addEventListener('focusout', (event) => {
-          if (!carousel.contains(event.relatedTarget as Node | null)) { focusPaused = false; start() }
-        })
+        // Minimized/hidden windows pause the timer entirely. Clearing the
+        // timeout prevents a throttled interval from catching up with a burst
+        // of slide changes when the window is restored.
+        const onVisibilityChange = () => {
+          if (!carousel.isConnected) {
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+            return
+          }
+          if (document.hidden) stop()
+          else if (autoplay && !hoverPaused) start()
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange)
         setCurrent(0)
         start()
       })
