@@ -760,18 +760,17 @@ test('Aurora carries the merged spotlight and listing surface materials', () => 
   assert.ok(listing.some((file) => file.endsWith('search-engine.ts')))
 })
 
-test('site data uses the renamed color scheme key and the scaffold starter pins defaults', () => {
-  for (const file of [
-    `${repo}data/site.yml`,
-    `${repo}packages/create-chronicle-blog/starter/data/site.yml`,
-  ]) {
-    const text = fs.readFileSync(file, 'utf8')
-    assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
-    assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
-    assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
-    assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
-    assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
-  }
+test('the scaffold starter uses the renamed color scheme key and pins defaults', () => {
+  // data/site.yml is user-editable: downstream sites may still carry legacy
+  // appearance.theme / appearance.locale keys (the template keeps those
+  // readable for 4.x compatibility), so only the scaffold starter is asserted.
+  const file = `${repo}packages/create-chronicle-blog/starter/data/site.yml`
+  const text = fs.readFileSync(file, 'utf8')
+  assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
+  assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
+  assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
+  assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
+  assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
 
   // data/site.yml is user-editable (the current workspace data has Color Wash
   // on); only the scaffold starter should pin the shipping defaults.

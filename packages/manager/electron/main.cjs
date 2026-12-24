@@ -996,14 +996,14 @@ ipcMain.handle('build:compress-background', async (_event, options) => {
 
 ipcMain.handle('video:convert-background', async (_event, options) => {
   try {
-    const { sourceUrl, posterExt, crf, maxHeight } = options || {}
+    const { sourceUrl, posterExt, crf, maxHeight, outputBase } = options || {}
     if (!sourceUrl) return { success: false, error: 'Missing sourceUrl' }
     // Resolve asset:// protocol → data/assets/
     let srcRel = String(sourceUrl).replace(/^[/\\]+/, '')
     if (srcRel.startsWith('asset://')) srcRel = path.join('data', 'assets', srcRel.slice('asset://'.length))
     const srcAbs = resolveRepoPath(srcRel)
     const targetDir = path.join(DATA_DIR, 'background')
-    const result = await convertBackgroundVideo(srcAbs, targetDir, { posterExt, crf, maxHeight })
+    const result = await convertBackgroundVideo(srcAbs, targetDir, { posterExt, crf, maxHeight, outputBase })
     if (!result) return { success: false, error: 'ffmpeg unavailable or conversion failed' }
     return { success: true, ...result }
   } catch (e) {
