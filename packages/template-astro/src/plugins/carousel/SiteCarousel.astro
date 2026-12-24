@@ -47,8 +47,10 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
     role="region"
     aria-roledescription={carouselRole}
     aria-label={label}
+    data-show-progress={options.showProgress ? 'true' : 'false'}
   >
     <div class="site-carousel__viewport" aria-live={options.autoplay ? 'off' : 'polite'}>
+      <div class="site-carousel__container">
       {slides.map((slide, index) => (
         <article
           class:list={[
@@ -68,6 +70,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
               src={resolveCarouselImage(slide.image)}
               alt={slide.alt || slide.title}
               class="site-carousel__image"
+              usage={isCard ? 'carousel' : 'hero'}
               loading="eager"
               fetchpriority="high"
               decoding="async"
@@ -82,6 +85,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
                 src={resolveCarouselImage(slide.image)}
                 alt={slide.alt || slide.title}
                 class="site-carousel__image"
+                usage={isCard ? 'carousel' : 'hero'}
                 loading="lazy"
                 fetchpriority="low"
                 decoding="async"
@@ -102,7 +106,9 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
                     role="tab"
                     aria-selected={dotIndex === 0 ? 'true' : 'false'}
                     aria-label={dotLabel(dotIndex)}
-                  ></button>
+                  >
+                    {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+                  </button>
                 ))}
               </div>
             )}
@@ -123,6 +129,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           </div>
         </article>
       ))}
+      </div>
     </div>
 
     {hasMultiple && options.showArrows && (
@@ -143,11 +150,13 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
             type="button"
             class:list={['site-carousel__dot', index === 0 ? 'is-active' : '']}
             data-carousel-dot
-            data-carousel-index={index}
-            role="tab"
-            aria-selected={index === 0 ? 'true' : 'false'}
-            aria-label={dotLabel(index)}
-          ></button>
+          data-carousel-index={index}
+          role="tab"
+          aria-selected={index === 0 ? 'true' : 'false'}
+          aria-label={dotLabel(index)}
+        >
+          {options.showProgress ? <span class="site-carousel__dot-progress" aria-hidden="true"></span> : null}
+        </button>
         ))}
       </div>
     )}
@@ -156,7 +165,16 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
 )}
 
 <script>
+  import EmblaCarousel from 'embla-carousel'
+  import Autoplay from 'embla-carousel-autoplay'
+
   (() => {
+    const carouselCleanups = new Set<() => void>()
+    const cleanupAllCarousels = () => {
+      for (const cleanup of [...carouselCleanups]) cleanup()
+    }
+    document.addEventListener('astro:before-swap', cleanupAllCarousels)
+
     const initSiteCarousel = (root: ParentNode = document) => {
       root.querySelectorAll<HTMLElement>('[data-site-carousel]').forEach((carousel) => {
         if (carousel.dataset.carouselReady === '1') return
@@ -167,15 +185,18 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const prevButtons = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-prev]'))
         const nextButtons = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-next]'))
         const loop = carousel.dataset.loop !== 'false'
-        const autoplay = carousel.dataset.autoplay !== 'false'
+        const autoplayEnabled = carousel.dataset.autoplay !== 'false'
         const interval = Math.max(2000, Number(carousel.dataset.interval) || 5000)
         const pauseOnHover = carousel.dataset.pauseOnHover !== 'false'
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        let index = 0
-        let timer = 0
+        const events = new AbortController()
+        const { signal } = events
+        let cleaned = false
+        let progressRaf = 0
+        let autoplayDelays: number[] = []
         let hoverPaused = false
-        let focusPaused = false
-        let warming = false
+        let hoverRemaining: number | null = null
+        let hoverSnap = -1
+        let resumedSnap = -1
 
         const hydrateSlide = (targetIndex: number) => {
           const slide = slides[targetIndex]
@@ -184,31 +205,80 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           slide.replaceChild(template.content.cloneNode(true), template)
         }
 
-        const warmNextSlide = () => {
-          if (warming) return
-          warming = true
-          const idle = () => {
-            const run = () => {
-              warming = false
-              hydrateSlide((index + 1) % slides.length)
-            }
-            if (typeof window.requestIdleCallback === 'function') {
-              window.requestIdleCallback(run, { timeout: 2500 })
-            } else {
-              window.setTimeout(run, 200)
-            }
+        // Keep the first slide immediate and hydrate the others after the
+        // critical path; Embla needs all slides in the flow so it can measure
+        // and translate the container.
+        hydrateSlide(0)
+
+        const autoplayPlugin = autoplayEnabled
+          ? [Autoplay({
+              delay: (scrollSnaps) => {
+                autoplayDelays = scrollSnaps.map(() => interval)
+                return autoplayDelays
+              },
+              playOnInit: true,
+              stopOnFocusIn: false,
+              stopOnInteraction: false,
+              stopOnMouseEnter: false,
+              stopOnLastSnap: !loop,
+            })]
+          : []
+        const embla = EmblaCarousel(carousel, {
+          container: '.site-carousel__viewport > .site-carousel__container',
+          loop,
+          align: 'start',
+          watchDrag: true,
+          watchFocus: false,
+        }, autoplayPlugin)
+        const autoplay = embla.plugins().autoplay
+
+        const renderProgress = (progress: number) => {
+          const clamped = Math.max(0, Math.min(1, progress))
+          carousel.querySelectorAll<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress').forEach((bar) => {
+            bar.style.transform = `scaleX(${clamped})`
+          })
+        }
+        const stopProgressLoop = () => {
+          if (progressRaf) { window.cancelAnimationFrame(progressRaf); progressRaf = 0 }
+        }
+        const tickProgress = () => {
+          progressRaf = 0
+          const remaining = autoplay?.timeUntilNext?.()
+          if (remaining == null) return
+          renderProgress(1 - Math.max(0, remaining) / interval)
+          progressRaf = window.requestAnimationFrame(tickProgress)
+        }
+        const startProgressLoop = () => {
+          stopProgressLoop()
+          if (!autoplay || !carousel.querySelector('.site-carousel__dot-progress')) return
+          const remaining = autoplay.timeUntilNext()
+          renderProgress(remaining == null ? 0 : 1 - Math.max(0, remaining) / interval)
+          progressRaf = window.requestAnimationFrame(tickProgress)
+        }
+        if (autoplayEnabled) carousel.dataset.carouselRunning = 'true'
+        else carousel.dataset.carouselRunning = 'false'
+        if (autoplay) {
+          embla.on('autoplay:timerset', startProgressLoop)
+          embla.on('autoplay:timerstopped', stopProgressLoop)
+          if (autoplay.isPlaying()) startProgressLoop()
+        }
+        const resetResumedDelay = () => {
+          if (resumedSnap !== -1) {
+            if (autoplayDelays[resumedSnap] !== undefined) autoplayDelays[resumedSnap] = interval
+            resumedSnap = -1
           }
-          const activeImage = slides[index]?.querySelector<HTMLImageElement>('.site-carousel__image')
-          if (activeImage && !activeImage.complete) activeImage.addEventListener('load', idle, { once: true })
-          else idle()
         }
 
-        const setCurrent = (target: number) => {
-          const nextIndex = (target + slides.length) % slides.length
-          index = nextIndex
-          hydrateSlide(index)
+        const updateSelection = () => {
+          const selected = embla.selectedScrollSnap()
+          if (resumedSnap !== -1 && selected !== resumedSnap) resetResumedDelay()
+          if (hoverPaused && hoverSnap !== -1 && selected !== hoverSnap) {
+            if (autoplayDelays[hoverSnap] !== undefined) autoplayDelays[hoverSnap] = interval
+            hoverRemaining = null
+            hoverSnap = -1
+          }
           slides.forEach((slide, i) => {
-            const active = i === index
+            const active = i === selected
             slide.classList.toggle('is-active', active)
             slide.setAttribute('aria-hidden', active ? 'false' : 'true')
             slide.toggleAttribute('inert', !active)
@@ -218,45 +288,84 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
             })
           })
           dots.forEach((dot) => {
-            const active = Number(dot.dataset.carouselIndex) === index
+            const active = Number(dot.dataset.carouselIndex) === selected
             dot.classList.toggle('is-active', active)
             dot.setAttribute('aria-selected', active ? 'true' : 'false')
           })
-          prevButtons.forEach((button) => { button.disabled = !loop && index === 0 })
-          nextButtons.forEach((button) => { button.disabled = !loop && index === slides.length - 1 })
-          warmNextSlide()
+          prevButtons.forEach((button) => { button.disabled = !embla.canScrollPrev() })
+          nextButtons.forEach((button) => { button.disabled = !embla.canScrollNext() })
+          hydrateSlide(selected)
+          hydrateSlide((selected + 1) % slides.length)
+        }
+        embla.on('select', updateSelection).on('reInit', updateSelection)
+        updateSelection()
+        const pauseForHover = () => {
+          if (!autoplay) return
+          const timeLeft = autoplay.timeUntilNext()
+          if (timeLeft == null) return
+          hoverSnap = embla.selectedScrollSnap()
+          hoverRemaining = Math.max(1, timeLeft)
+          autoplay.stop()
+        }
+        if (autoplay) {
+          embla.on('pointerDown', resetResumedDelay)
+          embla.on('pointerUp', () => { if (hoverPaused) pauseForHover() })
+        }
+        if (autoplay && pauseOnHover) {
+          carousel.addEventListener('mouseenter', () => {
+            hoverPaused = true
+            pauseForHover()
+          }, { signal })
+          carousel.addEventListener('mouseleave', () => {
+            hoverPaused = false
+            if (hoverRemaining != null && hoverSnap === embla.selectedScrollSnap()) {
+              const remaining = Math.max(1, hoverRemaining)
+              const snap = hoverSnap
+              hoverRemaining = null
+              hoverSnap = -1
+              autoplayDelays[snap] = remaining
+              resumedSnap = snap
+              autoplay.play()
+            } else {
+              hoverRemaining = null
+              hoverSnap = -1
+              autoplay.play()
+            }
+          }, { signal })
         }
 
-        const stop = () => { if (timer) { window.clearInterval(timer); timer = 0 } }
-        const start = () => {
-          stop()
-          if (!autoplay || reduced || hoverPaused || focusPaused) return
-          timer = window.setInterval(() => {
-            if (document.hidden) return
-            if (!loop && index === slides.length - 1) { stop(); return }
-            setCurrent(index + 1)
-          }, interval)
+        const hydrateRemaining = () => {
+          if (cleaned) return
+          slides.forEach((_, i) => hydrateSlide(i))
         }
-        const go = (delta: number) => {
-          const target = index + delta
-          if (!loop && (target < 0 || target >= slides.length)) return
-          setCurrent(target)
-          start()
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(hydrateRemaining, { timeout: 2500 })
+        } else {
+          window.setTimeout(hydrateRemaining, 300)
         }
-        prevButtons.forEach((button) => button.addEventListener('click', () => go(-1)))
-        nextButtons.forEach((button) => button.addEventListener('click', () => go(1)))
+
+        const cleanup = () => {
+          if (cleaned) return
+          cleaned = true
+          stopProgressLoop()
+          embla.destroy()
+          events.abort()
+          carouselCleanups.delete(cleanup)
+        }
+        carouselCleanups.add(cleanup)
+
+        prevButtons.forEach((button) => button.addEventListener('click', () => {
+          embla.scrollPrev()
+          autoplay?.reset()
+        }, { signal }))
+        nextButtons.forEach((button) => button.addEventListener('click', () => {
+          embla.scrollNext()
+          autoplay?.reset()
+        }, { signal }))
         dots.forEach((dot) => dot.addEventListener('click', () => {
-          setCurrent(Number(dot.dataset.carouselIndex) || 0)
-          start()
-        }))
-        carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; stop() } })
-        carousel.addEventListener('mouseleave', () => { hoverPaused = false; start() })
-        carousel.addEventListener('focusin', () => { focusPaused = true; stop() })
-        carousel.addEventListener('focusout', (event) => {
-          if (!carousel.contains(event.relatedTarget as Node | null)) { focusPaused = false; start() }
-        })
-        setCurrent(0)
-        start()
+          embla.scrollTo(Number(dot.dataset.carouselIndex) || 0)
+          autoplay?.reset()
+        }, { signal }))
       })
     }
     initSiteCarousel()
