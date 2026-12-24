@@ -1,4 +1,5 @@
 <template>
+  <p v-if="deprecatedNotice" class="schema-deprecated-notice" role="note">{{ deprecatedNotice }}</p>
   <component
     v-if="resolvedComponent && !isHidden"
     :is="resolvedComponent"
@@ -29,6 +30,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { resolveLocale } from '../../utils/resolveLocale'
 
 // ── Generic component imports ──
@@ -99,6 +101,7 @@ const props = defineProps<{
   formData?: Record<string, any>
 }>()
 
+const { t } = useI18n()
 const emit = defineEmits<{
   'update:modelValue': [value: any]
   'update:meta': [value: any]
@@ -110,6 +113,10 @@ const emit = defineEmits<{
 const isHidden = computed(() => {
   const cc = props.componentOverride || props.fieldSchema['x-chronicle-class']
   return cc === 'native-hidden' || props.fieldSchema['x-widget'] === 'hidden'
+})
+const deprecatedNotice = computed(() => {
+  const version = props.fieldSchema['x-deprecated']
+  return version && !isHidden.value ? t('settings.schemaFieldDeprecated', { version }) : ''
 })
 
 const resolvedComponent = computed(() => {
@@ -168,3 +175,15 @@ const listTitle = computed(() => props.title || resolvedLabel.value)
 const listAddLabel = computed(() => props.addLabel || '')
 const listEmptyText = computed(() => props.emptyText || '')
 </script>
+<style scoped>
+.schema-deprecated-notice {
+  margin: 0 0 .5rem;
+  padding: .45rem .65rem;
+  border: 1px solid color-mix(in srgb, #f59e0b 42%, var(--border-color));
+  border-radius: 8px;
+  background: color-mix(in srgb, #f59e0b 10%, transparent);
+  color: var(--comp-text-sec);
+  font-size: .75rem;
+  line-height: 1.5;
+}
+</style>

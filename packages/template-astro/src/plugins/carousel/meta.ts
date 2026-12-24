@@ -21,7 +21,7 @@ export const carouselMeta = {
       id: 'carousel',
       label: { en: 'Carousel', 'zh-CN': '轮播' },
       icon: 'image',
-      tone: '#0ea5e9',
+      tone: 'var(--accent, #10b981)',
       /** Host-owned generic instance field validated by this plugin's schema. */
       settingsKey: 'config',
       /** Manager-side instance editor key. */

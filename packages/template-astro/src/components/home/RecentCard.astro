@@ -34,7 +34,9 @@ const { posts, blogsHref, locale, t } = Astro.props;
                   class="stream-card__cover-image"
                   loading="lazy"
                   decoding="async"
-                  sizes="(max-width: 720px) 100vw, 600px"
+                  fetchpriority="low"
+
+                  thumbnail
                 />
               </div>
             )}

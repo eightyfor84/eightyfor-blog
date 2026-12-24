@@ -268,6 +268,7 @@
     "viewStory": "查看故事"
   },
   "settings": {
+    "schemaFieldDeprecated": "已弃用：此设置将在 {version} 移除，{version} 及以上版本不再兼容。",
     "templateUpdate": {
       "devProgressTitle": "应用更新",
       "devProgress": "正在请求更新到最新开发版…",
@@ -744,6 +745,7 @@
     "metaTitle": "文章属性",
     "restore": "恢复",
     "save": "保存",
+    "saveAll": "全部保存",
     "saved": "已保存",
     "saveFailed": "保存失败",
     "upload": "上传",
@@ -1103,6 +1105,7 @@
     "created": "创建时间"
   },
   "backgroundEditor": {
+    "legacyBlurDeprecated": "全局背景模糊已弃用，将在 5.0.0 移除；请改用各图层自己的效果。",
     "htmlTypeTexture": "纹理",
     "htmlTypeOverlay": "叠层",
     "confirmRemove": "确定删除这个 {type} 图层吗？",

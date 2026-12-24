@@ -261,6 +261,7 @@
     "viewStory": "View Story"
   },
   "settings": {
+    "schemaFieldDeprecated": "Deprecated: this setting will be removed in {version} and is no longer compatible from {version}.",
     "templateUpdate": {
       "devProgressTitle": "App update",
       "devProgress": "Requesting the latest dev build…",
@@ -737,6 +738,7 @@
     "metaTitle": "Post Properties",
     "restore": "Restore",
     "save": "Save",
+    "saveAll": "Save all",
     "saved": "Saved",
     "saveFailed": "Save Failed",
     "upload": "Upload",
@@ -1097,6 +1099,7 @@
     "created": "Created"
   },
   "backgroundEditor": {
+    "legacyBlurDeprecated": "Global background blur is deprecated and will be removed in 5.0.0. Prefer effects owned by individual layers.",
     "htmlTypeTexture": "Texture",
     "htmlTypeOverlay": "Overlay",
     "confirmRemove": "Delete this {type} layer?",

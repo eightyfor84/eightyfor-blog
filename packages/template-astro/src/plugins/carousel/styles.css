@@ -4,36 +4,40 @@
   width: 100%;
   color: var(--carousel-ink);
   --carousel-radius: 24px;
+  /* The plugin follows the site accent. Literal emerald values appear only
+     as fallbacks when the host does not define accent tokens. */
+  --carousel-accent: var(--accent, #10b981);
+  --carousel-accent-dark: var(--accent-dark, #0b6958);
   --carousel-ink: #fff;
-  --carousel-muted: rgba(236, 252, 247, .82);
-  --carousel-cta: #d9fff1;
+  --carousel-muted: color-mix(in srgb, var(--carousel-accent) 9%, rgba(255, 255, 255, .90));
+  --carousel-cta: color-mix(in srgb, var(--carousel-accent) 24%, #fff);
   --carousel-cta-hover: #fff;
   --carousel-title-shadow: 0 2px 18px rgba(0, 0, 0, .28);
   --carousel-body-shadow: 0 1px 12px rgba(0, 0, 0, .35);
-  --carousel-surface: #0b1718;
+  --carousel-surface: color-mix(in srgb, var(--carousel-accent) 8%, #080f11);
   --carousel-control-ink: #fff;
-  --carousel-control-bg: rgba(246, 255, 251, .14);
-  --carousel-control-hover: rgba(246, 255, 251, .28);
+  --carousel-control-bg: rgba(255, 255, 255, .14);
+  --carousel-control-hover: rgba(255, 255, 255, .28);
   --carousel-dot: rgba(255, 255, 255, .42);
-  --carousel-dot-active: #b6ffe8;
+  --carousel-dot-active: color-mix(in srgb, var(--carousel-accent) 42%, #fff);
   --carousel-deck-shade:
     linear-gradient(180deg, rgba(5, 13, 15, .72) 0%, rgba(5, 13, 15, .34) 20%, rgba(5, 13, 15, .08) 43%, transparent 58%),
     linear-gradient(90deg, rgba(5, 13, 15, .78) 0%, rgba(5, 13, 15, .34) 48%, rgba(5, 13, 15, .04) 100%);
   --carousel-card-shade: linear-gradient(180deg, rgba(5, 13, 15, .03) 20%, rgba(5, 13, 15, .28) 52%, rgba(5, 13, 15, .88) 100%);
 }
 :root[data-theme="light"] .site-carousel {
-  --carousel-ink: #10211f;
-  --carousel-muted: rgba(16, 35, 32, .82);
-  --carousel-cta: var(--accent-dark, #0b6958);
-  --carousel-cta-hover: #063e34;
+  --carousel-ink: #111827;
+  --carousel-muted: rgba(17, 24, 39, .78);
+  --carousel-cta: var(--carousel-accent-dark);
+  --carousel-cta-hover: color-mix(in srgb, var(--carousel-accent-dark) 78%, #000);
   --carousel-title-shadow: none;
   --carousel-body-shadow: none;
-  --carousel-surface: #e8efec;
-  --carousel-control-ink: #10211f;
-  --carousel-control-bg: rgba(249, 252, 248, .82);
+  --carousel-surface: color-mix(in srgb, var(--carousel-accent) 8%, #eceeed);
+  --carousel-control-ink: #111827;
+  --carousel-control-bg: rgba(255, 255, 255, .82);
   --carousel-control-hover: rgba(255, 255, 255, .97);
-  --carousel-dot: rgba(13, 42, 36, .34);
-  --carousel-dot-active: var(--accent-dark, #0e7662);
+  --carousel-dot: rgba(17, 24, 39, .32);
+  --carousel-dot-active: var(--carousel-accent-dark);
   --carousel-deck-shade:
     linear-gradient(180deg, rgba(248, 250, 246, .96) 0%, rgba(248, 250, 246, .72) 16%, rgba(248, 250, 246, .30) 40%, rgba(248, 250, 246, .22) 100%),
     linear-gradient(90deg, rgba(248, 250, 246, .78) 0%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .22) 100%);
@@ -42,18 +46,18 @@
 /* Follow-system mode removes data-theme and resolves through the media query. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .site-carousel {
-    --carousel-ink: #10211f;
-    --carousel-muted: rgba(16, 35, 32, .82);
-    --carousel-cta: var(--accent-dark, #0b6958);
-    --carousel-cta-hover: #063e34;
+    --carousel-ink: #111827;
+    --carousel-muted: rgba(17, 24, 39, .78);
+    --carousel-cta: var(--carousel-accent-dark);
+    --carousel-cta-hover: color-mix(in srgb, var(--carousel-accent-dark) 78%, #000);
     --carousel-title-shadow: none;
     --carousel-body-shadow: none;
-    --carousel-surface: #e8efec;
-    --carousel-control-ink: #10211f;
-    --carousel-control-bg: rgba(249, 252, 248, .82);
+    --carousel-surface: color-mix(in srgb, var(--carousel-accent) 8%, #eceeed);
+    --carousel-control-ink: #111827;
+    --carousel-control-bg: rgba(255, 255, 255, .82);
     --carousel-control-hover: rgba(255, 255, 255, .97);
-    --carousel-dot: rgba(13, 42, 36, .34);
-    --carousel-dot-active: var(--accent-dark, #0e7662);
+    --carousel-dot: rgba(17, 24, 39, .32);
+    --carousel-dot-active: var(--carousel-accent-dark);
     --carousel-deck-shade:
       linear-gradient(180deg, rgba(248, 250, 246, .96) 0%, rgba(248, 250, 246, .72) 16%, rgba(248, 250, 246, .30) 40%, rgba(248, 250, 246, .22) 100%),
       linear-gradient(90deg, rgba(248, 250, 246, .78) 0%, rgba(248, 250, 246, .56) 48%, rgba(248, 250, 246, .22) 100%);
@@ -124,8 +128,8 @@
 }
 .site-carousel__slide--text-only {
   background:
-    radial-gradient(58% 80% at 86% 14%, color-mix(in srgb, var(--accent, #10b981) 22%, transparent), transparent 72%),
-    radial-gradient(52% 75% at 10% 92%, color-mix(in srgb, var(--accent, #10b981) 13%, transparent), transparent 76%),
+    radial-gradient(58% 80% at 86% 14%, color-mix(in srgb, var(--carousel-accent) 22%, transparent), transparent 72%),
+    radial-gradient(52% 75% at 10% 92%, color-mix(in srgb, var(--carousel-accent) 13%, transparent), transparent 76%),
     var(--carousel-surface);
 }
 .site-carousel__slide--text-only .site-carousel__shade { display: none; }

@@ -1,12 +1,13 @@
 ---
 import { withBase } from '../../utils/routing/basePath';
-import { defaultSizes, isResponsiveRaster, responsiveSrcset, responsiveVariant } from '../../utils/content/responsiveImage';
+import { defaultSizes, isResponsiveRaster, responsiveSrcset, type ResponsiveUsage } from '../../utils/content/responsiveImage';
+import { responsiveWidthsForSource } from '../../utils/content/responsiveImageSource';
 /**
  * ChronicleImage — adaptive <img> / <picture> component.
  *
  * - External URLs (http/https)      → plain <img>
- * - Internal raster (jpg|jpeg|png)   → <picture> with AVIF + WebP srcsets
- *                                      (480w / 960w / 1440w variants)
+ * - Internal raster (jpg|jpeg|png)   → <picture> with AVIF + WebP srcsets for
+ *                                      the single tier requested by `usage`
  * - Internal GIF                    → <picture> with format switching only
  * - Internal SVG / other            → plain <img>
  *
@@ -14,9 +15,14 @@ import { defaultSizes, isResponsiveRaster, responsiveSrcset, responsiveVariant }
  *   <ChronicleImage src="/data/avatar/avatar.jpg" alt="Me" class="avatar" width="64" height="64" />
  *   <ChronicleImage src="https://example.com/photo.jpg" alt="External" />
  */
-// `thumbnail` keeps decorative card covers on the lightweight 480w variant;
-// other internal images keep the full 480w/960w/1440w responsive srcset.
-const { src, alt = '', class: cls = '', sizes, thumbnail = false } = Astro.props;
+// `usage` is the placement classification that decides which width tier may be
+// emitted. `thumbnail` is the legacy boolean alias for decorative card covers
+// (thumbnail → 360w). Unknown widths emit no width variants: the original is
+// safer than referencing (or upscaling to) a variant the build will not make.
+const { src, alt = '', class: cls = '', sizes, thumbnail = false, usage = thumbnail ? 'thumbnail' : 'default' } = Astro.props as {
+  src: string; alt?: string; class?: string; sizes?: string; thumbnail?: boolean; usage?: ResponsiveUsage;
+};
+const widths = responsiveWidthsForSource(String(src || ''), usage);
 // Root-relative images follow the deploy base path too (BASE_PATH).
 const imageSrc = withBase(String(src || ''));
 const IS_EXTERNAL = /^https?:\/\//i.test(String(src));
@@ -31,7 +37,7 @@ const sizesAttr = String(sizes || defaultSizes((Astro.props as any).width));
 // Collect all remaining props to forward to <img>
 const imgProps: Record<string, unknown> = {};
 for (const [k, v] of Object.entries(Astro.props)) {
-  if (k !== 'src' && k !== 'alt' && k !== 'class' && k !== 'sizes' && k !== 'thumbnail') {
+  if (k !== 'src' && k !== 'alt' && k !== 'class' && k !== 'sizes' && k !== 'thumbnail' && k !== 'usage') {
     imgProps[k] = v;
   }
 }
@@ -40,22 +46,24 @@ for (const [k, v] of Object.entries(Astro.props)) {
 {
   thumbnail ? (
     <picture>
-      {IS_RESPONSIVE ? (
+      {IS_RESPONSIVE && widths.length > 0 ? (
         <>
-          <source media={THUMBNAIL_MEDIA} srcset={responsiveVariant(imageSrc, 480, 'avif')} type="image/avif" />
-          <source media={THUMBNAIL_MEDIA} srcset={responsiveVariant(imageSrc, 480, 'webp')} type="image/webp" />
+          <source media={THUMBNAIL_MEDIA} srcset={responsiveSrcset(imageSrc, 'avif', widths)} type="image/avif" />
+          <source media={THUMBNAIL_MEDIA} srcset={responsiveSrcset(imageSrc, 'webp', widths)} type="image/webp" />
         </>
       ) : (
         <source media={THUMBNAIL_MEDIA} srcset={imageSrc} />
       )}
       <img src={TRANSPARENT_PIXEL} alt={alt} class={cls} {...imgProps} />
     </picture>
-  ) : IS_RESPONSIVE ? (
+  ) : IS_RESPONSIVE && widths.length > 0 ? (
     <picture>
-      <source srcset={responsiveSrcset(imageSrc, 'avif')} type="image/avif" sizes={sizesAttr} />
-      <source srcset={responsiveSrcset(imageSrc, 'webp')} type="image/webp" sizes={sizesAttr} />
+      <source srcset={responsiveSrcset(imageSrc, 'avif', widths)} type="image/avif" sizes={sizesAttr} />
+      <source srcset={responsiveSrcset(imageSrc, 'webp', widths)} type="image/webp" sizes={sizesAttr} />
       <img src={imageSrc} alt={alt} class={cls} {...imgProps} />
     </picture>
+  ) : IS_RESPONSIVE ? (
+    <img src={imageSrc} alt={alt} class={cls} {...imgProps} />
   ) : !IS_EXTERNAL && IS_RASTER ? (
     <picture>
       <source srcset={imageSrc.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif')} type="image/avif" />

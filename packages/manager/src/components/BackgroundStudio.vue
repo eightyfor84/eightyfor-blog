@@ -58,11 +58,25 @@
           <div class="bg-studio__stage" :class="`preview-theme-${previewTheme}`" :style="previewStageStyle">
             <template v-for="layer in previewLayers" :key="layer.id">
               <div v-if="!isViewHidden(layer) && layer.type === 'image'" class="studio-layer studio-image" :class="themeClass(layer)" :style="{ opacity: (layer.opacity ?? 100) / 100, ...fitStyle(layer) }">
-                <img v-if="(layer.src || layer.fallback) && !usesBackgroundFit(layer)" :src="layer.src || layer.fallback" :style="{ objectFit: imageFit(layer) }" alt="" />
+                <template v-if="(layer.src || layer.fallback) && !usesBackgroundFit(layer) && !previewMediaPending(layer.src || layer.fallback)">
+                  <picture v-if="previewMediaWidths(layer.src || layer.fallback, 'hero').length">
+                    <source :srcset="previewMediaSrcset(layer.src || layer.fallback, 'avif', 'hero')" type="image/avif" sizes="100vw" />
+                    <source :srcset="previewMediaSrcset(layer.src || layer.fallback, 'webp', 'hero')" type="image/webp" sizes="100vw" />
+                    <img :src="normalizePreviewMediaUrl(layer.src || layer.fallback)" :style="{ objectFit: imageFit(layer) }" alt="" />
+                  </picture>
+                  <img v-else :src="normalizePreviewMediaUrl(layer.src || layer.fallback)" :style="{ objectFit: imageFit(layer) }" alt="" />
+                </template>
               </div>
               <div v-else-if="!isViewHidden(layer) && layer.type === 'video'" class="studio-layer studio-video" :class="themeClass(layer)" :style="{ opacity: (layer.opacity ?? 100) / 100 }">
-                <img v-if="layer.fallback" :src="layer.fallback" alt="" :style="videoFitStyle(layer)" />
-                <video v-if="layer.src" :src="layer.src" muted :loop="layer.loop !== false" :autoplay="layer.autoplay !== false" playsinline :style="videoFitStyle(layer)" />
+                <template v-if="layer.fallback && !previewMediaPending(layer.fallback)">
+                  <picture v-if="previewMediaWidths(layer.fallback, 'hero').length">
+                    <source :srcset="previewMediaSrcset(layer.fallback, 'avif', 'hero')" type="image/avif" sizes="100vw" />
+                    <source :srcset="previewMediaSrcset(layer.fallback, 'webp', 'hero')" type="image/webp" sizes="100vw" />
+                    <img :src="normalizePreviewMediaUrl(layer.fallback)" alt="" :style="videoFitStyle(layer)" />
+                  </picture>
+                  <img v-else :src="normalizePreviewMediaUrl(layer.fallback)" alt="" :style="videoFitStyle(layer)" />
+                </template>
+                <video v-if="layer.src" :src="normalizePreviewMediaUrl(layer.src)" muted :loop="layer.loop !== false" :autoplay="layer.autoplay !== false" playsinline :style="videoFitStyle(layer)" />
               </div>
               <div v-else-if="!isViewHidden(layer)" class="studio-layer studio-html" :class="[themeClass(layer), ...htmlClasses(layer)]" :style="htmlStyle(layer)">
                 <div v-if="(layer.htmlType || 'fx') === 'texture' && textureSupportsScan(layer)" class="bg-texture-lines" :style="textureMaskStyle(layer)">
@@ -305,6 +319,7 @@
               <div class="studio-field">
                 <label>{{ t('backgroundEditor.blur') }} <span>{{ meta.blur || 0 }}px</span></label>
                 <input :value="Number(meta.blur || 0)" type="range" min="0" max="60" step="1" @input="meta.blur = Number(($event.target as HTMLInputElement).value)" />
+                <p v-if="Number(meta.blur || 0) > 0" class="studio-deprecated-note" role="note">{{ t('backgroundEditor.legacyBlurDeprecated') }}</p>
               </div>
             </details>
           </template>
@@ -334,11 +349,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FilePicker from './FilePicker.vue'
 import { Icons } from '../utils/icons'
 import { HTML_PRESETS, HTML_TEXTURES, HTML_TYPES, normalizeBackgroundLayers, resolvePresetParams, resolveRibbonDriftTokens, resolveTextureParams, starfieldStars, textureMaskSize, textureMaskUrl, type BackgroundHtmlType, type BackgroundLayer, type BackgroundLayerType } from '@chronicle/shared/src/background'
+import { normalizePreviewMediaUrl, previewCssImage, previewMediaPending, previewMediaSrcset, previewMediaWidths, primePreviewImageMeta } from '../utils/responsivePreview'
 
 interface StudioLayer extends BackgroundLayer { id: string }
 
@@ -404,6 +420,18 @@ const selectedLayer = computed(() => layers.value[selectedIndex.value] || null)
 // Layers are stored top-first; the preview paints bottom-first.
 const previewLayers = computed(() => [...layers.value].reverse())
 const hasVideo = computed(() => layers.value.some(layer => layer.type === 'video'))
+// Resolve intrinsic widths for every previewed image so the preview requests
+// the same single compressed tier the site build will reference.
+watch(layers, (list) => {
+  for (const layer of list) {
+    if (layer.type === 'image') {
+      primePreviewImageMeta(layer.src)
+      primePreviewImageMeta(layer.fallback)
+    } else if (layer.type === 'video') {
+      primePreviewImageMeta(layer.fallback)
+    }
+  }
+}, { deep: true, immediate: true })
 const picker = ref<{ open: boolean; layer: StudioLayer | null; slot: 'src' | 'fallback'; kind: 'image' | 'video'; label: string }>({
   open: false,
   layer: null,
@@ -596,7 +624,7 @@ function fitStyle(layer: StudioLayer): Record<string, string> {
   if (!url || !usesBackgroundFit(layer)) return {}
   const size = Number(layer.size ?? 100)
   return {
-    backgroundImage: `url("${url}")`,
+    ...(previewMediaPending(url) ? {} : { backgroundImage: previewCssImage(url, 'hero') }),
     backgroundSize: `${size}%`,
     backgroundPosition:
       layer.mode === 'custom' ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0',
@@ -945,6 +973,7 @@ function save() {
 .bg-studio__empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--comp-text-sec); font-size: .8rem; }
 .bg-studio__inspector { border-left: 1px solid var(--border-color); padding: .8rem; overflow: auto; display: flex; flex-direction: column; gap: .7rem; }
 .studio-field { display: grid; gap: .3rem; }
+.studio-deprecated-note { margin: 0; padding: .4rem .55rem; border: 1px solid color-mix(in srgb, #f59e0b 42%, var(--border-color)); border-radius: 7px; background: color-mix(in srgb, #f59e0b 10%, transparent); color: var(--comp-text-sec); font-size: .72rem; line-height: 1.45; }
 .studio-field label { font-size: .74rem; color: var(--comp-text-sec); display: flex; justify-content: space-between; }
 .studio-type { font-size: .8rem; text-transform: uppercase; color: var(--accent); }
 .studio-color-row { display: flex; gap: .35rem; align-items: center; }
