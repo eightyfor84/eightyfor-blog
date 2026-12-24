@@ -50,8 +50,6 @@ function detectLowEnd(): boolean {
       // Device memory (Chrome only)
       const mem = (navigator as any).deviceMemory;
       if (mem && mem < 4) return true;
-      // Prefers reduced motion
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
     }
   } catch { /* ignore */ }
   return false;

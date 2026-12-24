@@ -962,3 +962,32 @@ test('post rail height controls carry mtl-container in every state', () => {
     assert.doesNotMatch(css, /:not\(\[data-mini-open="1"\]\) \.post-rail__card-toggle/)
   }
 })
+
+test('system reduced preferences are independent tokens and featured feedback uses featured colour', () => {
+  const layoutInit = fs.readFileSync(`${template}src/themes/aurora/scripts/layout-init.ts`, 'utf8')
+  const home = fs.readFileSync(`${template}src/pages/index.astro`, 'utf8')
+  const globalCss = fs.readFileSync(`${template}src/themes/aurora/styles/global.css`, 'utf8')
+  const criticalBase = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-base.css`, 'utf8')
+
+  for (const token of ['reduced-motion', 'reduced-data', 'reduced-transparency']) {
+    assert.match(layoutInit, new RegExp(`prefers-${token}: reduce`))
+    assert.match(layoutInit, new RegExp(`data-${token}`))
+  }
+  assert.match(layoutInit, /navigator as any\)\.connection\?\.saveData/)
+  assert.match(layoutInit, /mql\.addEventListener\('change', applyReducedPreferences\)/)
+  const lowEnd = layoutInit.match(/function isLowEnd\(\)[\s\S]*?\n}/)?.[0] || ''
+  assert.ok(lowEnd.length > 0)
+  assert.doesNotMatch(lowEnd, /prefers-reduced-motion/, 'motion preference must not be folded into device performance')
+  assert.match(layoutInit, /dataset\.reducedData === 'true'/)
+  assert.match(layoutInit, /dataset\.reducedMotion === 'true'/)
+  assert.match(home, /data-reduced-motion/)
+  assert.match(home, /data-reduced-transparency/)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \{\s*--blur-alpha: 100% !important;\s*--glass-alpha: 100% !important;/s)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \*::before,[\s\S]*?backdrop-filter: none !important;/s)
+
+  const featuredBlock = globalCss.match(/\.mtl-surface\.featured\{([^}]*)\}/)?.[1] || ''
+  assert.match(featuredBlock, /--comp-text-sec-hl: var\(--featured\)/)
+  assert.match(featuredBlock, /--card-glow: 0 0 16px var\(--featured\)/)
+  assert.doesNotMatch(featuredBlock, /border-color|box-shadow/, 'featured is state-only, not a permanent outline')
+  assert.match(criticalBase, /\.mtl-surface\.featured \{[\s\S]*?--comp-text-sec-hl: var\(--featured\);[\s\S]*?--card-glow: 0 0 16px var\(--featured\);/)
+})

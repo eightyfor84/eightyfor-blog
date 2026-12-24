@@ -156,7 +156,9 @@ const featureFlags = resolveFeatureFlags(settings?.featureFlags || {});
       if (signal.aborted) return;
       ticking = false;
 
-      const isReduced = document.documentElement.getAttribute('data-perf') === 'reduced';
+      const root = document.documentElement;
+      const isReduced = root.getAttribute('data-perf') === 'reduced' || root.getAttribute('data-reduced-motion') === 'true';
+      const reduceTransparency = root.getAttribute('data-reduced-transparency') === 'true';
       const vh = window.innerHeight || 900;
       const range = Math.max(200, vh * 0.35);
       let progress = Math.min(1, Math.max(0, scroller.scrollTop / range));
@@ -184,9 +186,9 @@ const featureFlags = resolveFeatureFlags(settings?.featureFlags || {});
         cards.style.filter = 'none';
       } else {
         const maxBlur = 8;
-        const blur = Math.round(progress * maxBlur);
+        const blur = reduceTransparency ? 0 : Math.round(progress * maxBlur);
         const lift = Math.round(progress * CARD_LIFT_MAX);
-        hero.style.filter = `blur(${blur}px)`;
+        hero.style.filter = blur ? `blur(${blur}px)` : 'none';
         hero.style.opacity = `${1 - 0.06 * progress}`;
         hero.style.transform = `scale(${1 - 0.04 * progress})`;
         cards.style.transform = `translateY(-${lift}px)`;
