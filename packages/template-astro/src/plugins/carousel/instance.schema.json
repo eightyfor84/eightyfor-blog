@@ -249,12 +249,27 @@
         "zh-CN": "幻灯片指示点"
       }
     },
+    "showProgress": {
+      "type": "boolean",
+      "default": true,
+      "x-widget": "toggle",
+      "x-group": "appearance",
+      "x-order": 3,
+      "title": {
+        "en": "Indicator progress bar",
+        "zh-CN": "指示器进度条"
+      },
+      "description": {
+        "en": "Show a progress bar inside the active slide indicator that fills over the current autoplay interval.",
+        "zh-CN": "在当前指示点内显示一条进度条，按自动切换间隔填满。"
+      }
+    },
     "imageFit": {
       "type": "string",
       "default": "cover",
       "x-widget": "select",
       "x-group": "appearance",
-      "x-order": 3,
+      "x-order": 4,
       "title": {
         "en": "Image fit",
         "zh-CN": "图片适配"
