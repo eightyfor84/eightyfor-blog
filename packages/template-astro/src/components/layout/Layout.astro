@@ -821,7 +821,10 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
       </defs>
     </svg>
     <!-- 背景层 - 使用transition:persist保持跨页面持久化 -->
-    <div id="chr-bg-layer" transition:persist="background-layer" data-bg-image={fallbackBgAttr}>
+    <!-- The inline isolation is a hard guarantee: every .bg-layer z-index is
+         local to this stack, so even a layer with z-index >= 1 cannot rise above
+         #app / detail-cover-bg when theme CSS or a cascade override is missing. -->
+    <div id="chr-bg-layer" transition:persist="background-layer" data-bg-image={fallbackBgAttr} style="isolation:isolate;z-index:var(--chr-z-background)">
       <div class="bg-surface"></div>
       {[...backgroundLayers].reverse().map((layer) => {
         const themeClass = layer.displayMode === 'light' ? 'bg-layer--light-only' : layer.displayMode === 'dark' ? 'bg-layer--dark-only' : '';

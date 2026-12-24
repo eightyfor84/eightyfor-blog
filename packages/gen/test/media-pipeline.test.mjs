@@ -1,10 +1,9 @@
-import test from 'node:test'
+import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { fileURLToPath } from 'node:url'
 
 import {
   RESPONSIVE_WIDTHS,
@@ -34,7 +33,23 @@ const videoConvert = require('../../manager/electron/video-convert.cjs')
 const repoRoot = new URL('../../../', import.meta.url)
 const read = (rel) => fs.readFileSync(new URL(rel, repoRoot), 'utf8')
 
-process.env.CHRONICLE_DATA_DIR = path.join(fileURLToPath(repoRoot), 'demo')
+// Self-contained image fixtures: downstream repos have their own data/ and no
+// demo/ checkout, so the source-width tests must not depend on demo assets.
+const fixtureDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chronicle-media-test-'))
+const writePngHeader = (rel, width, height) => {
+  const file = path.join(fixtureDataDir, rel)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const header = Buffer.alloc(33)
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header, 0)
+  header.writeUInt32BE(width, 16)
+  header.writeUInt32BE(height, 20)
+  fs.writeFileSync(file, header)
+}
+writePngHeader('assets/meow.jpg', 1280, 960)
+writePngHeader('assets/demo-desktop.png', 1800, 1125)
+writePngHeader('assets/demo-mobile.png', 393, 852)
+process.env.CHRONICLE_DATA_DIR = fixtureDataDir
+after(() => fs.rmSync(fixtureDataDir, { recursive: true, force: true }))
 
 test('each placement declares only its legal tiers and fullscreen narrows to one choice', () => {
   assert.deepEqual([...RESPONSIVE_WIDTHS], [160, 360, 720, 1440])

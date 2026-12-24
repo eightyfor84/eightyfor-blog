@@ -390,6 +390,45 @@ try {
       expect: [/\/assets\/carousel-aurora-night-720w\.(?:avif|webp)$/],
       forbid: [/\/assets\/carousel-aurora-night-360w\.(?:avif|webp)$/, /\/assets\/carousel-aurora-night(?:-1440w)?\.(?:avif|webp|png)$/],
     })
+
+    // Regression: a background layer with a high local z-index must stay inside
+    // the isolated #chr-bg-layer stack, below the fullscreen collection cover.
+    {
+      const page = await browser.newPage()
+      try {
+        await page.send('Page.enable')
+        await page.send('Runtime.enable')
+        await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+        await page.send('Page.navigate', { url: `${preview.url}/en/collection/4-x-manual/` })
+        await waitFor(() => page.evaluate('document.readyState'), (state) => state === 'complete', { timeout: 20000, label: 'collection detail load' })
+        await sleep(800)
+        const stack = await page.evaluate(`(() => {
+          const bg = document.querySelector('#chr-bg-layer')
+          const layer = bg?.querySelector('.bg-layer')
+          const cover = document.querySelector('.detail-cover-bg')
+          if (!bg || !layer || !cover) return { error: 'missing background layer or collection cover' }
+          const isolation = getComputedStyle(bg).isolation
+          layer.style.pointerEvents = 'auto'
+          layer.style.zIndex = '9999'
+          cover.style.pointerEvents = 'auto'
+          const elements = document.elementsFromPoint(Math.floor(innerWidth / 2), Math.floor(innerHeight / 2))
+          return {
+            isolation,
+            coverOpacity: getComputedStyle(cover).opacity,
+            coverIndex: elements.indexOf(cover),
+            layerIndex: elements.indexOf(layer),
+            top: elements.slice(0, 6).map((element) => String(element.className || element.tagName)),
+          }
+        })()`)
+        assert.equal(stack.isolation, 'isolate')
+        assert.equal(stack.coverOpacity, '1', `collection cover must be opaque: ${JSON.stringify(stack)}`)
+        assert.ok(stack.coverIndex >= 0 && stack.layerIndex >= 0, `cover/layer not in hit-test stack: ${JSON.stringify(stack)}`)
+        assert.ok(stack.coverIndex < stack.layerIndex, `background layer painted above collection cover: ${JSON.stringify(stack)}`)
+        ok('high z-index background layer stays below the collection fullscreen cover')
+      } finally {
+        await page.close()
+      }
+    }
   } else {
     console.log('\n[verify-media] browser checks skipped (--no-browser)')
   }
