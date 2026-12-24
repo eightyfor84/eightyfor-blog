@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { HTML_PRESETS, HTML_TEXTURES, starfieldStars } from '../../shared/src/background.ts'
 
 const root = new URL('../../', import.meta.url)
-const runtimeCss = fs.readFileSync(new URL('template-astro/src/themes/aurora/styles/global.css', root), 'utf8')
+const runtimeCss = fs.readFileSync(new URL('template-astro/src/skins/aurora/styles/global.css', root), 'utf8')
 const studio = fs.readFileSync(new URL('manager/src/components/BackgroundStudio.vue', root), 'utf8')
 const layout = fs.readFileSync(new URL('template-astro/src/components/layout/Layout.astro', root), 'utf8')
 

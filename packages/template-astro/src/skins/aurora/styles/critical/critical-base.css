@@ -125,6 +125,12 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--comp-bg-glass);
   border: 1px solid var(--border-color-blur);
 }
+/* State-only featured feedback: the existing interactive--hl border/glow
+   resolves to the featured colour instead of the surface highlight. */
+.mtl-surface.featured {
+  --comp-text-sec-hl: var(--featured);
+  --card-glow: 0 0 16px var(--featured);
+}
 /* Listing surfaces use the Lite idle material (faint fill/border, no shadow). */
 .mtl-surface--listing {
   background: color-mix(in srgb, var(--bg-offset) 8%, transparent);

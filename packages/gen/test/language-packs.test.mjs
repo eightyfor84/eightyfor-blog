@@ -96,7 +96,7 @@ test('critical CSS page detection follows the active route locale', () => {
 })
 
 test('critical post CSS fixes static-page width and reserves the right rail', () => {
-  const critical = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-post.css`, 'utf8')
+  const critical = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-post.css`, 'utf8')
   const page = fs.readFileSync(`${template}src/pages/post/[id].astro`, 'utf8')
   assert.match(critical, /\.post-detail-container \{ max-width:1000px/)
   assert.match(critical, /\.post-detail-container--rails \{ max-width:1440px/)
@@ -113,7 +113,7 @@ test('slideshow CSS and fit zoom are seeded before first paint', () => {
 })
 
 test('bold Inter fallback keeps the regular fallback width scale', () => {
-  const tokens = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-tokens.css`, 'utf8')
+  const tokens = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-tokens.css`, 'utf8')
   assert.match(tokens, /font-weight: 700;[\s\S]*?size-adjust: 106%;/)
 })
 
@@ -125,7 +125,7 @@ test('collection detail critical CSS mirrors the fixed cover layer', () => {
 })
 
 test('theme CSS stays free of magazine panel selectors and the plugin owns its pinned appearance', () => {
-  const theme = fs.readFileSync(`${template}src/themes/aurora/styles/pages/post.css`, 'utf8')
+  const theme = fs.readFileSync(`${template}src/skins/aurora/styles/pages/post.css`, 'utf8')
   assert.doesNotMatch(theme, /\.cn-(?:panel|switcher|card|tree|header|body)\b|has-collection-nav/)
   for (const file of [
     'src/plugins/magazine/styles/collection-nav.css',
@@ -138,7 +138,7 @@ test('theme CSS stays free of magazine panel selectors and the plugin owns its p
 
 test('single-language and locked-color navigation switches are actually hidden', () => {
   const header = fs.readFileSync(`${template}src/components/layout/NavHeader.astro`, 'utf8')
-  const navCss = fs.readFileSync(`${template}src/themes/aurora/styles/components/nav-header.css`, 'utf8')
+  const navCss = fs.readFileSync(`${template}src/skins/aurora/styles/components/nav-header.css`, 'utf8')
   assert.match(header, /id="locale-row"[^>]*hidden=\{languageMode !== 'multi'\}/)
   assert.match(header, /id="color-row"[^>]*hidden=\{lockColorScheme === true\}/)
   assert.match(header, /\{\(languageMode === 'multi' \|\| lockColorScheme !== true\) && <hr \/>\}/)
@@ -172,9 +172,9 @@ test('color wash is one shared source for background and container in both modes
   )
   const appearance = schema.properties.appearance.properties
   const layout = fs.readFileSync(`${template}src/components/layout/Layout.astro`, 'utf8')
-  const criticalBase = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-base.css`, 'utf8')
-  const globalCss = fs.readFileSync(`${template}src/themes/aurora/styles/global.css`, 'utf8')
-  const themeVars = fs.readFileSync(`${template}src/themes/aurora/components/ThemeVars.astro`, 'utf8')
+  const criticalBase = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-base.css`, 'utf8')
+  const globalCss = fs.readFileSync(`${template}src/skins/aurora/styles/global.css`, 'utf8')
+  const themeVars = fs.readFileSync(`${template}src/skins/aurora/components/SkinVars.astro`, 'utf8')
   const localFs = fs.readFileSync(`${template}src/data/adapters/localFs.ts`, 'utf8')
   const nativeRange = fs.readFileSync(`${repo}packages/manager/src/components/schema/fields/NativeRange.vue`, 'utf8')
 
@@ -341,6 +341,18 @@ test('carousel plugin ships as a cover provider and enabled-only card type with 
   })
   assert.equal(options.interval, 2000)
   assert.equal(options.source, 'recent')
+  assert.equal(options.showProgress, true)
+  assert.equal(normalizeCarousel({ showProgress: false }).showProgress, false)
+  assert.equal(pickCarouselDefaults({ showProgress: false }).showProgress, false)
+  assert.equal(options.transition, 'slide')
+  assert.equal(options.parallax, 0)
+  assert.equal(normalizeCarousel({ transition: 'fade', parallax: 150 }).transition, 'fade')
+  assert.equal(normalizeCarousel({ transition: 'instant', parallax: 150 }).transition, 'instant')
+  assert.equal(normalizeCarousel({ transition: 'bogus', parallax: 999 }).transition, 'slide')
+  assert.equal(normalizeCarousel({ parallax: 999 }).parallax, 200)
+  assert.equal(normalizeCarousel({ parallax: -5 }).parallax, 0)
+  assert.equal(pickCarouselDefaults({ transition: 'instant', parallax: 75 }).transition, 'instant')
+  assert.equal(pickCarouselDefaults({ transition: 'instant', parallax: 75 }).parallax, 75)
   assert.equal(options.slides.length, 2)
   assert.equal(options.slides[0].title, 'A')
   assert.equal(options.slides[0].link, '')
@@ -362,7 +374,7 @@ test('carousel plugin ships as a cover provider and enabled-only card type with 
   assert.equal(isCarouselRecentActivity({ tone: 'app' }), false, 'app-version notices stay out of the carousel feed')
   assert.equal(isCarouselRecentActivity({ tone: 'post' }), true)
   assert.equal(isCarouselRecentActivity({ tone: 'collection' }), true)
-  const defaultCover = fs.readFileSync(`${template}src/themes/aurora/default-cover.html`, 'utf8')
+  const defaultCover = fs.readFileSync(`${template}src/skins/aurora/default-cover.html`, 'utf8')
   assert.match(defaultCover, /\{\{viewPosts\}\}/, 'the default cover CTA label comes from the shared locale key')
   const card = fs.readFileSync(`${template}src/plugins/carousel/Card.astro`, 'utf8')
   assert.doesNotMatch(card, /panel-card|section-head|panel-kicker/, 'the filled carousel card is not nested in a second panel')
@@ -637,8 +649,8 @@ test('Posts settings expose cover visibility and default-collapse fields', () =>
 test('focus content covers sit on the right as non-growing listing thumbnails and the post cover summary uses the listing material', () => {
   const recent = fs.readFileSync(path.join(template, 'src/components/home/RecentCard.astro'), 'utf8')
   assert.match(recent, /post\.cover \? 'has-cover' : ''/)
-  const componentCss = fs.readFileSync(path.join(template, 'src/themes/aurora/styles/components/card-style-home-deck.css'), 'utf8')
-  const criticalHome = fs.readFileSync(path.join(template, 'src/themes/aurora/styles/critical/critical-home.css'), 'utf8')
+  const componentCss = fs.readFileSync(path.join(template, 'src/skins/aurora/styles/components/card-style-home-deck.css'), 'utf8')
+  const criticalHome = fs.readFileSync(path.join(template, 'src/skins/aurora/styles/critical/critical-home.css'), 'utf8')
   for (const css of [componentCss, criticalHome]) {
     assert.match(css, /\.stream-card\.has-cover\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;[^}]*isolation:\s*isolate;/)
     assert.doesNotMatch(css, /\.stream-card\.has-cover\s*\{[^}]*padding-right/)
@@ -651,7 +663,7 @@ test('focus content covers sit on the right as non-growing listing thumbnails an
   }
   const post = fs.readFileSync(path.join(template, 'src/pages/post/[id].astro'), 'utf8')
   assert.match(post, /<summary class="post-cover-summary mtl-surface mtl-surface--listing interactive interactive--hl interactive--motion">/)
-  for (const file of ['src/themes/aurora/styles/pages/post.css', 'src/themes/aurora/styles/critical/critical-post.css']) {
+  for (const file of ['src/skins/aurora/styles/pages/post.css', 'src/skins/aurora/styles/critical/critical-post.css']) {
     const css = fs.readFileSync(path.join(template, file), 'utf8')
     const summary = css.match(/\.post-cover-summary \{([^}]+)\}/)?.[1] || ''
     assert.match(summary, /display:\s*inline-flex;/)
@@ -665,8 +677,8 @@ test('focus content covers sit on the right as non-growing listing thumbnails an
 
 test('compact article-card covers overlay the copy without reserving horizontal space', () => {
   for (const file of [
-    'src/themes/aurora/styles/components/blog-post-card.css',
-    'src/themes/aurora/styles/critical/critical-blogs.css',
+    'src/skins/aurora/styles/components/blog-post-card.css',
+    'src/skins/aurora/styles/critical/critical-blogs.css',
   ]) {
     const css = fs.readFileSync(path.join(template, file), 'utf8')
     assert.match(css, /\.blog-container \.post-card\.has-cover\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;[^}]*isolation:\s*isolate;/)
@@ -694,7 +706,7 @@ test('article cover uses the markdown image container, opens the file preview, a
   assert.match(post, /<span class="md-placeholder-text" aria-hidden="true">Loading\.\.\.<\/span>/)
   assert.match(post, /width:min\(100%, \$\{articleCoverDisplayWidth\}px\);/)
   assert.match(post, /aspect-ratio:\$\{articleCoverIntrinsic\.width\} \/ \$\{articleCoverIntrinsic\.height\};/)
-  for (const file of ['src/themes/aurora/styles/pages/post.css', 'src/themes/aurora/styles/critical/critical-post.css']) {
+  for (const file of ['src/skins/aurora/styles/pages/post.css', 'src/skins/aurora/styles/critical/critical-post.css']) {
     const css = fs.readFileSync(path.join(template, file), 'utf8')
     const figure = css.match(/\n\.post-cover \{([^}]+)\}/)?.[1] || ''
     assert.match(figure, /width:\s*fit-content;/)
@@ -725,10 +737,10 @@ test('tag cloud items use the interactive listing surface in both renderers', ()
 })
 
 test('Aurora carries the merged spotlight and listing surface materials', () => {
-  const globalCss = fs.readFileSync(`${template}src/themes/aurora/styles/global.css`, 'utf8')
-  const criticalBase = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-base.css`, 'utf8')
-  const criticalPost = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-post.css`, 'utf8')
-  const tokens = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-tokens.css`, 'utf8')
+  const globalCss = fs.readFileSync(`${template}src/skins/aurora/styles/global.css`, 'utf8')
+  const criticalBase = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-base.css`, 'utf8')
+  const criticalPost = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-post.css`, 'utf8')
+  const tokens = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-tokens.css`, 'utf8')
   const sharedMarkdown = fs.readFileSync(`${repo}packages/shared/src/styles/chronicle-markdown.css`, 'utf8')
   const managerPreview = fs.readFileSync(`${repo}packages/manager/src/components/MarkdownItPreview.vue`, 'utf8')
   const filesWith = (className) => fs.readdirSync(`${template}src`, { recursive: true })
@@ -738,7 +750,7 @@ test('Aurora carries the merged spotlight and listing surface materials', () => 
   const spotlight = filesWith('mtl-surface--spotlight')
   const listing = filesWith('mtl-surface--listing')
 
-  assert.equal(fs.existsSync(`${template}src/themes/aurora-lite`), false)
+  assert.equal(fs.existsSync(`${template}src/skins/aurora-lite`), false)
   assert.match(globalCss, /\.mtl-surface--listing\{/)
   assert.match(globalCss, /\.mtl-surface\.mtl-surface--listing\.interactive\.interactive--motion:hover/)
   assert.match(criticalBase, /\.mtl-surface--listing \{/)
@@ -760,18 +772,17 @@ test('Aurora carries the merged spotlight and listing surface materials', () => 
   assert.ok(listing.some((file) => file.endsWith('search-engine.ts')))
 })
 
-test('site data uses the renamed color scheme key and the scaffold starter pins defaults', () => {
-  for (const file of [
-    `${repo}data/site.yml`,
-    `${repo}packages/create-chronicle-blog/starter/data/site.yml`,
-  ]) {
-    const text = fs.readFileSync(file, 'utf8')
-    assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
-    assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
-    assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
-    assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
-    assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
-  }
+test('the scaffold starter uses the renamed color scheme key and pins defaults', () => {
+  // data/site.yml is user-editable: downstream sites may still carry legacy
+  // appearance.theme / appearance.locale keys (the template keeps those
+  // readable for 4.x compatibility), so only the scaffold starter is asserted.
+  const file = `${repo}packages/create-chronicle-blog/starter/data/site.yml`
+  const text = fs.readFileSync(file, 'utf8')
+  assert.match(text, /^\s{2}colorScheme:/m, `${file} must use appearance.colorScheme`)
+  assert.doesNotMatch(text, /^\s{2}(?:theme|locale):/m, `${file} must not keep appearance.theme or appearance.locale`)
+  assert.match(text, /^language:/m, `${file} must store the language preset in site data`)
+  assert.doesNotMatch(text, /^\s{2}singleLang:/m, `${file} must not store the removed single-language boolean`)
+  assert.match(text, /^\s{2}enabled:/m, `${file} must declare the ordered language list`)
 
   // data/site.yml is user-editable (the current workspace data has Color Wash
   // on); only the scaffold starter should pin the shipping defaults.
@@ -867,7 +878,7 @@ test('development gallery is dev-only and runs through the Astro dev server', ()
   assert.match(css, /\.gallery-section--swatches\s*\{[^}]*width: 100vw/s)
   assert.match(css, /grid-template-columns: minmax\(170px, 220px\) minmax\(0, 1fr\) minmax\(0, 1fr\)/)
   assert.doesNotMatch(css, /gallery-kicker|gallery-demo__kicker|gallery-eyebrow|gallery-swatch__kind/)
-  const globalCss = fs.readFileSync(`${template}src/themes/aurora/styles/global.css`, 'utf8')
+  const globalCss = fs.readFileSync(`${template}src/skins/aurora/styles/global.css`, 'utf8')
   assert.match(globalCss, /\.mtl-surface\{[^}]*transition: background \.2s ease, border-color \.2s ease, box-shadow \.2s ease, transform \.2s ease;/s)
   assert.match(globalCss, /\.mtl-container\{[^}]*transition: background \.2s ease, border-color \.2s ease, box-shadow \.2s ease, transform \.2s ease;/s)
   assert.match(globalCss, /\.mtl-surface\.mtl-surface--listing\.interactive:hover/)
@@ -932,8 +943,8 @@ test('every copy control renders the same overlapping-page icon', () => {
 test('post rail height controls carry mtl-container in every state', () => {
   const page = fs.readFileSync(`${template}src/pages/post/[id].astro`, 'utf8')
   const rail = fs.readFileSync(`${template}src/utils/client/postRail.ts`, 'utf8')
-  const fullCss = fs.readFileSync(`${template}src/themes/aurora/styles/pages/post.css`, 'utf8')
-  const criticalCss = fs.readFileSync(`${template}src/themes/aurora/styles/critical/critical-post.css`, 'utf8')
+  const fullCss = fs.readFileSync(`${template}src/skins/aurora/styles/pages/post.css`, 'utf8')
+  const criticalCss = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-post.css`, 'utf8')
 
   assert.match(page, /class="post-rail__card-toggle post-rail__card-toggle--controls mtl-container"/)
   assert.match(page, /class="post-rail__card-toggle post-rail__card-toggle--toc mtl-container"/)
@@ -949,5 +960,90 @@ test('post rail height controls carry mtl-container in every state', () => {
     assert.doesNotMatch(css, /\.post-rail__card-toggle \{[^}]*\n  background:/s)
     assert.doesNotMatch(css, /\.post-rail--left\[data-state="pinned"\] \.post-rail__toggle/)
     assert.doesNotMatch(css, /:not\(\[data-mini-open="1"\]\) \.post-rail__card-toggle/)
+  }
+})
+
+test('system reduced preferences are independent tokens and featured feedback uses featured colour', () => {
+  const layoutInit = fs.readFileSync(`${template}src/skins/aurora/scripts/layout-init.ts`, 'utf8')
+  const home = fs.readFileSync(`${template}src/pages/index.astro`, 'utf8')
+  const globalCss = fs.readFileSync(`${template}src/skins/aurora/styles/global.css`, 'utf8')
+  const criticalBase = fs.readFileSync(`${template}src/skins/aurora/styles/critical/critical-base.css`, 'utf8')
+
+  for (const token of ['reduced-motion', 'reduced-data', 'reduced-transparency']) {
+    assert.match(layoutInit, new RegExp(`prefers-${token}: reduce`))
+    assert.match(layoutInit, new RegExp(`data-${token}`))
+  }
+  assert.match(layoutInit, /navigator as any\)\.connection\?\.saveData/)
+  assert.match(layoutInit, /mql\.addEventListener\('change', applyReducedPreferences\)/)
+  const lowEnd = layoutInit.match(/function isLowEnd\(\)[\s\S]*?\n}/)?.[0] || ''
+  assert.ok(lowEnd.length > 0)
+  assert.doesNotMatch(lowEnd, /prefers-reduced-motion/, 'motion preference must not be folded into device performance')
+  assert.match(layoutInit, /dataset\.reducedData === 'true'/)
+  assert.match(layoutInit, /dataset\.reducedMotion === 'true'/)
+  assert.match(home, /data-reduced-motion/)
+  assert.match(home, /data-reduced-transparency/)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \{\s*--blur-alpha: 100% !important;\s*--glass-alpha: 100% !important;/s)
+  assert.match(globalCss, /html\[data-reduced-transparency="true"\] \*::before,[\s\S]*?backdrop-filter: none !important;/s)
+
+  const featuredBlock = globalCss.match(/\.mtl-surface\.featured\{([^}]*)\}/)?.[1] || ''
+  assert.match(featuredBlock, /--comp-text-sec-hl: var\(--featured\)/)
+  assert.match(featuredBlock, /--card-glow: 0 0 16px var\(--featured\)/)
+  assert.doesNotMatch(featuredBlock, /border-color|box-shadow/, 'featured is state-only, not a permanent outline')
+  assert.match(criticalBase, /\.mtl-surface\.featured \{[\s\S]*?--comp-text-sec-hl: var\(--featured\);[\s\S]*?--card-glow: 0 0 16px var\(--featured\);/)
+})
+
+test('third-party skins are resolved through one active-skin contract', async () => {
+  const layout = fs.readFileSync(`${template}src/components/layout/Layout.astro`, 'utf8')
+  const astroConfig = fs.readFileSync(`${template}astro.config.mjs`, 'utf8')
+  const contract = fs.readFileSync(`${template}src/skins/contract.ts`, 'utf8')
+  const { pickSkinName } = await import('../../template-astro/src/skins/selection.ts')
+
+  assert.equal(pickSkinName(['aurora']), 'aurora')
+  assert.equal(pickSkinName(['aurora', 'zz-third-party', 'aa-third-party']), 'aa-third-party')
+  assert.match(layout, /import \{ pickSkinName \} from '\.\.\/\.\.\/skins\/selection'/)
+  assert.match(layout, /k\.match\(\/skins\\\/\(\[\^\/\]\+\)\\\/manifest\/\)/)
+  assert.doesNotMatch(layout, /const DEFAULT_SKIN = 'aurora'/)
+  assert.match(astroConfig, /const ACTIVE_SKIN = pickSkinName\(/)
+  assert.match(astroConfig, /'@chronicle-skin': join\(__dirname, 'src', 'skins', ACTIVE_SKIN\)/)
+
+  // Component styles must go through the active-skin alias. Only Layout may
+  // keep Aurora as the explicit fallback for optional skin components.
+  const hardcoded = []
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = path.join(dir, entry.name)
+      if (entryPath.replaceAll('\\', '/').includes('/skins/aurora/')) continue
+      if (entry.isDirectory()) walk(entryPath)
+      else if (/\.(astro|ts|js|mjs)$/.test(entry.name)) {
+        const source = fs.readFileSync(entryPath, 'utf8')
+        for (const line of source.split(/\r?\n/)) {
+          if (/^(?:import|export).*from ['"][^'"]*skins\/aurora/.test(line.trim()) || /^import ['"][^'"]*skins\/aurora/.test(line.trim())) {
+            hardcoded.push(`${entryPath}: ${line.trim()}`)
+          }
+        }
+      }
+    }
+  }
+  walk(`${template}src`)
+  assert.ok(hardcoded.length > 0, 'Layout fallback imports should remain explicit')
+  assert.ok(hardcoded.every((hit) => hit.replaceAll('\\', '/').includes('components/layout/Layout.astro')), hardcoded.join('\n'))
+  assert.ok(hardcoded.every((hit) => !hit.includes('/styles/')), hardcoded.join('\n'))
+  assert.match(fs.readFileSync(`${template}src/pages/index.astro`, 'utf8'), /import '@chronicle-skin\/styles\/pages\/index\.css'/)
+  assert.match(fs.readFileSync(`${template}src/components/content/BlogPostCard.astro`, 'utf8'), /import '@chronicle-skin\/styles\/components\/blog-post-card\.css'/)
+
+  for (const token of ['--chr-seed-accent', '--chr-seed-tint', '--chr-seed-tint-strength-light', '--chr-seed-tint-strength-dark', '--chr-seed-surface-light', '--chr-seed-surface-dark']) {
+    assert.ok(layout.includes(token) || contract.includes(token), `missing engine seed ${token}`)
+  }
+  assert.match(layout, /--chr-seed-accent:\$\{accent\}.*--chr-seed-tint:\$\{colorTint \|\| 'transparent'\}/s)
+  assert.match(layout, /--chr-seed-surface-light: \$\{backgroundColorLight\}/)
+  assert.match(layout, /--chr-seed-surface-dark: \$\{backgroundColorDark\}/)
+  assert.match(fs.readFileSync(`${template}src/skins/README.md`, 'utf8'), /@chronicle-skin/)
+
+  const contractModule = await import('../../template-astro/src/skins/contract.ts')
+  for (const entry of contractModule.SKIN_REQUIRED_STYLE_ENTRIES) {
+    assert.ok(fs.existsSync(path.join(template, 'src/skins/aurora', entry)), `default skin is missing contract entry ${entry}`)
+  }
+  for (const entry of contractModule.SKIN_REQUIRED_MEDIA_ENTRIES) {
+    assert.ok(fs.existsSync(path.join(template, 'src/skins/aurora', entry)), `default skin is missing contract entry ${entry}`)
   }
 })

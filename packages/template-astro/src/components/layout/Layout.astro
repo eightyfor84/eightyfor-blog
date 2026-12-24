@@ -11,13 +11,14 @@ import { buildLocalizedPath, getSiteBasePath, languageMode, stripRouteLocale, to
 import { resolveFeatureFlags } from '../../utils/site/featureFlags';
 import { resolveColorTintStrength } from '../../utils/site/colorTint';
 // ── 主题发现：目录即选定，aurora 恒作后备 ────────────────
-// themes/ 下非 aurora 的主题目录按字典序首个为活动主题；无则回退默认主题 aurora。
+// skins/ 下非 aurora 的主题目录按字典序首个为活动主题；无则回退默认主题 aurora。
 // 换主题 = 移入主题目录（manifest + components/ + styles/），零配置零改码。
 // aurora 以静态 import 常驻后备位——活动主题缺失/异常时站点永远可渲染。
-import { theme as auroraTheme } from '../../themes/aurora/manifest';
-import AuroraThemeInit from '../../themes/aurora/components/ThemeInit.astro';
-import AuroraThemeVars from '../../themes/aurora/components/ThemeVars.astro';
-import AuroraThemeRuntime from '../../themes/aurora/components/ThemeRuntime.astro';
+import { skin as auroraSkin } from '../../skins/aurora/manifest';
+import AuroraSkinInit from '../../skins/aurora/components/SkinInit.astro';
+import AuroraSkinVars from '../../skins/aurora/components/SkinVars.astro';
+import AuroraSkinRuntime from '../../skins/aurora/components/SkinRuntime.astro';
+import { pickSkinName } from '../../skins/selection';
 import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
 import chronicleMarkdownMathCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.math.css?url';
 import chronicleMarkdownMermaidCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.mermaid.css?url';
@@ -27,48 +28,46 @@ import { HTML_TEXTURES, normalizeBackgroundLayers, resolvePresetParams, resolveR
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url';
+import { responsiveSrcset, responsiveVariant } from '../../utils/content/responsiveImage';
+import { responsiveWidthsForSource } from '../../utils/content/responsiveImageSource';
 
-const DEFAULT_THEME = 'aurora';
-const themeManifests = import.meta.glob('../../themes/*/manifest.*', {
+const skinManifests = import.meta.glob('../../skins/*/manifest.*', {
   eager: true,
   import: 'default',
 });
-const themeName =
-  Object.keys(themeManifests)
-    .map((k) => k.match(/themes\/([^/]+)\/manifest/)?.[1])
-    .filter((n): n is string => !!n && n !== DEFAULT_THEME)
-    .sort()[0] ?? DEFAULT_THEME;
-const themeManifest = themeName === DEFAULT_THEME
-  ? auroraTheme
-  : (themeManifests[Object.keys(themeManifests).find((k) => k.includes(`/themes/${themeName}/manifest`)) ?? ''] ?? auroraTheme) as typeof auroraTheme;
+const skinNames = Object.keys(skinManifests)
+  .map((k) => k.match(/skins\/([^/]+)\/manifest/)?.[1])
+  .filter((n): n is string => !!n);
+const skinName = pickSkinName(skinNames);
+const skinManifest = (skinManifests[Object.keys(skinManifests).find((k) => k.includes(`/skins/${skinName}/manifest`)) ?? ''] ?? auroraSkin) as typeof auroraSkin;
 
-const themeComponents = import.meta.glob('../../themes/*/components/*.astro', {
+const skinComponents = import.meta.glob('../../skins/*/components/*.astro', {
   eager: true,
   import: 'default',
 });
-const ThemeInit = (themeComponents[`../../themes/${themeName}/components/ThemeInit.astro`] ?? AuroraThemeInit) as any;
-const ThemeVars = (themeComponents[`../../themes/${themeName}/components/ThemeVars.astro`] ?? AuroraThemeVars) as any;
-const ThemeRuntime = (themeComponents[`../../themes/${themeName}/components/ThemeRuntime.astro`] ?? AuroraThemeRuntime) as any;
+const SkinInit = (skinComponents[`../../skins/${skinName}/components/SkinInit.astro`] ?? AuroraSkinInit) as any;
+const SkinVars = (skinComponents[`../../skins/${skinName}/components/SkinVars.astro`] ?? AuroraSkinVars) as any;
+const SkinRuntime = (skinComponents[`../../skins/${skinName}/components/SkinRuntime.astro`] ?? AuroraSkinRuntime) as any;
 
 // ── Critical CSS：由主题 manifest 驱动（自动识别）────────────
-// 页型 → CSS 文件的映射在 themes/<name>/manifest.ts 声明；
+// 页型 → CSS 文件的映射在 skins/<name>/manifest.ts 声明；
 // 这里通过 glob 按 manifest 里的文件名取 raw 内容。
 // 主题缺省的页型自动跳过（返回 ''），允许主题只声明部分页型。
-const criticalRaw = import.meta.glob<string>('../../themes/*/styles/critical/*.css', {
+const criticalRaw = import.meta.glob<string>('../../skins/*/styles/critical/*.css', {
   query: '?raw',
   import: 'default',
   eager: true,
 });
-const themeCss = (name: string) => criticalRaw[`../../themes/${themeName}/styles/critical/${name}`] ?? '';
+const skinCss = (name: string) => criticalRaw[`../../skins/${skinName}/styles/critical/${name}`] ?? '';
 
 // ── 主题异步样式（global/utilities）：?url → <link>，defer-css 集成改写为异步加载 ──
-const themeStyleUrls = import.meta.glob<string>('../../themes/*/styles/{global,utilities}.css', {
+const skinStyleUrls = import.meta.glob<string>('../../skins/*/styles/{global,utilities}.css', {
   eager: true,
   query: '?url',
   import: 'default',
 });
-const globalCssUrl = themeStyleUrls[`../../themes/${themeName}/styles/global.css`];
-const utilitiesCssUrl = themeStyleUrls[`../../themes/${themeName}/styles/utilities.css`];
+const globalCssUrl = skinStyleUrls[`../../skins/${skinName}/styles/global.css`];
+const utilitiesCssUrl = skinStyleUrls[`../../skins/${skinName}/styles/utilities.css`];
 
 // Assemble critical CSS based on page type — only inject what this page needs.
 const pathname = Astro.url.pathname;
@@ -85,7 +84,7 @@ const isStaticPage = /^\/(?:p|legal)\//.test(routePath);
 // The full Markdown stylesheet is fetched asynchronously for content pages.
 // The inline critical post shell keeps the article geometry stable until it
 // arrives; this trades repeated HTML for a cacheable CSS request.
-const criticalTokens = themeCss(themeManifest.tokens);
+const criticalTokens = skinCss(skinManifest.tokens);
 
 // 级联层序（低 → 高）：chr-global（base 手写镜像 + global 异步本体，同名合并）< chr-component（组件默认）
 // 未分层（页面型 critical + 页面级外链 css + 内联自定义）永远高于所有层 —— 页面型可覆盖
@@ -94,18 +93,18 @@ const criticalTokens = themeCss(themeManifest.tokens);
 // 旧浏览器（不支持 @layer）丢弃分层块：保留变量(tokens) + 页面型，渐进增强缺失可接受。
 const CSS_LAYERS = '@layer chr-global, chr-component;';
 
-const criticalBaseCss = themeCss(themeManifest.critical.base);
+const criticalBaseCss = skinCss(skinManifest.critical.base);
 
 const criticalCSS = [
   CSS_LAYERS,
   criticalBaseCss ? `@layer chr-global{${criticalBaseCss}}` : '',
-  isHome    ? themeCss(themeManifest.critical.home)    : '',
+  isHome    ? skinCss(skinManifest.critical.home)    : '',
   // Plugin-owned home surfaces (currently the carousel deck/cards) opt into
   // first-paint critical CSS through the same manifest contract as post plugins.
   isHome    ? getPluginCritical('home')               : '',
-  (isPost || isStaticPage || isAbout) ? themeCss(themeManifest.critical.post) : '',
-  isBlogs   ? themeCss(themeManifest.critical.blogs)   : '',
-  isAbout   ? themeCss((themeManifest.critical as Record<string, string>).about) : '',
+  (isPost || isStaticPage || isAbout) ? skinCss(skinManifest.critical.post) : '',
+  isBlogs   ? skinCss(skinManifest.critical.blogs)   : '',
+  isAbout   ? skinCss((skinManifest.critical as Record<string, string>).about) : '',
   // Footer layout is part of first paint: without it the footer starts in the
   // wrong place and the sticky-position script produces a large CLS.
   siteFooterCss,
@@ -251,6 +250,10 @@ const tintStrength = resolveColorTintStrength(settings?.colorTintStrength);
 const tintStyle = colorTint
   ? `--color-tint:${colorTint};--tint-strength-light:${tintStrength.light};--tint-strength-dark:${tintStrength.dark}`
   : '';
+// Engine-owned seeds are the third-party theme input contract. The legacy
+// Aurora variables remain alongside them while existing themes migrate.
+const seedTintStrength = colorTint ? tintStrength : { light: '0%', dark: '0%' };
+const seedStyle = `--chr-seed-accent:${accent};--chr-seed-tint:${colorTint || 'transparent'};--chr-seed-tint-strength-light:${seedTintStrength.light};--chr-seed-tint-strength-dark:${seedTintStrength.dark}`;
 
 function accentIsGoldLike(value: string): boolean {
   const m = String(value || '').trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -404,6 +407,31 @@ function layerImageFit(layer: BackgroundLayer) {
   return 'cover';
 }
 
+/** CSS url() with a safely quoted image path. */
+function bgCssUrl(value: string): string {
+  return `url("${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}")`;
+}
+
+/**
+ * Tile/custom layers paint a CSS background, so they cannot use <picture>.
+ * image-set() offers the same compressed AVIF/WebP candidates; the first
+ * declaration is the fallback for engines without image-set() support. The
+ * chosen width follows the fullscreen background rule (720w or 1440w, one only).
+ */
+function bgCssImageDeclarations(imageUrl: string): string[] {
+  if (!imageUrl) return [];
+  const widths = responsiveWidthsForSource(imageUrl, 'hero');
+  if (!widths.length) return [`background-image:${bgCssUrl(imageUrl)}`];
+  const width = widths[0];
+  const avif = responsiveVariant(imageUrl, width, 'avif');
+  const webp = responsiveVariant(imageUrl, width, 'webp');
+  return [
+    `background-image:${bgCssUrl(webp)}`,
+    `background-image:-webkit-image-set(${bgCssUrl(avif)} type("image/avif"), ${bgCssUrl(webp)} type("image/webp"))`,
+    `background-image:image-set(${bgCssUrl(avif)} type("image/avif"), ${bgCssUrl(webp)} type("image/webp"))`,
+  ];
+}
+
 function htmlLayerStyle(layer: BackgroundLayer) {
   const resolved = resolvePresetParams(layer.preset, layer.params || {});
   const type = layer.htmlType || 'fx';
@@ -551,8 +579,8 @@ if (hasBackgroundMedia) {
   }
 }
 if (hasSurfaceLight || hasSurfaceDark) {
-  if (hasSurfaceLight) backgroundCss += `:root { --bg-surface-color-light: ${backgroundColorLight}; }\n`;
-  if (hasSurfaceDark) backgroundCss += `:root { --bg-surface-color-dark: ${backgroundColorDark}; }\n`;
+  if (hasSurfaceLight) backgroundCss += `:root { --bg-surface-color-light: ${backgroundColorLight}; --chr-seed-surface-light: ${backgroundColorLight}; }\n`;
+  if (hasSurfaceDark) backgroundCss += `:root { --bg-surface-color-dark: ${backgroundColorDark}; --chr-seed-surface-dark: ${backgroundColorDark}; }\n`;
   backgroundCss += ':root { --bg-surface-color: var(--bg-surface-color-dark, var(--app-bg-pri)); }\n';
   backgroundCss += ':root[data-theme="light"] { --bg-surface-color: var(--bg-surface-color-light, var(--app-bg-pri)); }\n';
   backgroundCss += '@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg-surface-color: var(--bg-surface-color-light, var(--app-bg-pri)); } }\n';
@@ -575,7 +603,7 @@ const analyticsBackend = analyticsEnabled ? String(analyticsCfg.backend || '') :
 const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaMeasurementId || '').trim();
 ---
 <!DOCTYPE html>
-<html lang={htmlLang} data-base={BASE_PATH} data-site-base={siteBasePath} data-locale-segment={languageMode === 'multi' ? routeLocale : ''} data-language-mode={languageMode} data-color-mode={colorMode} data-color-scheme={colorScheme} data-theme={staticColorScheme} class={"immersive"} data-perf-default={defaultPerformanceMode} data-featured-alt={featuredAlt ? "true" : undefined} data-color-tint={colorTint ? rawColorTint : undefined} style={`--accent-base:${accent}${tintStyle ? `;${tintStyle}` : ''}`}>
+<html lang={htmlLang} data-base={BASE_PATH} data-site-base={siteBasePath} data-locale-segment={languageMode === 'multi' ? routeLocale : ''} data-language-mode={languageMode} data-color-mode={colorMode} data-color-scheme={colorScheme} data-theme={staticColorScheme} class={"immersive"} data-perf-default={defaultPerformanceMode} data-featured-alt={featuredAlt ? "true" : undefined} data-color-tint={colorTint ? rawColorTint : undefined} style={`${seedStyle};--accent-base:${accent}${tintStyle ? `;${tintStyle}` : ''}`}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -694,7 +722,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <!-- 主题首帧初始化（FOUC 防护）：focus 清除 + 字体 + data-theme 首帧应用。
          必须早于任何依赖 data-theme 的 CSS（critical tokens 之前）。 -->
-    <ThemeInit />
+    <SkinInit />
 
     <!-- Critical tokens: inlined to eliminate network RTT.
          Tokens must resolve before the skeleton CSS below paints. -->
@@ -702,7 +730,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <!-- 主题 SSR 变量（accent / 字体栈 / 视图过渡辅助） -->
     {customFontCss ? <style is:inline set:html={customFontCss}></style> : null}
-    <ThemeVars accent={accent} font={font} />
+    <SkinVars accent={accent} font={font} />
 
     <!-- Critical CSS skeleton (geometry + colours — tokens are inline above) -->
     <style is:inline set:html={criticalCSS}></style>
@@ -773,7 +801,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     </script>
 
     <!-- 主题运行时：移动端类 / 性能模式 / 背景层淡入 / 软路由主题恢复 -->
-    <ThemeRuntime />
+    <SkinRuntime />
 
     <!-- Named slot: pages can inject head content (e.g. render-blocking stylesheets
          that must apply before first paint, like chronicle-markdown.css on post pages). -->
@@ -794,15 +822,20 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
       </defs>
     </svg>
     <!-- 背景层 - 使用transition:persist保持跨页面持久化 -->
-    <div id="chr-bg-layer" transition:persist="background-layer" data-bg-image={fallbackBgAttr}>
+    <!-- The inline isolation is a hard guarantee: every .bg-layer z-index is
+         local to this stack, so even a layer with z-index >= 1 cannot rise above
+         #app / detail-cover-bg when theme CSS or a cascade override is missing. -->
+    <div id="chr-bg-layer" transition:persist="background-layer" data-bg-image={fallbackBgAttr} style="isolation:isolate;z-index:var(--chr-z-background)">
       <div class="bg-surface"></div>
       {[...backgroundLayers].reverse().map((layer) => {
         const themeClass = layer.displayMode === 'light' ? 'bg-layer--light-only' : layer.displayMode === 'dark' ? 'bg-layer--dark-only' : '';
         if (layer.type === 'image') {
-          // Per-layer fit: cover/contain/fill map to object-fit (the image keeps
-          // its natural decoding path); tile and custom need background-size /
-          // background-position, which an <img> cannot express.
+          // Per-layer fit: cover/contain/fill map to object-fit and emit a
+          // <picture> with compressed AVIF/WebP candidates; tile and custom
+          // need background-size / background-position, so their CSS uses
+          // image-set() with the same compressed candidates.
           const imageUrl = layer.src || layer.fallback || '';
+          const imageWidths = responsiveWidthsForSource(imageUrl, 'hero');
           const tiled = layer.mode === 'tile';
           const custom = layer.mode === 'custom';
           const mediaOpacity = layer.opacity != null ? layer.opacity / 100 : undefined;
@@ -811,27 +844,50 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
               <div
                 class:list={['bg-layer', 'bg-layer-image', themeClass]}
                 data-bg-src={imageUrl}
-                style={{
-                  opacity: mediaOpacity,
-                  backgroundImage: `url("${imageUrl}")`,
-                  backgroundSize: `${Number(layer.size ?? 100)}%`,
-                  backgroundPosition: custom ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0',
-                  backgroundRepeat: tiled ? 'repeat' : 'no-repeat',
-                }}
+                style={[
+                  ...(mediaOpacity != null ? [`opacity:${mediaOpacity}`] : []),
+                  ...bgCssImageDeclarations(imageUrl),
+                  `background-size:${Number(layer.size ?? 100)}%`,
+                  `background-position:${custom ? `${layer.posX ?? 50}% ${layer.posY ?? 50}%` : '0 0'}`,
+                  `background-repeat:${tiled ? 'repeat' : 'no-repeat'}`,
+                ].join(';')}
               />
             );
           }
           return (
             <div class:list={['bg-layer', 'bg-layer-image', themeClass]} data-bg-src={layer.src || ''} style={{ opacity: mediaOpacity }}>
-              {imageUrl ? <img class="bg-layer-image-src" src={imageUrl} alt="" style={{ objectFit: layerImageFit(layer) }} /> : null}
+              {imageUrl ? (
+                <picture>
+                  {imageWidths.length ? (
+                    <>
+                      <source srcset={responsiveSrcset(imageUrl, 'avif', imageWidths)} type="image/avif" sizes="100vw" />
+                      <source srcset={responsiveSrcset(imageUrl, 'webp', imageWidths)} type="image/webp" sizes="100vw" />
+                    </>
+                  ) : null}
+                  <img class="bg-layer-image-src" src={imageUrl} alt="" style={{ objectFit: layerImageFit(layer) }} />
+                </picture>
+              ) : null}
             </div>
           );
         }
         if (layer.type === 'video') {
+          const posterUrl = layer.fallback || '';
+          const posterWidths = responsiveWidthsForSource(posterUrl, 'hero');
           return (
             <div class:list={['bg-layer', 'bg-layer-video', themeClass]} style={{ opacity: layer.opacity != null ? layer.opacity / 100 : undefined }}>
-              {layer.fallback ? <img class="bg-layer-fallback" src={layer.fallback} alt="" /> : null}
+              {posterUrl ? (
+                <picture>
+                  {posterWidths.length ? (
+                    <>
+                      <source srcset={responsiveSrcset(posterUrl, 'avif', posterWidths)} type="image/avif" sizes="100vw" />
+                      <source srcset={responsiveSrcset(posterUrl, 'webp', posterWidths)} type="image/webp" sizes="100vw" />
+                    </>
+                  ) : null}
+                  <img class="bg-layer-fallback" src={posterUrl} alt="" />
+                </picture>
+              ) : null}
               <video
+                class="bg-video"
                 muted
                 loop={layer.loop !== false}
                 playsinline

@@ -1,5 +1,5 @@
 ---
-import '../../themes/aurora/styles/pages/post.css';
+import '@chronicle-skin/styles/pages/post.css';
 import Layout from '../../components/layout/Layout.astro';
 import { dataSource } from '../../data';
 import { SITE_AUTHOR_PLACEHOLDER } from '@chronicle/shared/src/utils';
@@ -18,6 +18,7 @@ import { withBase } from '../../utils/routing/basePath';
 import { resolvePostCoverUrl } from '../../utils/content/postCover';
 import { getLocalImageSize } from '../../utils/content/imageSize';
 import { isResponsiveRaster, responsiveSrcset } from '../../utils/content/responsiveImage';
+import { responsiveWidthsForSource } from '../../utils/content/responsiveImageSource';
 export const prerender = true;
 
  
@@ -106,8 +107,11 @@ const articleCoverFrameStyle = articleCoverDisplayWidth
 const articleCoverWrapperStyle = articleCoverIntrinsic
   ? `aspect-ratio:${articleCoverIntrinsic.width} / ${articleCoverIntrinsic.height};`
   : undefined;
-const articleCoverPreload = post?.cover && showArticleCover && isResponsiveRaster(post.cover)
-  ? responsiveSrcset(withBase(post.cover), 'avif')
+const articleCoverWidths = post?.cover && showArticleCover && isResponsiveRaster(post.cover)
+  ? responsiveWidthsForSource(post.cover, 'inline')
+  : [];
+const articleCoverPreload = articleCoverWidths.length
+  ? responsiveSrcset(withBase(post.cover as string), 'avif', articleCoverWidths)
   : '';
 const articleCoverCollapsed = coverCfg.collapsed === true;
 const railLeftAlwaysFloat = railCfg.leftAlwaysFloat === true;
@@ -495,6 +499,7 @@ const pluginPostCritical = getPluginCritical('post', slotGateCtx);
                     height={articleCoverIntrinsic?.height}
                     loading="eager"
                     decoding="async"
+                    usage="inline"
                     sizes={articleCoverSizes}
                     fetchpriority="high"
                     onload="this.classList.add('loaded')"
