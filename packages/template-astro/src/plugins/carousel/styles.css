@@ -242,8 +242,8 @@
 .site-carousel__dot.is-active { width: 52px; height: 24px; background: transparent; }
 .site-carousel__dot.is-active::before { width: 36px; height: 8px; background-color: var(--carousel-dot-active); }
 .site-carousel__dot-progress { position: absolute; inset: 8px; border-radius: 999px; background-color: var(--carousel-dot-active); transform-origin: left center; transform: scaleX(0); opacity: 0; pointer-events: none; }
-.site-carousel[data-autoplay="true"][data-show-progress="true"] .site-carousel__dot.is-active::before { background-color: color-mix(in srgb, var(--carousel-dot-active) 24%, transparent); }
-.site-carousel[data-autoplay="true"][data-show-progress="true"] .site-carousel__dot.is-active .site-carousel__dot-progress { opacity: 1; animation: site-carousel-progress var(--carousel-progress-duration, 5000ms) linear forwards; }
+.site-carousel[data-autoplay="true"][data-show-progress="true"][data-carousel-running="true"] .site-carousel__dot.is-active::before { background-color: color-mix(in srgb, var(--carousel-dot-active) 24%, transparent); }
+.site-carousel[data-autoplay="true"][data-show-progress="true"][data-carousel-running="true"] .site-carousel__dot.is-active .site-carousel__dot-progress { opacity: 1; animation: site-carousel-progress var(--carousel-progress-duration, 5000ms) linear forwards; }
 .site-carousel[data-carousel-paused="true"] .site-carousel__dot-progress { animation-play-state: paused; }
 .site-carousel__dot { position: relative; }
 .site-carousel__dot-progress { display: block; }

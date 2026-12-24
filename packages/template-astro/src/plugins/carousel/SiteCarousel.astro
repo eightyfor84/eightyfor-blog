@@ -232,8 +232,14 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           warmNextSlide()
         }
 
+        // The deck renders its dot row inside each slide (only the active slide
+        // is visible), so there can be several .is-active progress bars. Only
+        // the bar owned by the active slide is the clock for the deck; the card
+        // keeps a single dot row outside the slides.
+        const activeProgressBar = () => slides[index]?.querySelector<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress')
+          || carousel.querySelector<HTMLElement>('.site-carousel__dots .site-carousel__dot.is-active .site-carousel__dot-progress')
         const restartProgress = () => {
-          const bar = carousel.querySelector<HTMLElement>('.site-carousel__dot.is-active .site-carousel__dot-progress')
+          const bar = activeProgressBar()
           if (!bar) return
           bar.style.animation = 'none'
           void bar.offsetWidth
@@ -243,17 +249,29 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           if (timer) { window.clearTimeout(timer); timer = 0 }
           carousel.dataset.carouselPaused = 'true'
         }
-        const start = () => {
-          stop()
+        const advance = () => {
           if (!autoplay || hoverPaused) return
+          if (!loop && index === slides.length - 1) { stop(); return }
+          setCurrent(index + 1)
+          start()
+        }
+        const start = () => {
+          if (timer) { window.clearTimeout(timer); timer = 0 }
+          if (!autoplay) { carousel.dataset.carouselRunning = 'false'; return }
+          if (hoverPaused) { carousel.dataset.carouselPaused = 'true'; return }
           carousel.dataset.carouselPaused = 'false'
-          timer = window.setTimeout(() => {
-            timer = 0
-            if (document.hidden) return
-            if (!loop && index === slides.length - 1) { stop(); return }
-            setCurrent(index + 1)
-            start()
-          }, interval)
+          carousel.dataset.carouselRunning = 'true'
+          // When the progress bar is available it is the clock: the slide
+          // advances on its animationend event, so there is no separate timeout
+          // that can drift behind a bar that already reached 100%. Headless or
+          // progress-disabled carousels keep the timer fallback.
+          if (!activeProgressBar()) {
+            timer = window.setTimeout(() => {
+              timer = 0
+              if (document.hidden) return
+              advance()
+            }, interval)
+          }
           restartProgress()
         }
         const go = (delta: number) => {
@@ -270,6 +288,13 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         }))
         carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; stop() } })
         carousel.addEventListener('mouseleave', () => { hoverPaused = false; start() })
+        carousel.addEventListener('animationend', (event) => {
+          const target = event.target as HTMLElement | null
+          if (!target?.classList.contains('site-carousel__dot-progress')) return
+          if (target !== activeProgressBar()) return
+          if (carousel.dataset.carouselRunning !== 'true' || carousel.dataset.carouselPaused === 'true') return
+          advance()
+        })
         // Minimized/hidden windows pause the timer entirely. Clearing the
         // timeout prevents a throttled interval from catching up with a burst
         // of slide changes when the window is restored.
