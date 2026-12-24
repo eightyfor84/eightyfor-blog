@@ -5,7 +5,7 @@ import fs from 'node:fs'
 const template = new URL('../../template-astro/', import.meta.url)
 
 test('rare symbols do not trigger the full 352KB font and the latin face keeps async loading', () => {
-  const themeInit = fs.readFileSync(new URL('src/themes/aurora/components/ThemeInit.astro', template), 'utf8')
+  const themeInit = fs.readFileSync(new URL('src/ui-runtime/aurora/components/UiInit.astro', template), 'utf8')
   assert.match(themeInit, /rel="stylesheet" href=\{withBase\("\/fonts\/inter.css"\)\} media="print"/)
   assert.doesNotMatch(themeInit, /rel="preload"[^>]+InterVariable-latin\.woff2/)
   const css = fs.readFileSync(new URL('public/fonts/inter.css', template), 'utf8')

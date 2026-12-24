@@ -11,7 +11,10 @@
  */
 
 /** '/' at the domain root, '/repo/' for a GitHub Pages project site. */
-export const BASE_PATH: string = import.meta.env.BASE_URL || '/'
+// Optional lookup keeps this pure module importable by Node unit tests, where
+// Vite's `import.meta.env` is not present.
+const viteBaseUrl: string | undefined = (import.meta as any).env?.BASE_URL
+export const BASE_PATH: string = viteBaseUrl || '/'
 
 /** Prefix an absolute site path with the deploy base. Relative/external paths are untouched. */
 export function withBase(path: string): string {

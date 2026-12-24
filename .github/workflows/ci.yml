@@ -42,26 +42,11 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
-      - name: Typecheck (manager / gen / shared)
-        run: npm run typecheck
-
-      - name: Check Astro types (astro check)
-        run: npm run check:astro
-
-      - name: Check text encoding
-        run: npm run check:encoding
-
-      - name: Check command docs
-        run: npm run check:commands
-
-      - name: Check markdown renderer parity (SSG vs CMS)
-        run: npm run check:markdown
-
-      - name: Check export packaging and print output
-        run: npm run check:export
-
-      - name: Unit tests
-        run: npm test
+      # Run every independent gate in one pass. A failing advisory check is
+      # reported but does not skip the remaining checks; only blocking failures
+      # fail the job. See scripts/ci-checks.mjs for the blocking table.
+      - name: Run aggregate quality checks
+        run: node scripts/ci-checks.mjs
 
       - name: Fetch demo fixtures
         id: demo

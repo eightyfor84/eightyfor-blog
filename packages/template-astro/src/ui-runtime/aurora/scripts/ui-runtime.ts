@@ -5,9 +5,9 @@
 //   · WebKit backdrop-filter + View Transition workaround（bug 302256）
 //   · home-transition-disabled 清理
 // 以及 layout-init（移动端类、性能模式、背景层淡入）。
-// 由 ThemeRuntime.astro 组件引入，与框架数据桥（__CHRONICLE_SETTINGS__）解耦。
+// 由 UiRuntime.astro 组件引入，与框架数据桥（__CHRONICLE_SETTINGS__）解耦。
 import './layout-init'
-import { applyTheme } from './theme-utils'
+import { applyColorScheme } from './color-scheme'
 
 function readLocalColorScheme(): string | undefined {
   try {
@@ -67,7 +67,7 @@ function applySettings() {
 
   // 本地保存的颜色方案仅在 multi 模式下覆盖 SSR 设置。
   try {
-    applyTheme(preferredColorScheme());
+    applyColorScheme(preferredColorScheme());
 
     // 应用 accent 颜色：软路由时沿用当前页面的 accent，避免预取旧页面把它重置。
     const accent = initialized && activeAccent ? activeAccent : (settings.accent || activeAccent);
@@ -168,7 +168,7 @@ if (typeof document !== 'undefined' && 'startViewTransition' in document
 // 监听页面 DOM 替换后，立即恢复服务端颜色方案（single 模式忽略本地偏好）。
 document.addEventListener('astro:after-swap', () => {
   try {
-    applyTheme(preferredColorScheme());
+    applyColorScheme(preferredColorScheme());
   } catch (e) {
     document.documentElement.setAttribute('data-theme', 'dark');
   }

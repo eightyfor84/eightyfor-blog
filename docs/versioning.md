@@ -54,7 +54,7 @@ The model covers the contract between the app and the data directory:
 - the shapes of `site.yml`, `plugins/<id>/config.yml`, `plugins/<id>/content.yml`, `profile.yml`
 - the shape of generated artifacts the app writes back (`posts/index.json`)
 
-It does not cover the app's internals, the theme id (`themes/aurora`), package
+It does not cover the app's internals, the theme id (`ui-runtime/aurora`), package
 names or plugin ids — those may change without moving either number.
 
 The value the build supports is a single constant:

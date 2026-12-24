@@ -4,8 +4,8 @@ import fs from 'node:fs'
 
 const root = new URL('../../', import.meta.url)
 const read = path => fs.readFileSync(new URL(path, root), 'utf8')
-const globalCss = read('template-astro/src/themes/aurora/styles/global.css')
-const criticalBase = read('template-astro/src/themes/aurora/styles/critical/critical-base.css')
+const globalCss = read('template-astro/src/ui-runtime/aurora/styles/global.css')
+const criticalBase = read('template-astro/src/ui-runtime/aurora/styles/critical/critical-base.css')
 const criticalCollection = read('template-astro/src/plugins/magazine/styles/critical.css')
 const collection = read('template-astro/src/plugins/magazine/CollectionDetail.astro')
 
@@ -48,9 +48,20 @@ test('background slots ascend from local zero inside an isolated stack below con
   assert.match(criticalBase, /#app\s*[\s\S]*?position:relative;\s*z-index:var\(--chr-z-content\);\s*isolation:isolate;/, 'critical app rule creates the top-level content context on first paint')
 })
 
+test('background layer markup keeps a hard stacking context independent of theme CSS', () => {
+  const layout = read('template-astro/src/components/layout/Layout.astro')
+  // Even if a host theme omits the #chr-bg-layer isolation rule (or a cascade
+  // override changes it), the inline style traps every .bg-layer z-index inside
+  // the background stack below #app and the collection detail cover.
+  assert.match(layout, /id="chr-bg-layer"[^>]*style="isolation:isolate;z-index:var\(--chr-z-background\)"/)
+  const detail = read('template-astro/src/plugins/magazine/CollectionDetail.astro')
+  assert.match(detail, /\.detail-cover-bg\s*\{[\s\S]*?z-index:\s*var\(--chr-z-app-backdrop\);[\s\S]*?isolation:\s*isolate;/)
+})
+
 test('collection detail cover uses the semantic app-backdrop slot in both component and critical CSS', () => {
   for (const css of [collection, criticalCollection]) {
     assert.match(css, /\.detail-cover-bg\s*\{[\s\S]*?z-index:\s*var\(--chr-z-app-backdrop\);\s*isolation:\s*isolate;/)
+    assert.doesNotMatch(css, /\.detail-cover-bg\s*\{[^}]*opacity\s*:/s, 'the fullscreen cover must not let background layers show through')
   }
   assert.match(collection, /\.collection-container\s*\{[\s\S]*?z-index:\s*1;/)
   assert.match(collection, /\.collection-main,\s*\n\s*\.layer-detail\s*\{[\s\S]*?z-index:\s*1;/)
