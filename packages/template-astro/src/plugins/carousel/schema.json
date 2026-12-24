@@ -83,6 +83,68 @@
         "zh-CN": "悬停时暂停"
       }
     },
+    "transition": {
+      "type": "string",
+      "default": "slide",
+      "enum": [
+        "slide",
+        "fade",
+        "instant"
+      ],
+      "x-widget": "select",
+      "x-group": "behavior",
+      "x-order": 5,
+      "title": {
+        "en": "Slide transition",
+        "zh-CN": "切换效果"
+      },
+      "description": {
+        "en": "Slide moves horizontally, fade cross-fades without movement, instant swaps immediately. With prefers-reduced-motion, slide becomes fade; fade and instant stay as selected.",
+        "zh-CN": "滑动：横向平移；渐隐：无位移交叉淡入淡出；立即：不做过渡。系统开启减少动态效果时，滑动会自动降为渐隐，渐隐和立即保持不变。"
+      },
+      "x-options": [
+        {
+          "value": "slide",
+          "label": {
+            "en": "Slide",
+            "zh-CN": "滑动"
+          }
+        },
+        {
+          "value": "fade",
+          "label": {
+            "en": "Fade",
+            "zh-CN": "渐隐"
+          }
+        },
+        {
+          "value": "instant",
+          "label": {
+            "en": "Instant",
+            "zh-CN": "立即"
+          }
+        }
+      ]
+    },
+    "parallax": {
+      "type": "number",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 200,
+      "multipleOf": 5,
+      "x-widget": "number",
+      "x-unit": "%",
+      "x-group": "behavior",
+      "x-order": 6,
+      "title": {
+        "en": "Hero parallax",
+        "zh-CN": "Hero 相对位移"
+      },
+      "description": {
+        "en": "Hero content movement relative to the image during slide transitions: 0 = fixed, 100 = follows the image, above 100 = moves faster. Ignored by fade and instant transitions.",
+        "zh-CN": "滑动切换时 hero 内容相对图片的移动幅度：0 = 完全不动，100 = 跟随图片，超过 100 = 比图片更快。渐隐和立即切换不使用此值。"
+      }
+    },
     "showArrows": {
       "type": "boolean",
       "default": true,

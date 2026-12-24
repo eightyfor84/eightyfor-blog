@@ -43,6 +43,8 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
     data-interval={options.interval}
     data-loop={options.loop ? 'true' : 'false'}
     data-pause-on-hover={options.pauseOnHover ? 'true' : 'false'}
+    data-carousel-transition={options.transition}
+    data-parallax={options.parallax}
     style={`--carousel-fit:${options.imageFit}`}
     role="region"
     aria-roledescription={carouselRole}
@@ -167,6 +169,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
 <script>
   import EmblaCarousel from 'embla-carousel'
   import Autoplay from 'embla-carousel-autoplay'
+  import Fade from 'embla-carousel-fade'
 
   (() => {
     const carouselCleanups = new Set<() => void>()
@@ -188,6 +191,16 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const autoplayEnabled = carousel.dataset.autoplay !== 'false'
         const interval = Math.max(2000, Number(carousel.dataset.interval) || 5000)
         const pauseOnHover = carousel.dataset.pauseOnHover !== 'false'
+        const reducedMotion = (() => {
+          try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
+        })()
+        const configuredTransition = carousel.dataset.carouselTransition
+        const transition = reducedMotion && configuredTransition === 'slide'
+          ? 'fade'
+          : (configuredTransition === 'fade' || configuredTransition === 'instant' ? configuredTransition : 'slide')
+        const parsedParallax = Number(carousel.dataset.parallax)
+        const parallax = Number.isFinite(parsedParallax) ? Math.max(0, Math.min(200, Math.round(parsedParallax))) : 0
+        carousel.dataset.carouselTransition = transition
         const events = new AbortController()
         const { signal } = events
         let cleaned = false
@@ -210,27 +223,55 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         // and translate the container.
         hydrateSlide(0)
 
-        const autoplayPlugin = autoplayEnabled
-          ? [Autoplay({
-              delay: (scrollSnaps) => {
-                autoplayDelays = scrollSnaps.map(() => interval)
-                return autoplayDelays
-              },
-              playOnInit: true,
-              stopOnFocusIn: false,
-              stopOnInteraction: false,
-              stopOnMouseEnter: false,
-              stopOnLastSnap: !loop,
-            })]
-          : []
+        const plugins = [
+          ...(autoplayEnabled
+            ? [Autoplay({
+                delay: (scrollSnaps) => {
+                  autoplayDelays = scrollSnaps.map(() => interval)
+                  return autoplayDelays
+                },
+                playOnInit: true,
+                stopOnFocusIn: false,
+                stopOnInteraction: false,
+                stopOnMouseEnter: false,
+                stopOnLastSnap: !loop,
+              })]
+            : []),
+          ...(transition === 'fade' ? [Fade()] : []),
+        ]
         const embla = EmblaCarousel(carousel, {
           container: '.site-carousel__viewport > .site-carousel__container',
           loop,
           align: 'start',
           watchDrag: true,
           watchFocus: false,
-        }, autoplayPlugin)
+          duration: transition === 'instant' ? 0 : 25,
+        }, plugins)
         const autoplay = embla.plugins().autoplay
+        const viewport = carousel.querySelector<HTMLElement>('.site-carousel__viewport')
+        const smoothstep = (edge0: number, edge1: number, value: number) => {
+          const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)))
+          return t * t * (3 - 2 * t)
+        }
+        const applyParallax = () => {
+          if (transition !== 'slide' || !viewport) return
+          const viewportRect = viewport.getBoundingClientRect()
+          const width = viewportRect.width || 1
+          const factor = parallax / 100
+          slides.forEach((slide) => {
+            const content = slide.querySelector<HTMLElement>(':scope > .site-carousel__content')
+            if (!content) return
+            const left = slide.getBoundingClientRect().left - viewportRect.left
+            content.style.transform = `translate3d(${(factor - 1) * left}px, 0, 0)`
+            if (left < 0) {
+              const progress = Math.max(0, Math.min(1, -left / width))
+              content.style.opacity = String(1 - smoothstep(0, 0.55, progress))
+            } else {
+              const progress = Math.max(0, Math.min(1, 1 - left / width))
+              content.style.opacity = String(smoothstep(0.2, 0.85, progress))
+            }
+          })
+        }
 
         const renderProgress = (progress: number) => {
           const clamped = Math.max(0, Math.min(1, progress))
@@ -299,6 +340,13 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         }
         embla.on('select', updateSelection).on('reInit', updateSelection)
         updateSelection()
+        if (transition === 'slide') {
+          embla.on('scroll', applyParallax)
+          embla.on('select', applyParallax)
+          embla.on('settle', applyParallax)
+          embla.on('reInit', applyParallax)
+          applyParallax()
+        }
         const pauseForHover = () => {
           if (!autoplay) return
           const timeLeft = autoplay.timeUntilNext()
