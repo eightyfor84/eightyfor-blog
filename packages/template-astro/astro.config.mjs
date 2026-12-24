@@ -13,6 +13,7 @@ import { withBuildProfile, flushProfile } from '../gen/src/builder/profile.mjs';
 import { normalizePostIndex } from '../shared/src/postIndex.ts';
 import { assignCollectionSlugs } from '../shared/src/collections.ts';
 import { readFriendStoryTerms } from './src/plugins/friends/data.ts';
+import { pickThemeName } from './src/themes/selection.ts';
 import { loadMergedSiteConfig } from './src/utils/site/pluginConfigs.ts';
 import { resolveLanguageSettings } from './src/utils/site/languageSettings.ts';
 import { siteConfig as routeSiteConfig } from './src/site.config.ts';
@@ -21,6 +22,13 @@ import { IMAGE_WIDTHS as PIPELINE_IMAGE_WIDTHS, createMarkupReader, planImageWor
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const THEMES_DIR = join(__dirname, 'src', 'themes');
+const ACTIVE_THEME = pickThemeName(
+  readdirSync(THEMES_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => readdirSync(join(THEMES_DIR, name)).some((file) => /^manifest\./.test(file))),
+);
 const pkg = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf-8'));
 // Single source of truth for the template version: the root package.json.
 const rootPkg = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf-8'));
@@ -1040,7 +1048,8 @@ export default defineConfig({
               // 布局（CLS）。构建期比对 base 是否 ⊇ global 层内的布局属性且
               // 值一致——不一致仅告警（不 fail），提示同步 critical-base。
               try {
-                const baseCss = baseCssCache ??= readFileSync(join(__dirname, 'src', 'themes', 'aurora', 'styles', 'critical', 'critical-base.css'), 'utf-8');
+                const baseCssPath = join(__dirname, 'src', 'themes', ACTIVE_THEME, 'styles', 'critical', 'critical-base.css');
+                const baseCss = baseCssCache ??= existsSync(baseCssPath) ? readFileSync(baseCssPath, 'utf-8') : '';
                 const astroDir = join(outDir, '_astro');
                 const globals = readdirSync(astroDir).filter((f) => /^global\..+\.css$/.test(f));
                 for (const g of globals) {
@@ -1380,6 +1389,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@chronicle/shared': join(__dirname, '..', 'shared'),
+        '@chronicle-theme': join(__dirname, 'src', 'themes', ACTIVE_THEME),
       },
     },
     define: {

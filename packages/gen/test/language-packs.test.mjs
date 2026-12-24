@@ -991,3 +991,58 @@ test('system reduced preferences are independent tokens and featured feedback us
   assert.doesNotMatch(featuredBlock, /border-color|box-shadow/, 'featured is state-only, not a permanent outline')
   assert.match(criticalBase, /\.mtl-surface\.featured \{[\s\S]*?--comp-text-sec-hl: var\(--featured\);[\s\S]*?--card-glow: 0 0 16px var\(--featured\);/)
 })
+
+test('third-party themes are resolved through one active-theme contract', async () => {
+  const layout = fs.readFileSync(`${template}src/components/layout/Layout.astro`, 'utf8')
+  const astroConfig = fs.readFileSync(`${template}astro.config.mjs`, 'utf8')
+  const contract = fs.readFileSync(`${template}src/themes/contract.ts`, 'utf8')
+  const { pickThemeName } = await import('../../template-astro/src/themes/selection.ts')
+
+  assert.equal(pickThemeName(['aurora']), 'aurora')
+  assert.equal(pickThemeName(['aurora', 'zz-third-party', 'aa-third-party']), 'aa-third-party')
+  assert.match(layout, /import \{ pickThemeName \} from '\.\.\/\.\.\/themes\/selection'/)
+  assert.doesNotMatch(layout, /const DEFAULT_THEME = 'aurora'/)
+  assert.match(astroConfig, /const ACTIVE_THEME = pickThemeName\(/)
+  assert.match(astroConfig, /'@chronicle-theme': join\(__dirname, 'src', 'themes', ACTIVE_THEME\)/)
+
+  // Component styles must go through the active-theme alias. Only Layout may
+  // keep Aurora as the explicit fallback for optional theme components.
+  const hardcoded = []
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = path.join(dir, entry.name)
+      if (entryPath.replaceAll('\\', '/').includes('/themes/aurora/')) continue
+      if (entry.isDirectory()) walk(entryPath)
+      else if (/\.(astro|ts|js|mjs)$/.test(entry.name)) {
+        const source = fs.readFileSync(entryPath, 'utf8')
+        for (const line of source.split(/\r?\n/)) {
+          if (/^(?:import|export).*from ['"][^'"]*themes\/aurora/.test(line.trim()) || /^import ['"][^'"]*themes\/aurora/.test(line.trim())) {
+            hardcoded.push(`${entryPath}: ${line.trim()}`)
+          }
+        }
+      }
+    }
+  }
+  walk(`${template}src`)
+  assert.ok(hardcoded.length > 0, 'Layout fallback imports should remain explicit')
+  assert.ok(hardcoded.every((hit) => hit.replaceAll('\\', '/').includes('components/layout/Layout.astro')), hardcoded.join('\n'))
+  assert.ok(hardcoded.every((hit) => !hit.includes('/styles/')), hardcoded.join('\n'))
+  assert.match(fs.readFileSync(`${template}src/pages/index.astro`, 'utf8'), /import '@chronicle-theme\/styles\/pages\/index\.css'/)
+  assert.match(fs.readFileSync(`${template}src/components/content/BlogPostCard.astro`, 'utf8'), /import '@chronicle-theme\/styles\/components\/blog-post-card\.css'/)
+
+  for (const token of ['--chr-seed-accent', '--chr-seed-tint', '--chr-seed-tint-strength-light', '--chr-seed-tint-strength-dark', '--chr-seed-surface-light', '--chr-seed-surface-dark']) {
+    assert.ok(layout.includes(token) || contract.includes(token), `missing engine seed ${token}`)
+  }
+  assert.match(layout, /--chr-seed-accent:\$\{accent\}.*--chr-seed-tint:\$\{colorTint \|\| 'transparent'\}/s)
+  assert.match(layout, /--chr-seed-surface-light: \$\{backgroundColorLight\}/)
+  assert.match(layout, /--chr-seed-surface-dark: \$\{backgroundColorDark\}/)
+  assert.match(fs.readFileSync(`${template}src/themes/README.md`, 'utf8'), /@chronicle-theme/)
+
+  const contractModule = await import('../../template-astro/src/themes/contract.ts')
+  for (const entry of contractModule.THEME_REQUIRED_STYLE_ENTRIES) {
+    assert.ok(fs.existsSync(path.join(template, 'src/themes/aurora', entry)), `default theme is missing contract entry ${entry}`)
+  }
+  for (const entry of contractModule.THEME_REQUIRED_MEDIA_ENTRIES) {
+    assert.ok(fs.existsSync(path.join(template, 'src/themes/aurora', entry)), `default theme is missing contract entry ${entry}`)
+  }
+})
