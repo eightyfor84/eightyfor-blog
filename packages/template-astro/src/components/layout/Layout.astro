@@ -11,14 +11,14 @@ import { buildLocalizedPath, getSiteBasePath, languageMode, stripRouteLocale, to
 import { resolveFeatureFlags } from '../../utils/site/featureFlags';
 import { resolveColorTintStrength } from '../../utils/site/colorTint';
 // ── 主题发现：目录即选定，aurora 恒作后备 ────────────────
-// skins/ 下非 aurora 的主题目录按字典序首个为活动主题；无则回退默认主题 aurora。
+// ui-runtime/ 下非 aurora 的主题目录按字典序首个为活动主题；无则回退默认主题 aurora。
 // 换主题 = 移入主题目录（manifest + components/ + styles/），零配置零改码。
 // aurora 以静态 import 常驻后备位——活动主题缺失/异常时站点永远可渲染。
-import { skin as auroraSkin } from '../../skins/aurora/manifest';
-import AuroraSkinInit from '../../skins/aurora/components/SkinInit.astro';
-import AuroraSkinVars from '../../skins/aurora/components/SkinVars.astro';
-import AuroraSkinRuntime from '../../skins/aurora/components/SkinRuntime.astro';
-import { pickSkinName } from '../../skins/selection';
+import defaultUiRuntime from '../../ui-runtime/aurora/manifest';
+import AuroraUiInit from '../../ui-runtime/aurora/components/UiInit.astro';
+import AuroraUiVars from '../../ui-runtime/aurora/components/UiVars.astro';
+import AuroraUiRuntime from '../../ui-runtime/aurora/components/UiRuntime.astro';
+import { pickUiRuntimeName } from '../../ui-runtime/selection';
 import chronicleMarkdownCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.css?url';
 import chronicleMarkdownMathCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.math.css?url';
 import chronicleMarkdownMermaidCssUrl from '@chronicle/shared/src/styles/chronicle-markdown.mermaid.css?url';
@@ -31,43 +31,43 @@ import { fileURLToPath } from 'node:url';
 import { responsiveSrcset, responsiveVariant } from '../../utils/content/responsiveImage';
 import { responsiveWidthsForSource } from '../../utils/content/responsiveImageSource';
 
-const skinManifests = import.meta.glob('../../skins/*/manifest.*', {
+const uiRuntimeManifests = import.meta.glob('../../ui-runtime/*/manifest.*', {
   eager: true,
   import: 'default',
 });
-const skinNames = Object.keys(skinManifests)
-  .map((k) => k.match(/skins\/([^/]+)\/manifest/)?.[1])
+const uiRuntimeNames = Object.keys(uiRuntimeManifests)
+  .map((k) => k.match(/ui-runtime\/([^/]+)\/manifest/)?.[1])
   .filter((n): n is string => !!n);
-const skinName = pickSkinName(skinNames);
-const skinManifest = (skinManifests[Object.keys(skinManifests).find((k) => k.includes(`/skins/${skinName}/manifest`)) ?? ''] ?? auroraSkin) as typeof auroraSkin;
+const uiRuntimeName = pickUiRuntimeName(uiRuntimeNames);
+const uiRuntimeManifest = (uiRuntimeManifests[Object.keys(uiRuntimeManifests).find((k) => k.includes(`/ui-runtime/${uiRuntimeName}/manifest`)) ?? ''] ?? defaultUiRuntime) as typeof defaultUiRuntime;
 
-const skinComponents = import.meta.glob('../../skins/*/components/*.astro', {
+const uiRuntimeComponents = import.meta.glob('../../ui-runtime/*/components/*.astro', {
   eager: true,
   import: 'default',
 });
-const SkinInit = (skinComponents[`../../skins/${skinName}/components/SkinInit.astro`] ?? AuroraSkinInit) as any;
-const SkinVars = (skinComponents[`../../skins/${skinName}/components/SkinVars.astro`] ?? AuroraSkinVars) as any;
-const SkinRuntime = (skinComponents[`../../skins/${skinName}/components/SkinRuntime.astro`] ?? AuroraSkinRuntime) as any;
+const UiInit = (uiRuntimeComponents[`../../ui-runtime/${uiRuntimeName}/components/UiInit.astro`] ?? AuroraUiInit) as any;
+const UiVars = (uiRuntimeComponents[`../../ui-runtime/${uiRuntimeName}/components/UiVars.astro`] ?? AuroraUiVars) as any;
+const UiRuntime = (uiRuntimeComponents[`../../ui-runtime/${uiRuntimeName}/components/UiRuntime.astro`] ?? AuroraUiRuntime) as any;
 
 // ── Critical CSS：由主题 manifest 驱动（自动识别）────────────
-// 页型 → CSS 文件的映射在 skins/<name>/manifest.ts 声明；
+// 页型 → CSS 文件的映射在 ui-runtime/<name>/manifest.ts 声明；
 // 这里通过 glob 按 manifest 里的文件名取 raw 内容。
 // 主题缺省的页型自动跳过（返回 ''），允许主题只声明部分页型。
-const criticalRaw = import.meta.glob<string>('../../skins/*/styles/critical/*.css', {
+const criticalRaw = import.meta.glob<string>('../../ui-runtime/*/styles/critical/*.css', {
   query: '?raw',
   import: 'default',
   eager: true,
 });
-const skinCss = (name: string) => criticalRaw[`../../skins/${skinName}/styles/critical/${name}`] ?? '';
+const uiRuntimeCss = (name: string) => criticalRaw[`../../ui-runtime/${uiRuntimeName}/styles/critical/${name}`] ?? '';
 
 // ── 主题异步样式（global/utilities）：?url → <link>，defer-css 集成改写为异步加载 ──
-const skinStyleUrls = import.meta.glob<string>('../../skins/*/styles/{global,utilities}.css', {
+const uiRuntimeStyleUrls = import.meta.glob<string>('../../ui-runtime/*/styles/{global,utilities}.css', {
   eager: true,
   query: '?url',
   import: 'default',
 });
-const globalCssUrl = skinStyleUrls[`../../skins/${skinName}/styles/global.css`];
-const utilitiesCssUrl = skinStyleUrls[`../../skins/${skinName}/styles/utilities.css`];
+const globalCssUrl = uiRuntimeStyleUrls[`../../ui-runtime/${uiRuntimeName}/styles/global.css`];
+const utilitiesCssUrl = uiRuntimeStyleUrls[`../../ui-runtime/${uiRuntimeName}/styles/utilities.css`];
 
 // Assemble critical CSS based on page type — only inject what this page needs.
 const pathname = Astro.url.pathname;
@@ -84,7 +84,7 @@ const isStaticPage = /^\/(?:p|legal)\//.test(routePath);
 // The full Markdown stylesheet is fetched asynchronously for content pages.
 // The inline critical post shell keeps the article geometry stable until it
 // arrives; this trades repeated HTML for a cacheable CSS request.
-const criticalTokens = skinCss(skinManifest.tokens);
+const criticalTokens = uiRuntimeCss(uiRuntimeManifest.tokens);
 
 // 级联层序（低 → 高）：chr-global（base 手写镜像 + global 异步本体，同名合并）< chr-component（组件默认）
 // 未分层（页面型 critical + 页面级外链 css + 内联自定义）永远高于所有层 —— 页面型可覆盖
@@ -93,18 +93,18 @@ const criticalTokens = skinCss(skinManifest.tokens);
 // 旧浏览器（不支持 @layer）丢弃分层块：保留变量(tokens) + 页面型，渐进增强缺失可接受。
 const CSS_LAYERS = '@layer chr-global, chr-component;';
 
-const criticalBaseCss = skinCss(skinManifest.critical.base);
+const criticalBaseCss = uiRuntimeCss(uiRuntimeManifest.critical.base);
 
 const criticalCSS = [
   CSS_LAYERS,
   criticalBaseCss ? `@layer chr-global{${criticalBaseCss}}` : '',
-  isHome    ? skinCss(skinManifest.critical.home)    : '',
+  isHome    ? uiRuntimeCss(uiRuntimeManifest.critical.home)    : '',
   // Plugin-owned home surfaces (currently the carousel deck/cards) opt into
   // first-paint critical CSS through the same manifest contract as post plugins.
   isHome    ? getPluginCritical('home')               : '',
-  (isPost || isStaticPage || isAbout) ? skinCss(skinManifest.critical.post) : '',
-  isBlogs   ? skinCss(skinManifest.critical.blogs)   : '',
-  isAbout   ? skinCss((skinManifest.critical as Record<string, string>).about) : '',
+  (isPost || isStaticPage || isAbout) ? uiRuntimeCss(uiRuntimeManifest.critical.post) : '',
+  isBlogs   ? uiRuntimeCss(uiRuntimeManifest.critical.blogs)   : '',
+  isAbout   ? uiRuntimeCss((uiRuntimeManifest.critical as Record<string, string>).about) : '',
   // Footer layout is part of first paint: without it the footer starts in the
   // wrong place and the sticky-position script produces a large CLS.
   siteFooterCss,
@@ -722,7 +722,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <!-- 主题首帧初始化（FOUC 防护）：focus 清除 + 字体 + data-theme 首帧应用。
          必须早于任何依赖 data-theme 的 CSS（critical tokens 之前）。 -->
-    <SkinInit />
+    <UiInit />
 
     <!-- Critical tokens: inlined to eliminate network RTT.
          Tokens must resolve before the skeleton CSS below paints. -->
@@ -730,7 +730,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
 
     <!-- 主题 SSR 变量（accent / 字体栈 / 视图过渡辅助） -->
     {customFontCss ? <style is:inline set:html={customFontCss}></style> : null}
-    <SkinVars accent={accent} font={font} />
+    <UiVars accent={accent} font={font} />
 
     <!-- Critical CSS skeleton (geometry + colours — tokens are inline above) -->
     <style is:inline set:html={criticalCSS}></style>
@@ -801,7 +801,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     </script>
 
     <!-- 主题运行时：移动端类 / 性能模式 / 背景层淡入 / 软路由主题恢复 -->
-    <SkinRuntime />
+    <UiRuntime />
 
     <!-- Named slot: pages can inject head content (e.g. render-blocking stylesheets
          that must apply before first paint, like chronicle-markdown.css on post pages). -->

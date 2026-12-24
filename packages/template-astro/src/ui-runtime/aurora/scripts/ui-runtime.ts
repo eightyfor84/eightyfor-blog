@@ -5,7 +5,7 @@
 //   · WebKit backdrop-filter + View Transition workaround（bug 302256）
 //   · home-transition-disabled 清理
 // 以及 layout-init（移动端类、性能模式、背景层淡入）。
-// 由 SkinRuntime.astro 组件引入，与框架数据桥（__CHRONICLE_SETTINGS__）解耦。
+// 由 UiRuntime.astro 组件引入，与框架数据桥（__CHRONICLE_SETTINGS__）解耦。
 import './layout-init'
 import { applyColorScheme } from './color-scheme'
 

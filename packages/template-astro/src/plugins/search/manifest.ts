@@ -8,7 +8,7 @@
 // 构建钩子：full_index.json 生成仍在 astro.config.mjs（isFullTextEnabled 按配置 opt-out）
 // 设置 schema：template-settings.schema.json 的 search 段（T5 接 SCHEMA_REGISTRY）
 // 样式归属主题层：search-experience.css / search-box.css / global-search-overlay.css
-//   留在 skins/aurora/styles/components/（组件样式归主题，插件不吞样式）
+//   留在 ui-runtime/aurora/styles/components/（组件样式归主题，插件不吞样式）
 import type { PluginManifest } from '../types';
 import SearchPage from './SearchPage.astro';
 import GlobalSearchOverlay from './GlobalSearchOverlay.astro';

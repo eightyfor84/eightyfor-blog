@@ -1,14 +1,14 @@
-// ── 皮肤清单（skins/aurora）────────────────────────────────
+// ── 皮肤清单（ui-runtime/aurora）────────────────────────────────
 // 皮肤 = 一套可整体更换的样式包。框架代码不硬编码样式文件名：
 // 页型 → critical CSS 的映射由皮肤声明，Layout 按页型自动识别（manifest 驱动）。
 //
-// 换皮肤 = 提供一个新的 skins/<name>/ 目录（manifest + styles），
+// 换皮肤 = 提供一个新的 ui-runtime/<name>/ 目录（manifest + styles），
 // 框架代码零改动。默认皮肤 aurora = 现有玻璃拟态设计。
-export const skin = {
+export const uiRuntime = {
   name: 'aurora',
 
   // 页型 → critical CSS 文件（相对本目录 styles/）
-  // 缺省的页型会自动跳过（skinCss 返回 ''），允许主题只声明部分页型。
+  // 缺省的页型会自动跳过（uiRuntimeCss 返回 ''），允许主题只声明部分页型。
   critical: {
     base: 'critical-base.css',
     home: 'critical-home.css',
@@ -26,5 +26,5 @@ export const skin = {
 }
 
 // 皮肤接口约定：manifest 默认导出皮肤对象（Layout 经 glob 发现皮肤时取 default）。
-// 命名导出 skin 保留兼容（Layout 后备静态 import 用）。
-export default skin;
+// 命名导出 ui-runtime 保留兼容（Layout 后备静态 import 用）。
+export default uiRuntime;
