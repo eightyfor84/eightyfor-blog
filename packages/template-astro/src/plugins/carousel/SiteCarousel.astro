@@ -164,6 +164,11 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
 
 <script>
   (() => {
+    const carouselCleanups = new Set<() => void>()
+    const cleanupAllCarousels = () => {
+      for (const cleanup of [...carouselCleanups]) cleanup()
+    }
+    document.addEventListener('astro:before-swap', cleanupAllCarousels)
     const initSiteCarousel = (root: ParentNode = document) => {
       root.querySelectorAll<HTMLElement>('[data-site-carousel]').forEach((carousel) => {
         if (carousel.dataset.carouselReady === '1') return
@@ -186,6 +191,8 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         let remaining = interval
         let cycleDuration = interval
         let cycleStartedAt = 0
+        const events = new AbortController()
+        let cleaned = false
 
         const hydrateSlide = (targetIndex: number) => {
           const slide = slides[targetIndex]
@@ -253,6 +260,15 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0 }
           if (timer) { window.clearTimeout(timer); timer = 0 }
         }
+        const cleanup = () => {
+          if (cleaned) return
+          cleaned = true
+          running = false
+          clearScheduled()
+          events.abort()
+          carouselCleanups.delete(cleanup)
+        }
+        carouselCleanups.add(cleanup)
         const canAutoAdvance = () => loop || index < slides.length - 1
         const pauseClock = () => {
           if (running) {
@@ -264,6 +280,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         }
         const tick = () => {
           rafId = 0
+          if (!carousel.isConnected) { cleanup(); return }
           if (!running) return
           const elapsed = performance.now() - cycleStartedAt
           renderProgress(elapsed / cycleDuration)
@@ -297,6 +314,7 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           } else {
             timer = window.setTimeout(() => {
               timer = 0
+              if (!carousel.isConnected) { cleanup(); return }
               if (!running) return
               if (!canAutoAdvance()) { running = false; carousel.dataset.carouselPaused = 'true'; return }
               setCurrent(index + 1)
@@ -316,30 +334,27 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           setCurrent(target)
           start(true)
         }
-        prevButtons.forEach((button) => button.addEventListener('click', () => go(-1)))
-        nextButtons.forEach((button) => button.addEventListener('click', () => go(1)))
+        prevButtons.forEach((button) => button.addEventListener('click', () => go(-1), { signal: events.signal }))
+        nextButtons.forEach((button) => button.addEventListener('click', () => go(1), { signal: events.signal }))
         dots.forEach((dot) => dot.addEventListener('click', () => {
           setCurrent(Number(dot.dataset.carouselIndex) || 0)
           start(true)
-        }))
-        carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; pauseClock() } })
-        carousel.addEventListener('mouseleave', () => { hoverPaused = false; start(false) })
+        }, { signal: events.signal }))
+        carousel.addEventListener('mouseenter', () => { if (pauseOnHover) { hoverPaused = true; pauseClock() } }, { signal: events.signal })
+        carousel.addEventListener('mouseleave', () => { hoverPaused = false; start(false) }, { signal: events.signal })
         // One JS clock drives both the slide advance and the progress bar. The
         // bar is painted from performance.now() on every frame (not a CSS
         // animation), so ancestor filter/opacity/transform changes during the
         // split-hero scroll cannot restart or desync it.
         const onVisibilityChange = () => {
-          if (!carousel.isConnected) {
-            document.removeEventListener('visibilitychange', onVisibilityChange)
-            return
-          }
+          if (!carousel.isConnected) { cleanup(); return }
           if (document.hidden) pauseClock()
           else {
             if (!carousel.matches(':hover')) hoverPaused = false
             start(false)
           }
         }
-        document.addEventListener('visibilitychange', onVisibilityChange)
+        document.addEventListener('visibilitychange', onVisibilityChange, { signal: events.signal })
         setCurrent(0)
         start(true)
       })
