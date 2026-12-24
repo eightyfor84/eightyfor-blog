@@ -2,6 +2,8 @@
 import { formatHomeDate, pickSummary, postUrl } from '../../utils/site/homeCards';
 import ChronicleImage from '../content/ChronicleImage.astro';
 import { resolvePostCoverUrl } from '../../utils/content/postCover';
+import { localizedTagName } from '@chronicle/shared/src/tags';
+import { dataSource } from '../../data';
 
 interface Props {
   posts: any[];
@@ -10,6 +12,13 @@ interface Props {
   t: (key: string) => string;
 }
 const { posts, blogsHref, locale, t } = Astro.props;
+const tagMetaByKey = new Map<string, any>();
+for (const meta of dataSource.getTags()) {
+  tagMetaByKey.set(meta.name.toLowerCase(), meta);
+  for (const alias of meta.aliases || []) tagMetaByKey.set(alias.toLowerCase(), meta);
+}
+const tagLabel = (tag: string) =>
+  localizedTagName(tagMetaByKey.get(String(tag).trim().toLowerCase()), locale) || tag;
 ---
 
 <section class="panel-card mtl-container content-panel">
@@ -52,7 +61,7 @@ const { posts, blogsHref, locale, t } = Astro.props;
               <div class="stream-card__tags">
                 {Array.isArray(post.tags) &&
                   post.tags.slice(0, 3).map((tag: string) => (
-                    <span class="tag"># {tag}</span>
+                    <span class="tag"># {tagLabel(tag)}</span>
                   ))}
               </div>
             </div>
