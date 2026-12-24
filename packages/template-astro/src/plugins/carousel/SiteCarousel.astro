@@ -192,6 +192,11 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const { signal } = events
         let cleaned = false
         let progressRaf = 0
+        let autoplayDelays: number[] = []
+        let hoverPaused = false
+        let hoverRemaining: number | null = null
+        let hoverSnap = -1
+        let resumedSnap = -1
 
         const hydrateSlide = (targetIndex: number) => {
           const slide = slides[targetIndex]
@@ -207,11 +212,14 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
 
         const autoplayPlugin = autoplayEnabled
           ? [Autoplay({
-              delay: interval,
+              delay: (scrollSnaps) => {
+                autoplayDelays = scrollSnaps.map(() => interval)
+                return autoplayDelays
+              },
               playOnInit: true,
               stopOnFocusIn: false,
               stopOnInteraction: false,
-              stopOnMouseEnter: pauseOnHover,
+              stopOnMouseEnter: false,
               stopOnLastSnap: !loop,
             })]
           : []
@@ -243,7 +251,8 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         const startProgressLoop = () => {
           stopProgressLoop()
           if (!autoplay || !carousel.querySelector('.site-carousel__dot-progress')) return
-          renderProgress(0)
+          const remaining = autoplay.timeUntilNext()
+          renderProgress(remaining == null ? 0 : 1 - Math.max(0, remaining) / interval)
           progressRaf = window.requestAnimationFrame(tickProgress)
         }
         if (autoplayEnabled) carousel.dataset.carouselRunning = 'true'
@@ -253,9 +262,21 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
           embla.on('autoplay:timerstopped', stopProgressLoop)
           if (autoplay.isPlaying()) startProgressLoop()
         }
+        const resetResumedDelay = () => {
+          if (resumedSnap !== -1) {
+            if (autoplayDelays[resumedSnap] !== undefined) autoplayDelays[resumedSnap] = interval
+            resumedSnap = -1
+          }
+        }
 
         const updateSelection = () => {
           const selected = embla.selectedScrollSnap()
+          if (resumedSnap !== -1 && selected !== resumedSnap) resetResumedDelay()
+          if (hoverPaused && hoverSnap !== -1 && selected !== hoverSnap) {
+            if (autoplayDelays[hoverSnap] !== undefined) autoplayDelays[hoverSnap] = interval
+            hoverRemaining = null
+            hoverSnap = -1
+          }
           slides.forEach((slide, i) => {
             const active = i === selected
             slide.classList.toggle('is-active', active)
@@ -278,6 +299,40 @@ const deckImageSizes = '(max-width: 768px) 100vw, 1200px';
         }
         embla.on('select', updateSelection).on('reInit', updateSelection)
         updateSelection()
+        const pauseForHover = () => {
+          if (!autoplay) return
+          const timeLeft = autoplay.timeUntilNext()
+          if (timeLeft == null) return
+          hoverSnap = embla.selectedScrollSnap()
+          hoverRemaining = Math.max(1, timeLeft)
+          autoplay.stop()
+        }
+        if (autoplay) {
+          embla.on('pointerDown', resetResumedDelay)
+          embla.on('pointerUp', () => { if (hoverPaused) pauseForHover() })
+        }
+        if (autoplay && pauseOnHover) {
+          carousel.addEventListener('mouseenter', () => {
+            hoverPaused = true
+            pauseForHover()
+          }, { signal })
+          carousel.addEventListener('mouseleave', () => {
+            hoverPaused = false
+            if (hoverRemaining != null && hoverSnap === embla.selectedScrollSnap()) {
+              const remaining = Math.max(1, hoverRemaining)
+              const snap = hoverSnap
+              hoverRemaining = null
+              hoverSnap = -1
+              autoplayDelays[snap] = remaining
+              resumedSnap = snap
+              autoplay.play()
+            } else {
+              hoverRemaining = null
+              hoverSnap = -1
+              autoplay.play()
+            }
+          }, { signal })
+        }
 
         const hydrateRemaining = () => {
           if (cleaned) return
