@@ -239,10 +239,11 @@ export function applyAppearanceTokens(siteFile, tokens) {
 function run(command, args, cwd) {
   let executable = command
   let commandArgs = args
-  if (command === 'npm') {
+  if (command === 'npm' && process.platform === 'win32') {
     const candidates = [
       process.env.npm_execpath,
       path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+      path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
     ].filter(Boolean)
     const npmCli = candidates.find((candidate) => fs.existsSync(candidate))
     if (!npmCli) throw new Error('npm CLI was not found.')

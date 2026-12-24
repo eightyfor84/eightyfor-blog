@@ -98,7 +98,7 @@ test('appearance importer maps only supported fields from the source theme', () 
 function command(cwd, name, args) {
   let executable = name
   let commandArgs = args
-  if (name === 'npm') {
+  if (name === 'npm' && process.platform === 'win32') {
     const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
     executable = process.execPath
     commandArgs = [npmCli, ...args]
