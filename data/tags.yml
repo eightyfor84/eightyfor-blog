@@ -4,34 +4,34 @@ tags:
     aliases:
       - name: 随笔
         locale: zh-CN
-        kind: alias
+        kind: display
   - name: Blogs
     slug: blogs
     aliases:
       - name: 博客
         locale: zh-CN
-        kind: alias
+        kind: display
   - name: Theme
     slug: theme
     aliases:
       - name: 主题
         locale: zh-CN
-        kind: alias
+        kind: display
   - name: Story
     slug: story
     aliases:
       - name: 故事
         locale: zh-CN
-        kind: alias
+        kind: display
   - name: Design
     slug: design
     aliases:
       - name: 设计
         locale: zh-CN
-        kind: alias
+        kind: display
   - name: Summary
     slug: summary
     aliases:
       - name: 总结
         locale: zh-CN
-        kind: alias
+        kind: display
