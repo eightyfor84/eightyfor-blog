@@ -206,7 +206,7 @@ html.immersive .nav-header {
 }
 .nav-content {
   display:flex; justify-content:space-between; align-items:center;
-  padding:0 clamp(1rem, 2.5vw, 2.5rem); height:100%; max-width:min(1600px, 100%); box-sizing:border-box; margin:0 auto;
+  padding:0 clamp(.5rem, 2.5vw, 2.5rem); height:100%; max-width:min(1600px, 100%); box-sizing:border-box; margin:0 auto;
 }
 .main-content {
   display:flex; flex-direction:column;
@@ -214,6 +214,10 @@ html.immersive .nav-header {
   padding-top:var(--nav-h); height:100vh; box-sizing:border-box;
   position:relative; /* 与 global.css 同值：滚动容器的定位上下文，首帧锁定 */
 }
+/* 保留原生滚动条，用左右对称的滚动条槽抵消右侧宽度，内容仍以视口中点居中。
+   带 main-content--full-bleed 的页面（如首页封面轮播/分屏 hero）不预留：
+   其全幅内容必须贴满滚动区，否则两侧各露出 8px 背景。与 global.css 同值，首帧即生效。 */
+.main-content:not(.main-content--full-bleed) { scrollbar-gutter:stable both-edges; }
 /* 状态布局与 global.css 同值：no-nav（无导航页）去顶部留白、unscrollable 锁滚动——首帧即最终态 */
 .main-content.no-nav { padding-top:0; overflow:hidden; z-index:0; }
 .main-content__flow { flex:1 0 auto; min-width:0; }
@@ -268,7 +272,7 @@ a { color:var(--accent-readable, var(--accent-dark)); }
 /* ── Mobile (≤768px) ── */
 @media (max-width:768px) {
   .nav-actions { gap:0.5rem; }
-  .app-title { font-size:1.2rem; }
+  .app-title { font-size:1.2rem; margin-left: .75rem;}
   /* Mobile: show hamburger, use text labels not icons */
   .menu-toggle { display:flex; position:relative; }
   .nav-link-collapsed { display:none; position:static }

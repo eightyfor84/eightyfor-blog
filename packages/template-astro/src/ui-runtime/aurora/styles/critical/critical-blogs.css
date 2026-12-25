@@ -143,8 +143,6 @@ html.blogs-query-loading .blog-container #featured-section {
   gap: 2px;
   padding: 2px;
   border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: var(--comp-bg);
 }
 
 .blog-container .timeline-toggle {

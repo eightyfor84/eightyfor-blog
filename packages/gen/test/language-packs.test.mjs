@@ -757,7 +757,7 @@ test('Aurora carries the merged spotlight and listing surface materials', () => 
   assert.doesNotMatch(criticalPost, /html \.chr-md details/)
   assert.match(sharedMarkdown, /\.chr-md details \{[^}]*background: var\(--comp-bg-glass\);[^}]*box-shadow: var\(--glass-shadow-elev-1\);/s)
   assert.match(sharedMarkdown, /\.chr-md \.file-card \{[^}]*background: var\(--comp-bg-glass\);[^}]*box-shadow: var\(--glass-shadow-elev-1\);[^}]*transition: background \.2s ease, border-color \.2s ease, box-shadow \.2s ease, transform \.2s ease;/s)
-  assert.match(sharedMarkdown, /html:not\(\.is-mobile\) \.chr-md \.file-card:hover,\s*\.chr-md \.file-card:focus-visible \{[^}]*border-color: var\(--comp-text-sec-hl\);[^}]*var\(--card-glow\), var\(--glass-shadow-elev-2\)[^}]*transform: scale\(var\(--hover-scale, 1\.02\)\);/s)
+  assert.match(sharedMarkdown, /html:not\(\.is-mobile\) \.chr-md \.file-card:hover,\s*\.chr-md \.file-card:focus-visible \{[^}]*border-color: var\(--accent\);[^}]*var\(--card-glow-accent\), var\(--glass-shadow-elev-2\)[^}]*transform: scale\(var\(--hover-scale, 1\.02\)\);/s)
   assert.match(sharedMarkdown, /html\.is-mobile \.chr-md \.file-card:active \{[^}]*var\(--hover-scale-mobile, 1\.04\)/s)
   assert.doesNotMatch(sharedMarkdown, /\.chr-md \.file-card-mini:hover,[^{]*\{[^}]*transform: none/s)
   assert.match(managerPreview, /import '@chronicle\/shared\/src\/styles\/chronicle-markdown\.css'/)

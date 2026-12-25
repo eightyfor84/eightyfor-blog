@@ -6,6 +6,24 @@ this project aims to follow [Semantic Versioning](https://semver.org/).
 Downstream repos: `npm run update` merges `upstream/main` into your branch and keeps `data/` and
 `.chronicle/` untouched, so treat this file as the list of framework changes you receive.
 
+## [Unreleased]
+
+## [4.1.1] — 2026-12-26
+
+### Fixed
+
+- **Markdown image hints now share one deterministic sizing and loading-placeholder contract across local images, external URLs and the CMS preview.** Loading placeholders use only the hints and parent width — width-only hints reserve a width-first box (square capped at 400px high when height is unknown), height-only hints reserve `min(parent,h) × h`, and `h%` becomes a `vh`-based height with no 400px cap. After load the wrapper hugs the image: width-only fixes the width and preserves the image ratio, height-only caps at `max-height` (or the fixed-vh height) without stretching, both width and height form a fixed box filled with `object-fit: fill`, and no hint leaves the natural size. `md-image-contain` and the cover strategy were removed; placeholder variables are mirrored in the critical, deferred and CMS styles.
+- **Markdown inside footnotes now goes through the same rendering pipeline as body content.** Footnote illustrations written inline after the note text are promoted out of the paragraph into regular image figure wrappers, so their hints, captions, placeholder and loaded-state sizing all follow the rules above. The CMS footnote block is now sanitized and post-processed too (images, code chunks, details), instead of being rendered as raw markdown-it output.
+- **The page scrollbar no longer shifts the layout left.** `.main-content` lost 8px of layout width on its right side to the scrollbar, moving centered content 4px left whenever the page was taller than the viewport — most noticeable when the side margins were narrow. The page scroller now uses `scrollbar-gutter: stable both-edges`: the native scrollbar stays visible and accessible, while a matching empty left gutter cancels its width so centered content remains at the viewport center whether or not the page is scrollable. Pages with full-bleed content opt out through Layout's `fullBleed` prop (the homepage cover/split hero sets it), so its cover carousel stays edge-to-edge instead of exposing background strips on both sides.
+- **Mobile AI-generated content disclosure keeps its text.** At ≤768px, metadata collapses ordinary labels to icons, but its selector only exempted `.warning`; the AI-generated badge uses `.critical`, so only its triangle remained. The mobile rule now exempts both classes in the deferred and critical stylesheets, keeping the full “contains AI-generated content” text visible.
+- **Recent stream cards no longer reserve a fixed 110px date column.** The date now sits right-aligned in the header row instead of taking a left column, while the title and featured badge share the row's left side; the summary gets the full card width. At ≤768px the date moves back above the title as the original single line. The featured badge sits next to the title with tighter `.25em .5em` padding, a `1rem` left margin and uppercase text. Mirrored in the critical and deferred home stylesheets so the first paint matches.
+
+### Changed
+
+- **File-card hover uses the accent glow.** Markdown file cards and the manager preview now share a `--card-glow-accent` token: hover/focus border and glow come from `--accent` (including the mobile active state), replacing the neutral highlight tokens.
+- **The posts-page sort control joins the listing surface material.** `.sort-group` receives `mtl-surface--listing`; its duplicate border and background rules were removed from the critical and deferred blog styles.
+- **Aurora header spacing tightened at small widths.** Mobile horizontal padding drops to `.5rem` (wide screens still cap at `2.5rem`), the reading header gets a `.5rem` left margin, and the mobile app-title margin drops from `1rem` to `.75rem`.
+
 ## [4.1.0] — 2026-12-23
 
 > **Scope note:** 4.0.0 is the much larger compatibility boundary (content model, pages, translations, plugin config); 4.1.0 is mostly additive and keeps those data contracts readable. The visible weight is different: the Aurora surface split, Color Wash, Gallery and CMS Home make 4.1.0 feel like the bigger visual overhaul even though 4.0.0 requires more migration work.

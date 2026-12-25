@@ -872,7 +872,7 @@ strong, b {
 .md-image-container {
   display: block;
   margin: 1em auto;
-  width: fit-content; /* Ensure caption stays with image width or minimal needed */
+  width: 100%;
   text-align: center;
   max-width: 100%;
 }
@@ -885,11 +885,14 @@ strong, b {
   border-radius: 8px;
   max-width: 100%;
   width: fit-content;
-  min-width: 200px;
-  min-height: 120px;
-  padding: 0 16px;
   box-sizing: border-box;
   background-color: var(--comp-bg);
+}
+.md-image-wrapper:not(:has(.md-image.loaded)):not([data-error="1"]) {
+  width: var(--md-ph-width, auto) !important;
+  height: var(--md-ph-height, auto) !important;
+  aspect-ratio: var(--md-ph-aspect, auto) !important;
+  max-height: var(--md-ph-max-height, none) !important;
 }
 
 .md-image-wrapper::before {
@@ -934,7 +937,7 @@ strong, b {
   border-radius: 8px;
   display: block;
   cursor: zoom-in;
-  object-fit: contain; /* Ensure it doesn't stretch */
+  object-fit: fill;
 }
 
 .md-link {

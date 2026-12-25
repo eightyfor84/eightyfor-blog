@@ -5,7 +5,7 @@
    ═══════════════════════════════════════════════════════════ */
 
     .post-content {
-      margin: 0 max(20px,min((6vw - 10px), 60px));
+      margin: 0 clamp(20px, 6vw - 10px, 60px);
       padding-bottom: 30vh;
     }
 
@@ -446,7 +446,9 @@
     .cb__btn.cb--open { --max-open-width: 600px !important;}
 
     @media (max-width: 768px) {
-      .meta-item:not(.warning) .meta-label{
+      /* Keep the full disclosure text for AI badges; the ordinary author,
+         date, word-count and reading-time labels may collapse to icons. */
+      .meta-item:not(.warning):not(.critical) .meta-label{
         display: none;
       }
       .post-meta {
