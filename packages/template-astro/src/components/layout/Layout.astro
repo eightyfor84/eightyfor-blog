@@ -114,6 +114,12 @@ export interface Props {
   scrollable?: boolean;
   /** Hide the global footer (fullscreen plugin views such as slides). */
   showFooter?: boolean;
+  /**
+   * Page content spans the full scroll area (e.g. the homepage cover carousel
+   * or split hero). The page scroller then skips the symmetric scrollbar
+   * gutter so full-bleed content is not inset on both sides.
+   */
+  fullBleed?: boolean;
   featureFlags?: Record<string, boolean>;
   /** 额外 body 类（插件契约：如合集导航的 has-collection-nav 正文让位）——core 零语义 */
   bodyClass?: string;
@@ -125,7 +131,7 @@ export interface Props {
   mdExtras?: { math?: boolean; mermaid?: boolean };
 }
 
-const { title, settings, locale: propLocale, meta, navTitle, navBackHref, navBackLabel, scrollable, showFooter = true, bodyClass, mdExtras } = Astro.props;
+const { title, settings, locale: propLocale, meta, navTitle, navBackHref, navBackLabel, scrollable, showFooter = true, fullBleed = false, bodyClass, mdExtras } = Astro.props;
 const pageMeta = typeof meta === 'string' ? { description: meta } : (meta || {});
 // Icons resolved at build time: data/branding/ overrides, avatar fallback (appearance.useAvatarAsIcon).
 const brandIcons = typeof __BRAND_ICONS__ !== 'undefined' ? __BRAND_ICONS__ : null;
@@ -922,7 +928,7 @@ const ANALYTICS_GA_ID = String(process.env.GA_MEASUREMENT_ID || analyticsCfg.gaM
     <div id="app">
       <NavHeader currentPath={Astro.url.pathname} locale={locale} articleTitle={navTitle} articleBackHref={navBackHref} articleBackLabel={navBackLabel} featureFlags={featureFlags} defaultPerformanceMode={defaultPerformanceMode} siteName={siteTitle} lockColorScheme={lockColorScheme} />
 
-      <main class={`main-content ${isHome && (settings?.homepageMode || 'cover') !== 'cards' ? 'home-hero-page' : ''} ${scrollable === false ? 'unscrollable' : ''}`}>
+      <main class={`main-content ${isHome && (settings?.homepageMode || 'cover') !== 'cards' ? 'home-hero-page' : ''} ${fullBleed ? 'main-content--full-bleed' : ''} ${scrollable === false ? 'unscrollable' : ''}`}>
         <div class="main-content__flow"><slot /></div>
         {showSiteFooter ? <SiteFooter locale={locale} settings={settings} featureFlags={featureFlags} t={t} /> : null}
       </main>

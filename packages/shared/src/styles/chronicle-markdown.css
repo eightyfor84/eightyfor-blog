@@ -458,11 +458,14 @@
   background-color: var(--comp-bg-glass);
 }
 
-/* During loading (before .loaded is added to <img>), reserve a 2:1
-   placeholder so the page layout doesn't collapse. Once the image loads,
-   the wrapper resizes to the image's natural aspect ratio. */
+/* During loading (before .loaded is added to <img>), size the wrapper from
+   the hint-driven placeholder variables emitted by the renderer. The inline
+   final box still applies after load — this rule only wins while loading. */
 .chr-md .md-image-wrapper:not(:has(.md-image.loaded)):not([data-error="1"]) {
-  aspect-ratio: 2 / 1;
+  width: var(--md-ph-width, auto) !important;
+  height: var(--md-ph-height, auto) !important;
+  aspect-ratio: var(--md-ph-aspect, auto) !important;
+  max-height: var(--md-ph-max-height, none) !important;
 }
 
 
@@ -527,13 +530,6 @@
   transition: opacity 0.3s ease, filter 0.3s ease-out;
 }
 
-/* Height-only hints (external URL, CMS preview, percent height): keep the
-   image undistorted. Numeric height hints also size the image itself in both
-   renderers; this is the shared fallback for remaining cases. */
-.chr-md .md-image-contain {
-  object-fit: contain;
-}
-
 .chr-md .md-image.loaded {
   opacity: 1;
   filter: blur(0);
@@ -591,16 +587,16 @@
 html:not(.is-mobile) .chr-md .file-card:hover,
 .chr-md .file-card:focus-visible {
   background: var(--comp-bg-glass-hvr);
-  border-color: var(--comp-text-sec-hl);
-  box-shadow: var(--card-glow), var(--glass-shadow-elev-2);
+  border-color: var(--accent);
+  box-shadow: var(--card-glow-accent), var(--glass-shadow-elev-2);
   transform: scale(var(--hover-scale, 1.02));
   text-decoration: none;
 }
 
 html.is-mobile .chr-md .file-card:active {
   background: var(--comp-bg-glass-active);
-  border-color: var(--comp-text-sec-hl);
-  box-shadow: var(--card-glow), var(--glass-shadow-elev-3);
+  border-color: var(--accent);
+  box-shadow: var(--card-glow-accent), var(--glass-shadow-elev-3);
   transform: scale(var(--hover-scale-mobile, 1.04));
 }
 

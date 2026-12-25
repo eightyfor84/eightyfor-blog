@@ -7,7 +7,7 @@
 /* ── Article container ── */
 .post-detail-container { max-width:1000px; box-sizing:border-box; margin:0 auto; padding:2rem 1rem; }
 .post-content {
-  margin:0 max(20px, min(6vw - 10px, 60px));
+  margin:0 clamp(20px, 6vw - 10px, 60px);
   padding-bottom:30vh;
 }
 
@@ -135,7 +135,7 @@
   .post-detail-container { padding:1rem 0.5rem; }
   .post-title { font-size:2rem; }
   .post-meta { grid-template-columns:repeat(3,auto); gap:0.75rem; }
-  .meta-item:not(.warning) .meta-label { display:none; }
+  .meta-item:not(.warning):not(.critical) .meta-label { display:none; }
   .post-nav { margin-bottom:1rem; }
   .post-header--article > .nav-back { display:inline-flex; }
   .post-header--article > .post-nav { display:none; }
@@ -198,6 +198,13 @@
 .chr-md .md-image-container { display:block; width:100%; max-width:100%; margin:1em auto; text-align:center; }
 .chr-md .md-image-wrapper { display:block; max-width:100%; overflow:hidden; border-radius:8px; }
 .chr-md .md-image-wrapper .md-image { display:block; max-width:100%; height:auto; }
+/* Loading placeholder: hint/parent-driven, never intrinsic-ratio-driven. */
+.chr-md .md-image-wrapper:not(:has(.md-image.loaded)):not([data-error="1"]) {
+  width:var(--md-ph-width, auto) !important;
+  height:var(--md-ph-height, auto) !important;
+  aspect-ratio:var(--md-ph-aspect, auto) !important;
+  max-height:var(--md-ph-max-height, none) !important;
+}
 /* Mermaid renders client-side: reserve the block's height so the diagram
    replacing the empty container does not push the rest of the article down. */
 .chr-md .mermaid-container { min-height:120px; }

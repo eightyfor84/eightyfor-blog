@@ -652,20 +652,48 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
   }
   // title attribute → caption (markdown: "title text" in quotes after URL)
   const captionHtml = (title && title.trim()) ? `<div class="md-image-caption">${escapeAttr(title.trim())}</div>` : '';
-  // Apply size to wrapper, not <img> — wrapper is the "viewport", img fills it.
-  // Supports absolute (400, 300px) and relative (70%, 50%) units.
   const cssDim = (v: string) => v ? v.includes('%') ? v : v + 'px' : '';
-  // The editor preview has no file dimensions, so a height-only numeric hint
-  // (`=x300`) must size the <img> itself: width:auto preserves the aspect
-  // ratio, while a fixed-height wrapper with width:100% would crop the image.
-  const heightOnlyPx = !width && !!height && !height.includes('%');
-  const imgStyle = heightOnlyPx ? ` style="height:${cssDim(height)};width:auto;max-width:100%"` : '';
-  const wrapperStyle = heightOnlyPx
-    ? ' style="max-width:100%"'
-    : (width || height)
-      ? ` style="${width ? 'width:' + cssDim(width) + ';' : ''}${height ? 'height:' + cssDim(height) + ';' : ''}max-width:100%"`
-      : '';
-  const imgClass = (!width && height && !height.includes('%')) ? 'md-image md-image-contain' : 'md-image';
+  const hasW = !!width;
+  const hasH = !!height;
+  const widthPct = hasW && width!.includes('%');
+  const heightPct = hasH && height!.includes('%');
+  const heightCss = hasH
+    ? (heightPct ? `calc(var(--vh, 1vh) * ${height!.replace('%', '')})` : cssDim(height!))
+    : '';
+
+  // Same contract as the site renderer: wrapper owns the box, img fills it.
+  const wrapperDecls: string[] = [];
+  const imgDecls: string[] = [];
+  if (hasW && hasH) {
+    wrapperDecls.push(`width:${widthPct ? width! : cssDim(width!)}`, `height:${heightCss}`, 'max-width:100%');
+    imgDecls.push('width:100%', 'height:100%', 'object-fit:fill', 'max-height:none');
+  } else if (hasW) {
+    wrapperDecls.push(`width:${widthPct ? width! : cssDim(width!)}`, 'max-width:100%');
+    imgDecls.push('width:100%', 'height:auto', 'max-height:none');
+  } else if (hasH) {
+    wrapperDecls.push('max-width:100%');
+    if (heightPct) imgDecls.push(`height:${heightCss}`, 'width:auto', 'max-width:100%', 'object-fit:fill', 'max-height:none');
+    else imgDecls.push(`max-height:${cssDim(height!)}`, 'width:auto', 'height:auto', 'max-width:100%', 'object-fit:fill');
+  } else {
+    imgDecls.push('width:auto', 'height:auto', 'max-width:100%', 'max-height:none');
+  }
+
+  // Loading placeholder: hint/parent-driven, never intrinsic-ratio-driven.
+  let placeholderW: string;
+  if (hasW) placeholderW = widthPct ? width! : `min(100%, ${cssDim(width!)})`;
+  else if (hasH && !heightPct) placeholderW = `min(100%, ${cssDim(height!)})`;
+  else placeholderW = '100%';
+  const placeholderDecls: string[] = [`--md-ph-width:${placeholderW}`];
+  if (hasH) {
+    placeholderDecls.push(`--md-ph-height:${heightCss}`);
+  } else if (hasW && widthPct) {
+    placeholderDecls.push('--md-ph-height:400px');
+  } else {
+    placeholderDecls.push('--md-ph-aspect:1 / 1', '--md-ph-max-height:400px');
+  }
+  const wrapperStyle = ` style="${[...wrapperDecls, ...placeholderDecls].join(';')}"`;
+  const imgStyle = ` style="${imgDecls.join(';')}"`;
+  const imgClass = 'md-image';
   return `<div class="md-image-container">
     <div class="md-image-wrapper" data-placeholder-text="Loading..."${wrapperStyle}>
       <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${imgStyle} loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
@@ -765,6 +793,32 @@ function markInlineImages(html: string): string {
   });
 }
 
+/**
+ * Footnote illustrations are written inline after the note text, which the
+ * normal classifier treats as a text-line image. Inside the footnotes section
+ * they are figures: move them out of the paragraph and run them through the
+ * same wrapper / size-hint logic as every other content image.
+ */
+function promoteFootnoteImages(html: string): string {
+  return html.replace(/<section class="footnotes">[\s\S]*?<\/section>/g, (section) =>
+    section.replace(/<p>([\s\S]*?)<\/p>/g, (paragraph, content) => {
+      const wrappers: string[] = [];
+      const remaining = content.replace(/<img\b[^>]*\bdata-inline="1"[^>]*>/g, (tag) => {
+        if (IMG_ALREADY_RENDERED.test(tag)) return tag;
+        wrappers.push(renderImageWrapper(
+          extractAttr(tag, 'src'),
+          extractAttr(tag, 'alt'),
+          extractAttr(tag, 'title'),
+          extractAttr(tag, 'width'),
+          extractAttr(tag, 'height'),
+        ));
+        return '';
+      });
+      return wrappers.length ? `<p>${remaining}</p>${wrappers.join('')}` : paragraph;
+    })
+  );
+}
+
 function postProcessHtml(html: string): string {
   let result = html;
 
@@ -786,6 +840,10 @@ function postProcessHtml(html: string): string {
       return renderCodeChunkHtml(code, 'plain');
     }
   );
+
+  // Footnote illustrations were inline in the source; promote them to the
+  // normal figure wrapper before inline-image classification runs.
+  result = promoteFootnoteImages(result);
 
   // 2. Linked images and images sharing a line with prose stay inline (the
   //    block wrapper would turn a badge / inline glyph into a full-width box).
@@ -1098,7 +1156,10 @@ export function renderFootnoteHtml(markdown: string): string {
         else if (tokens[j].type === 'footnote_block_close') depth--
         j++
       }
-      return restoreMathBlock(md.renderer.render(tokens.slice(i, j), md.options, {}), mathBlocks)
+      const raw = restoreMathBlock(md.renderer.render(tokens.slice(i, j), md.options, {}), mathBlocks)
+      let html = DOMPurify.sanitize(raw, SANITIZE_CONFIG)
+      html = postProcessHtml(html)
+      return injectDetailsChevrons(html)
     }
   }
   return ''

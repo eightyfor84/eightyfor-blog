@@ -24,6 +24,7 @@ const featureFlags = resolveFeatureFlags(settings?.featureFlags || {});
 <Layout
   title={t("nav.home")}
   settings={settings}
+  fullBleed={homepageMode !== "cards"}
   meta={{ description: metaDescription }}
 >
   {
