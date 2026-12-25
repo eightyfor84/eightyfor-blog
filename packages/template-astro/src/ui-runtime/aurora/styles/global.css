@@ -126,6 +126,7 @@
   --glass-shadow-elev-2: inset 0 1.1px 0 -1px rgba(255, 255, 255, 0.8), 0 3px 10px -2px rgba(0, 0, 0, 0.09), 0 1px 3px -1px rgba(0, 0, 0, 0.05);
   --glass-shadow-elev-3: inset 0 1.1px 0 -1px rgba(255, 255, 255, 0.9), 0 5px 18px -3px rgba(0, 0, 0, 0.10), 0 2px 6px -2px rgba(0, 0, 0, 0.06);
   --card-glow:0 0 16px color-mix(in srgb, var(--comp-text-pri-hl) 30%, transparent);
+  --card-glow-accent:0 0 16px color-mix(in srgb, var(--accent) 30%, transparent);
   --toc-divider-color: rgba(255, 255, 255, 0.02);
   --select-option-border-color: var(--border-color);
   --frontend-bg-overlay: var(--frontend-bg-overlay-dark, transparent);
@@ -986,6 +987,15 @@ body.backend::after{
     position: relative;
     scroll-behavior: smooth;
     scroll-padding-top: var(--toc-scroll-offset);
+  }
+  /* Keep the native scrollbar; the symmetric empty left gutter cancels the
+     right-hand scrollbar's width so centered content stays at viewport center
+     whether or not the page is scrollable. Pages with full-bleed content opt
+     out through Layout's fullBleed prop (currently the cover/split homepage
+     hero, whose carousel must reach both edges of the scroll area).
+     Mirrored in critical-base.css. */
+  .main-content:not(.main-content--full-bleed){
+    scrollbar-gutter: stable both-edges;
   }
   .main-content__flow { flex:1 0 auto; min-width:0; }
 /* 顶部渐隐（覆盖层）：与 .nav-header 的 at-top 状态绑定；配色与 site-footer 相同

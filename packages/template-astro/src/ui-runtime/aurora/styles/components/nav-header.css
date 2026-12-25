@@ -57,8 +57,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    /* 动态左右边距：窄屏回到 1rem，宽屏最多 2.5rem */
-      padding: 0 clamp(1rem, 2.5vw, 2.5rem);
+    /* 动态左右边距：窄屏回到 .5rem，宽屏最多 2.5rem */
+      padding: 0 clamp(.5rem, 2.5vw, 2.5rem);
     height: 100%;
     /* 比内容列 1520 略宽：1568 */
     max-width: min(1600px, 100%);
@@ -100,6 +100,7 @@
 
   .nav-header .reading-header{
     display: none;
+    margin-left: .5rem;
   }
 
   html.is-mobile .nav-header.swap-enabled .header-swap{
@@ -871,6 +872,6 @@
   .nav-header .app-title {
     transform: translateY(0.1rem);
     vertical-align: middle;
-    margin-left: 1rem;
+    margin-left: .75rem;
   }
 }

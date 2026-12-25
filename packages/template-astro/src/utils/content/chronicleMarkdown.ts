@@ -784,13 +784,13 @@ function renderCodeChunkHtml(code: string, lang: string): string {
 /**
  * Render images with wrapper + placeholder behavior.
  *
- * `autoRatio` + `ratio` = dimensions were auto-detected from the local file at
- * build time (not `=WxH` hints). The wrapper then reserves the image's *real*
- * aspect ratio (responsive) instead of the 2:1 placeholder — so the
- * placeholder → natural-size jump disappears and in-viewport images can't
- * cause CLS. `width` may still carry an explicit `=70%`-style hint.
+ * The wrapper owns the final box and the loading placeholder. Placeholder
+ * sizing depends only on the hints and the parent width, never on intrinsic
+ * image dimensions (so local, external and CMS preview behave alike). After
+ * load the wrapper hugs the image; only a fully specified width×height box
+ * applies `object-fit: fill`.
  */
-function renderImageWrapper(src: string, alt?: string, title?: string, width?: string, height?: string, autoRatio?: boolean, ratio?: string, sizes?: string): string {
+function renderImageWrapper(src: string, alt?: string, title?: string, width?: string, height?: string, sizes?: string): string {
   if (!src) {
     return `<div class="md-image-container">
       <div class="md-image-wrapper placeholder" data-placeholder-text="No image">
@@ -805,42 +805,54 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
   const captionHtml = (title && title.trim()) ? `<div class="md-image-caption">${escapeAttr(title.trim())}</div>` : '';
   const cssDim = (v: string) => v ? v.includes('%') ? v : v + 'px' : '';
 
-  // Auto-detected ratio → inline aspect-ratio beats the 2:1 placeholder rule in
-  // chronicle-markdown.css; the wrapper scales responsively with the real ratio.
-  // Explicit relative hints (e.g. `=70%`, `=x50%`) are inlined alongside it.
-  //
-  // A height-only hint (`=x300`) must NOT be turned into width:100%: an explicit
-  // width together with an explicit height overrides aspect-ratio and stretches
-  // the image. resolveImageDims derives a px width from the real ratio instead;
-  // only when there is no usable width hint at all does the figure fill the column.
-  const fillColumn = !width && (!height || height.includes('%'));
-  // A height-only numeric hint sizes the image itself. Putting the height on
-  // the wrapper instead leaves the image at width:100% / height:auto, which
-  // overflows and gets cropped by the wrapper's overflow:hidden (especially
-  // when no local dimensions are available, e.g. external or protocol URLs).
-  // A percent hint still uses the fixed wrapper because it needs a parent
-  // height to resolve against.
-  const heightOnlyPx = !width && !!height && !height.includes('%');
-  const imgStyle = heightOnlyPx ? ` style="height:${cssDim(height)};width:auto;max-width:100%"` : '';
-  const wrapperStyle = heightOnlyPx
-    ? ' style="max-width:100%"'
-    : (autoRatio && ratio)
-      ? ` style="aspect-ratio:${ratio};${width ? 'width:' + cssDim(width) + ';' : ''}${fillColumn ? 'width:100%;' : ''}${height ? 'height:' + cssDim(height) + ';' : ''}max-width:100%"`
-      : (width || height)
-        ? ` style="${width ? 'width:' + cssDim(width) + ';' : ''}${height ? 'height:' + cssDim(height) + ';' : ''}max-width:100%"`
-        : '';
-  // Intrinsic width/height attributes on the <img> itself — belt-and-suspenders on
-  // top of the wrapper's inline aspect-ratio (both are set at render time from the
-  // real file dimensions; the CSS width/height:100% still controls rendering).
-  const dimAttrs = (autoRatio && ratio)
-    ? (() => { const m = ratio.split('/'); return m.length === 2 ? ` width="${m[0]}" height="${m[1]}"` : ''; })()
+  const hasW = !!width;
+  const hasH = !!height;
+  const widthPct = hasW && width!.includes('%');
+  const heightPct = hasH && height!.includes('%');
+  // A viewport-based height avoids the auto-height parent percentage trap; the
+  // project's --vh is set to the real visual viewport on mobile.
+  const heightCss = hasH
+    ? (heightPct ? `calc(var(--vh, 1vh) * ${height!.replace('%', '')})` : cssDim(height!))
     : '';
+
+  // Final (loaded) state: the wrapper owns the box; the image always fills it.
+  const wrapperDecls: string[] = [];
+  const imgDecls: string[] = [];
+  if (hasW && hasH) {
+    wrapperDecls.push(`width:${widthPct ? width! : cssDim(width!)}`, `height:${heightCss}`, 'max-width:100%');
+    imgDecls.push('width:100%', 'height:100%', 'object-fit:fill', 'max-height:none');
+  } else if (hasW) {
+    wrapperDecls.push(`width:${widthPct ? width! : cssDim(width!)}`, 'max-width:100%');
+    imgDecls.push('width:100%', 'height:auto', 'max-height:none');
+  } else if (hasH) {
+    wrapperDecls.push('max-width:100%');
+    if (heightPct) imgDecls.push(`height:${heightCss}`, 'width:auto', 'max-width:100%', 'object-fit:fill', 'max-height:none');
+    else imgDecls.push(`max-height:${cssDim(height!)}`, 'width:auto', 'height:auto', 'max-width:100%', 'object-fit:fill');
+  } else {
+    imgDecls.push('width:auto', 'height:auto', 'max-width:100%', 'max-height:none');
+  }
+
+  // Loading placeholder: sized only from hints and the parent, never from the
+  // image's intrinsic ratio. The `400px` cap applies only while height is unknown.
+  let placeholderW: string;
+  if (hasW) placeholderW = widthPct ? width! : `min(100%, ${cssDim(width!)})`;
+  else if (hasH && !heightPct) placeholderW = `min(100%, ${cssDim(height!)})`;
+  else placeholderW = '100%';
+  const placeholderDecls: string[] = [`--md-ph-width:${placeholderW}`];
+  if (hasH) {
+    placeholderDecls.push(`--md-ph-height:${heightCss}`);
+  } else if (hasW && widthPct) {
+    placeholderDecls.push('--md-ph-height:400px');
+  } else {
+    placeholderDecls.push('--md-ph-aspect:1 / 1', '--md-ph-max-height:400px');
+  }
+  const wrapperStyle = ` style="${[...wrapperDecls, ...placeholderDecls].join(';')}"`;
+  const imgStyle = ` style="${imgDecls.join(';')}"`;
 
   // Generate <picture> with WebP/AVIF sources for images with known extensions (not SVG or external).
   // jpg/jpeg/png additionally get width variants from the usage-aware build pipeline:
-  // article images default to the inline 720w tier. Explicit pixel display hints
-  // (`=W`, `=WxH`, or the width derived from `=xH` + the real aspect ratio) override
-  // that tier; percentage-only hints cannot select a pixel width and keep the default.
+  // article images default to the inline 720w tier. Explicit pixel width hints
+  // override that tier; percentage-only and height-only hints keep the default.
   const hasExt = /\.(jpg|jpeg|png|gif)(\?|$)/i.test(src);
   const responsive = isResponsiveRaster(src) && !/^https?:\/\//i.test(src);
   const explicitWidth = /^\d+(?:\.\d+)?$/.test(String(width || '')) ? Number(width) : undefined;
@@ -852,8 +864,7 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
   const sizesAttr = widths.length
     ? ` sizes="${escapeAttr(sizes || '(max-width: 720px) 100vw, 720px')}"`
     : '';
-  // Fixed height without a width basis → letterbox instead of stretching.
-  const imgClass = (height && !width) ? 'md-image md-image-contain' : 'md-image';
+  const imgClass = 'md-image';
   // The first content image is the likely LCP element when it sits above the
   // fold, so it loads eagerly at high priority. A second image can also be in
   // the first viewport (short intro, two screenshots), and `loading="lazy"`
@@ -868,7 +879,7 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
     ? `<picture>
       <source srcset="${escapeAttr(avifSrcset)}" type="image/avif"${sizesAttr}>
       <source srcset="${escapeAttr(webpSrcset)}" type="image/webp"${sizesAttr}>
-      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs}${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
+      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
     </picture>`
     : hasExt && !/^https?:\/\//i.test(src) && !responsive
       // GIF keeps its animation but can still switch to the full-size AVIF/WebP
@@ -876,9 +887,9 @@ function renderImageWrapper(src: string, alt?: string, title?: string, width?: s
       ? `<picture>
       <source srcset="${escapeAttr(src.replace(/\.(jpg|jpeg|png|gif)$/i, '.avif'))}" type="image/avif">
       <source srcset="${escapeAttr(src.replace(/\.(jpg|jpeg|png|gif)$/i, '.webp'))}" type="image/webp">
-      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs}${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
+      <img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />
     </picture>`
-    : `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${dimAttrs}${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />`;
+    : `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" class="${imgClass}"${imgStyle} loading="${imgLoading}"${imgPriority} decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.md-image-wrapper').dataset.error='1'" />`;
 
   return `<div class="md-image-container">
     <div class="md-image-wrapper" data-placeholder-text="Loading..."${wrapperStyle}>
@@ -991,6 +1002,34 @@ function markInlineImages(html: string): string {
   });
 }
 
+/**
+ * Footnote illustrations are written inline after the note text
+ * (`[^id]: note text ![shot](pic.png =200x)`), which normally flags them as
+ * text-line images. Inside the footnotes section they are figures, so move
+ * those images out of the paragraph and give them the same wrapper / size
+ * logic as every other content image.
+ */
+function promoteFootnoteImages(html: string): string {
+  return html.replace(/<section class="footnotes">[\s\S]*?<\/section>/g, (section) =>
+    section.replace(/<p>([\s\S]*?)<\/p>/g, (paragraph, content) => {
+      const wrappers: string[] = [];
+      const remaining = content.replace(/<img\b[^>]*\bdata-inline="1"[^>]*>/g, (tag) => {
+        if (IMG_ALREADY_RENDERED.test(tag)) return tag;
+        wrappers.push(renderImageWrapper(
+          extractAttr(tag, 'src'),
+          extractAttr(tag, 'alt'),
+          extractAttr(tag, 'title'),
+          extractAttr(tag, 'width'),
+          extractAttr(tag, 'height'),
+          extractAttr(tag, 'sizes'),
+        ));
+        return '';
+      });
+      return wrappers.length ? `<p>${remaining}</p>${wrappers.join('')}` : paragraph;
+    })
+  );
+}
+
 function postProcessHtml(html: string): string {
   let result = html;
 
@@ -1017,44 +1056,21 @@ function postProcessHtml(html: string): string {
     }
   );
 
-  // Shared by the two image passes below: title attr → caption, width/height
-  // from imsize hints, plus auto-detected real ratio for local files.
-  const resolveImageDims = (src: string, hintW: string, hintH: string) => {
-    // Both hints present → legacy fixed-dim behavior (e.g. `=500x300`, `=70%x50%`).
-    if (hintW && hintH) return { width: hintW, height: hintH, autoRatio: false, ratio: undefined };
-    const dims = getLocalImageSize(src);
-    if (dims) {
-      // Height-only hint (`=x300`): derive the width from the real aspect ratio
-      // instead of emitting width:100%. With an explicit width *and* height the
-      // wrapper would override aspect-ratio and stretch the image.
-      const pxHeight = /^[0-9.]+$/.test(hintH) ? Number(hintH) : null;
-      const derivedW = (!hintW && pxHeight && dims.height)
-        ? String(Math.round(pxHeight * (dims.width / dims.height)))
-        : '';
-      // A relative height (`=x50%`) has no px basis to derive from — the wrapper
-      // keeps filling the column, and renderImageWrapper emits width:100% for it.
-      return {
-        width: hintW || derivedW,
-        height: hintH || '',
-        autoRatio: true,
-        ratio: `${dims.width}/${dims.height}`,
-      };
-    }
-    return { width: hintW, height: hintH, autoRatio: false, ratio: undefined };
-  };
+  // Footnote illustrations were inline in the source; promote them to the
+  // normal figure wrapper before inline-image classification runs.
+  result = promoteFootnoteImages(result);
+
   // 2. Linked images (`[![badge](img)](url)`) and images that share a line with
   //    prose stay inline: the block wrapper below would turn them into a
   //    full-width 2:1 placeholder box and split the surrounding paragraph.
   result = markInlineImages(result);
 
-  // 3. Images → image wrapper (title attr → caption, width/height hints, plus
-  //    auto-detected real ratio for local files so the space is reserved).
+  // 3. Images → image wrapper (title attr → caption, width/height hints).
   result = result.replace(
     /<p><img\s[^>]*src="([^"]+)"[^>]*>\s*(<span[^>]*>[^<]*<\/span>\s*)?(<\/p>)?/g,
     (_m, src) => {
       if (IMG_ALREADY_RENDERED.test(_m)) return _m;
-      const d = resolveImageDims(src, extractAttr(_m, 'width'), extractAttr(_m, 'height'));
-      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), d.width, d.height, d.autoRatio, d.ratio, extractAttr(_m, 'sizes'));
+      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), extractAttr(_m, 'width'), extractAttr(_m, 'height'), extractAttr(_m, 'sizes'));
     }
   );
   // Also handle inline images (not wrapped in <p>), skip those inside <picture>
@@ -1063,8 +1079,7 @@ function postProcessHtml(html: string): string {
     (_m, imgTag, src) => {
       if (!imgTag) return _m; // <picture> block — leave as-is
       if (IMG_ALREADY_RENDERED.test(imgTag)) return imgTag;
-      const d = resolveImageDims(src, extractAttr(_m, 'width'), extractAttr(_m, 'height'));
-      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), d.width, d.height, d.autoRatio, d.ratio, extractAttr(_m, 'sizes'));
+      return renderImageWrapper(src, extractAttr(_m, 'alt'), extractAttr(_m, 'title'), extractAttr(_m, 'width'), extractAttr(_m, 'height'), extractAttr(_m, 'sizes'));
     }
   );
 
