@@ -787,7 +787,7 @@ function inlineLinkedImages(html: string): string {
  */
 function markInlineImages(html: string): string {
   const out = inlineLinkedImages(html);
-  return out.replace(/<img\b[^>]*\sdata-inline="1"[^>]*>/g, (tag) => {
+  return out.replace(/<img\b[^>]*\sdata-inline="1"[^>]*>/g, (tag: string) => {
     if (IMG_ALREADY_RENDERED.test(tag)) return tag;
     return tag.replace(/^<img\b/, '<img class="md-image-inline" loading="lazy" decoding="async"');
   });
@@ -803,7 +803,7 @@ function promoteFootnoteImages(html: string): string {
   return html.replace(/<section class="footnotes">[\s\S]*?<\/section>/g, (section) =>
     section.replace(/<p>([\s\S]*?)<\/p>/g, (paragraph, content) => {
       const wrappers: string[] = [];
-      const remaining = content.replace(/<img\b[^>]*\bdata-inline="1"[^>]*>/g, (tag) => {
+      const remaining = content.replace(/<img\b[^>]*\bdata-inline="1"[^>]*>/g, (tag: string) => {
         if (IMG_ALREADY_RENDERED.test(tag)) return tag;
         wrappers.push(renderImageWrapper(
           extractAttr(tag, 'src'),
