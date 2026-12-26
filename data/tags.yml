@@ -35,3 +35,10 @@ tags:
       - name: 总结
         locale: zh-CN
         kind: display
+  - name: Original Character
+    slug: oc
+    aliases:
+      - OC
+      - name: 原创角色
+        locale: zh-CN
+        kind: display

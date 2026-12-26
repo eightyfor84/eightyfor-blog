@@ -30,3 +30,11 @@ profiles:
     loc: Suzhou
     link: ""
     accounts: []
+  xujh:
+    kind: person
+    name: 许嘉禾
+    avatar: /data/avatar/xujh.png
+    bio: （私设虚拟OC，重名致歉）大家好我是嘉禾，来自某四线地级市，喜欢打羽毛球，也偶尔打打游戏，听听音乐。冬天到了，大家要注意保暖~
+    loc: ""
+    link: ""
+    accounts: []

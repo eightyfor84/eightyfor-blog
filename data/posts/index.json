@@ -340,6 +340,28 @@
           }
         ]
       }
+    },
+    {
+      "id": "xujiahe-story",
+      "title": "“许嘉禾”",
+      "date": "2026-12-26T09:40:41.807Z",
+      "updatedAt": "2026-12-26T09:40:41.826Z",
+      "tags": [
+        "oc",
+        "story"
+      ],
+      "featured": false,
+      "lang": "zh-CN",
+      "status": "published",
+      "summary": "",
+      "cover": "asset://xujiahe-half.png",
+      "font": "sans",
+      "author": "$site$",
+      "authors": [
+        "$site$"
+      ],
+      "aiGenerated": false,
+      "type": "article"
     }
   ]
 }
