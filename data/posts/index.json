@@ -345,15 +345,15 @@
       "id": "xujiahe-story",
       "title": "“许嘉禾”",
       "date": "2026-12-26T09:40:41.807Z",
-      "updatedAt": "2026-12-26T09:40:41.826Z",
+      "updatedAt": "2026-12-26T09:43:53.256Z",
       "tags": [
-        "oc",
-        "story"
+        "Original Character",
+        "Story"
       ],
       "featured": false,
       "lang": "zh-CN",
       "status": "published",
-      "summary": "",
+      "summary": "敬请期待。完整版预计随着 Chronicle 5.0.0 一起发布，以下是主人公的自我介绍。",
       "cover": "asset://xujiahe-half.png",
       "font": "sans",
       "author": "$site$",
